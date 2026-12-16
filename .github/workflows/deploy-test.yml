@@ -15,7 +15,7 @@ jobs:
           node-version-file: package.json
           cache: npm
       - run: npm ci
-      - name: Write clasp config 
+      - name: Write clasp config
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
           CLASP_SCRIPT_ID: ${{ secrets.CLASP_SCRIPT_ID }}
@@ -25,3 +25,7 @@ jobs:
 
       - name: Push to Apps Script
         run: npx clasp push --force
+      - name: Update deployment
+        env:
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
+        run: npx clasp create-deployment --deploymentId "SCLASP_DEPLOYMENT_ID" --description "test ${{ github.sha }}""

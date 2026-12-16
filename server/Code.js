@@ -11,7 +11,7 @@ function doGet() {
  */
 function ping(name) {
   return {
-    message: 'pong' + (name ? ', ' + name : ''),
+    message: '2번째 T: pong' + (name ? ', ' + name : ''),
     serverTime: new Date().toISOString(),
   };
 }
