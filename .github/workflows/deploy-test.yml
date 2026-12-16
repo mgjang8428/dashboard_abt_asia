@@ -25,6 +25,14 @@ jobs:
 
       - name: Push to Apps Script
         run: npx clasp push --force
+      - name: Debug secrets
+        env:
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
+          CLASP_SCRIPT_ID: ${{ secrets.CLASP_SCRIPT_ID }}
+        run: |
+          printf %s "$CLASP_DEPLOYMENT_ID" | wc -c
+          printf %s "$CLASP_DEPLOYMENT_ID" | sha256sum | cut -c1-12
+          printf %s "$CLASP_SCRIPT_ID" | sha256sum | cut -c1-12
       - name: Update deployment
         env:
           CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
