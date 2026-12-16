@@ -9,8 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: package.json
           cache: npm
@@ -28,4 +28,4 @@ jobs:
       - name: Update deployment
         env:
           CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
-        run: npx clasp create-deployment --deploymentId "SCLASP_DEPLOYMENT_ID" --description "test ${{ github.sha }}""
+        run: npx clasp create-deployment --deploymentId "$CLASP_DEPLOYMENT_ID" --description "test ${{ github.sha }}"
