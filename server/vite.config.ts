@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 
-const gasFunctions = ['doGet']
+const gasFunctions = ['doGet', 'serverApi']
 
 // https://vite.dev/config/
 export default defineConfig({
