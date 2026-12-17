@@ -4,15 +4,15 @@ import { api } from './api/api.ts'
 function App() {
   const [message, setMessage] = useState('아직 호출 안 함')
 
-
-const checkHealth = () => {
-  setMessage('호출 중...')
-  api(
-    { method: 'GET', url: '/health' },
-    (res) => setMessage(`${res.status}: ${res.data}`),
-    (error) => setMessage(`실패: ${error.message}`),
-  )
-}
+  const checkHealth = async () => {
+    setMessage('호출 중...')
+    try {
+      const res = await api.get<string>('/health')
+      setMessage(`${res.status}: ${res.data}`)
+    } catch (error) {
+      setMessage(`실패: ${(error as Error).message}`)
+    }
+  }
 
   return (
     <>

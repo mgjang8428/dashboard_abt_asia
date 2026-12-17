@@ -5,7 +5,7 @@ export interface ApiRequest {
   data?: unknown
 }
 
-export interface ApiResponse {
+export interface ApiResponse<T = unknown> {
   status: number
-  data: unknown
+  data: T
 }
