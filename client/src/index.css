@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+/*
+ * 태그 기본 스타일.
+ * base 레이어에 있으므로 className의 Tailwind 클래스가 항상 우선한다.
+ */
+@layer base {
+  body {
+    @apply bg-gray-50 text-base text-gray-700 antialiased;
+    word-break: keep-all; /* 한글을 단어 단위로 줄바꿈 */
+  }
+
+  /* 제목, 글 */
+  h1 {
+    @apply text-3xl font-bold text-gray-900;
+  }
+
+  h2 {
+    @apply text-2xl font-semibold text-gray-900;
+  }
+
+  h3 {
+    @apply text-xl font-semibold text-gray-900;
+  }
+
+  h4 {
+    @apply text-lg font-semibold text-gray-900;
+  }
+
+  h5,
+  h6 {
+    @apply text-base font-semibold text-gray-900;
+  }
+
+  a {
+    @apply text-blue-600 hover:underline;
+  }
+
+  small {
+    @apply text-xs text-gray-500;
+  }
+
+  hr {
+    @apply my-4 border-gray-200;
+  }
+
+  blockquote {
+    @apply border-l-4 border-gray-300 pl-4 text-gray-600;
+  }
+
+  code,
+  kbd {
+    @apply rounded bg-gray-200 px-1.5 py-0.5 text-sm text-gray-900;
+  }
+
+  pre {
+    @apply overflow-x-auto rounded-md bg-gray-900 p-4 text-sm text-gray-100;
+  }
+
+  pre code {
+    @apply bg-transparent p-0 text-inherit;
+  }
+
+  /* 목록: 메뉴 등에 쓰는 className이 있는 목록은 제외 */
+  ul:not([class]) {
+    @apply list-disc space-y-1 pl-5;
+  }
+
+  ol:not([class]) {
+    @apply list-decimal space-y-1 pl-5;
+  }
+
+  dt {
+    @apply font-semibold text-gray-900;
+  }
+
+  /* 버튼, 입력 */
+
+  button {
+    @apply cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors;
+    @apply hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600;
+    @apply disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+  select,
+  textarea {
+    @apply rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900;
+    @apply focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600;
+    @apply placeholder:text-gray-400 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500;
+  }
+
+  label,
+  legend {
+    @apply text-sm font-medium text-gray-900;
+  }
+
+  fieldset {
+    @apply rounded-md border border-gray-300 p-4;
+  }
+
+  legend {
+    @apply px-1;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    @apply size-4 align-middle accent-blue-600;
+  }
+
+  input[type="range"] {
+    @apply accent-blue-600;
+  }
+
+  progress {
+    @apply h-2 appearance-none overflow-hidden rounded-full bg-gray-200;
+  }
+
+  progress::-webkit-progress-bar {
+    @apply bg-gray-200;
+  }
+
+  progress::-webkit-progress-value {
+    @apply bg-blue-600;
+  }
+
+  progress::-moz-progress-bar {
+    @apply bg-blue-600;
+  }
+
+  input[type="file"] {
+    @apply text-sm file:mr-3 file:cursor-pointer file:rounded-md file:bg-gray-200 file:px-3 file:py-2 file:font-medium file:text-gray-900;
+  }
+
+  /* 표 */
+  table {
+    @apply w-full bg-white text-left text-sm;
+  }
+
+  caption {
+    @apply mb-2 text-left text-sm text-gray-500;
+  }
+
+  th {
+    @apply border-b border-gray-300 px-4 py-2 font-semibold text-gray-900;
+  }
+
+  td {
+    @apply border-b border-gray-200 px-4 py-2;
+  }
+
+  /* 펼치기, 팝업 */
+  summary {
+    @apply cursor-pointer font-medium text-gray-900;
+  }
+
+  dialog {
+    @apply m-auto rounded-lg bg-white p-6 text-gray-700 shadow-xl backdrop:bg-black/50;
+  }
+}

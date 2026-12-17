@@ -1,0 +1,28 @@
+# 의존성, 빌드 결과
+node_modules
+dist
+dist-ssr
+
+# clasp 인증 및 개인 설정
+.clasp.json
+.clasprc.json
+
+# 환경 변수, 로컬 설정
+.env
+*.local
+
+# 로그
+logs
+*.log
+npm-debug.log*
+
+# 에디터, OS
+**/.vscode/*
+!**/.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
