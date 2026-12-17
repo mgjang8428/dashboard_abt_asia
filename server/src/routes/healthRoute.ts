@@ -1,5 +1,6 @@
+import * as healthController from '../controllers/healthController.ts'
 import type { Routes } from '../types.ts'
 
 export const healthRoutes: Routes = {
-    'GET /health': () => ({ status: 200, data: 'OK' }),
+    'GET /health': healthController.check,
 }
