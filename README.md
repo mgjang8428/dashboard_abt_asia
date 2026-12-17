@@ -26,28 +26,14 @@ Node.js 버전은 [Volta](https://volta.sh)로 고정되어 있습니다. Volta�
 
 ### 2. clone
 
-기준 브랜치는 `develop`입니다. `develop`에서 바로 작업하지 말고 **새 브랜치를 만들어 작업해 주세요.**
+기준 브랜치는 `develop`입니다.
 
 ```bash
 git clone -b develop https://github.com/mgjang8428/dashboard_abt_asia.git
 cd dashboard_abt_asia
-git switch -c feature/<작업 이름>
 ```
 
-#### `develop` 브랜치가 보이지 않을 때
-
-`-b develop` 없이 clone하면 기본 브랜치만 로컬에 만들어져 `git branch`에 `develop`이 나오지 않습니다. GitHub에는 있으므로 다시 clone하지 않고 아래처럼 가져오면 됩니다.
-
-```bash
-git fetch origin
-git branch -a        # remotes/origin/develop이 있는지 확인
-git switch develop   # 로컬에 develop을 만들고 GitHub의 develop과 연결
-git switch -c feature/<작업 이름>
-```
-
-`git switch -c develop`처럼 `-c`를 붙이면 GitHub의 `develop`과 상관없는 새 브랜치가 만들어지므로 주의하세요.
-
-이후 작업 방법은 [브랜치 작업 방법](#브랜치-작업-방법)을 참고하세요.
+이미 `-b develop` 없이 clone했다면 `git switch develop`을 실행하면 됩니다. 이때 `-c`를 붙이면 GitHub의 `develop`과 상관없는 새 브랜치가 만들어지므로 주의하세요.
 
 에디터에서는 `client`나 `server`가 아닌 **루트 폴더를 여는 것을 권장합니다.** 패키지 설치와 GAS 업로드 명령을 루트에서 실행하기 때문입니다.
 
@@ -75,7 +61,7 @@ npm ci --prefix server
 npm run dev --prefix client
 ```
 
-터미널에 나온 주소를 열어 화면이 보이면 정상입니다. 로컬에는 GAS가 없어서 **서버 호출** 버튼을 누르면 `GAS 환경이 아닙니다`라고 나옵니다.
+터미널에 나온 주소를 열어 화면이 보이면 정상입니다. 로컬에는 GAS가 없어서 **서버 호출** 버튼을 누르면 `실패: GAS 환경이 아닙니다`라고 나옵니다.
 
 ### 6. 개인용 GAS 프로젝트 연결
 
@@ -97,7 +83,7 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
 
 `.clasp.json`과 로그인 정보가 담긴 `.clasprc.json`은 커밋하지 않습니다.
 
-이제 [로컬에서 GAS로 직접 올리기](#로컬에서-gas로-직접-올리기)를 따라 업로드할 수 있습니다.
+설정이 끝나면 [브랜치 작업 방법](#브랜치-작업-방법)에 따라 작업을 시작하고, GAS에서 확인할 때는 [로컬에서 GAS로 직접 올리기](#로컬에서-gas로-직접-올리기)를 따릅니다.
 
 ## 브랜치 작업 방법
 
@@ -117,9 +103,10 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
    git switch -c feature/<작업 이름>
    ```
 
-2. 작업한 뒤 빌드가 성공하는지 확인하고 커밋합니다.
+2. 작업한 뒤 코드 검사와 빌드가 성공하는지 확인하고 커밋합니다.
 
    ```bash
+   npm run lint --prefix client
    npm run build --prefix client
    npm run build --prefix server
    ```
@@ -185,7 +172,7 @@ npm run build   # 타입 검사 + 빌드
 
 | 위치 | 역할 |
 |---|---|
-| `src/main.ts` | GAS 진입점 (`doGet`, `serverApi`). 기능을 추가할 때 수정하지 않음 |
+| `src/main.ts` | GAS 진입점 (`doGet`, `serverApi`). API를 추가할 때 수정하지 않음 |
 | `src/routes/` | 경로와 controller 연결 |
 | `src/controllers/` | 요청 값 확인, `{ status, data }` 응답 생성 |
 | `src/services/` | 실제 동작. 데이터만 반환 |
@@ -235,6 +222,7 @@ npm run build   # 타입 검사 + 빌드
 
 ### 주의할 점
 
+- 트리거처럼 GAS가 직접 호출하는 함수를 추가할 때는 `src/main.ts`에서 export하고 `server/vite.config.ts`의 `gasFunctions`에도 이름을 넣습니다. 빠뜨리면 GAS에서 함수를 찾지 못합니다.
 - `Date` 객체는 client로 보낼 수 없습니다. `toISOString()` 등으로 문자열로 바꿔 반환합니다.
 - `async/await`를 쓰지 않습니다. `serverApi`는 Promise를 기다리지 않습니다.
 - `/projects/1`처럼 주소에 값을 넣을 수 없습니다. `params`나 `data`로 전달합니다.
@@ -273,4 +261,12 @@ npx clasp push --force
 
 ## 자동 배포
 
-PR이 `develop`에 합쳐지면 GitHub Actions가 빌드해서 공용 테스트 웹앱에 배포합니다. 결과는 GitHub 저장소의 **Actions** 탭에서 확인합니다.
+PR이 합쳐져 `develop`이 갱신되면 GitHub Actions가 빌드해서 테스트 웹앱에 배포합니다(`.github/workflows/deploy-test.yml`). 결과는 GitHub 저장소의 **Actions** 탭에서 확인합니다.
+
+배포에는 GitHub 저장소의 `test` environment에 등록된 아래 secret을 사용합니다.
+
+| 이름 | 내용 |
+|---|---|
+| `CLASPRC_JSON` | 배포 계정으로 `clasp login`한 뒤 생긴 `~/.clasprc.json`의 내용 |
+| `CLASP_SCRIPT_ID` | 테스트용 GAS 프로젝트의 스크립트 ID |
+| `CLASP_DEPLOYMENT_ID` | 갱신할 웹앱 배포의 ID |
