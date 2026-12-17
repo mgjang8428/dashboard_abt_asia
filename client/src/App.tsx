@@ -16,7 +16,7 @@ function App() {
 
   return (
     <>
-      <h1>Dashboard - Abt Asia (test)</h1>
+      <h1 className="text-2xl">Dashboard - Abt Asia (test)</h1>
       <button onClick={checkHealth}>서버 호출</button>
       <p>{message}</p>
     </>
