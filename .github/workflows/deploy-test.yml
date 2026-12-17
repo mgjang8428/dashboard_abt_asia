@@ -20,11 +20,16 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             client/package-lock.json
+            server/package-lock.json
       - run: npm ci
       - run: npm ci
         working-directory: client
       - run: npm run build
         working-directory: client
+      - run: npm ci
+        working-directory: server
+      - run: npm run build
+        working-directory: server
       - name: Write clasp config
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}

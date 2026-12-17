@@ -1,4 +1,4 @@
 **/**
 !appsscript.json
 !dist/index.html
-!server/**
+!dist/Code.js
