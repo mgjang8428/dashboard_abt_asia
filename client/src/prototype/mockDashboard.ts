@@ -143,3 +143,30 @@ export const monthlyData: MonthlyData[] = [
     evaluation: { target: 277, submitted: 214 },
   },
 ]
+
+/** 인건비 추이의 한 점. forecast가 true면 예측값. */
+export interface LaborCostPoint {
+  label: string
+  /** 인건비 합계(원) */
+  value: number
+  forecast: boolean
+}
+
+/**
+ * 인건비 추이(최근 3개월 실적)와 다음 달 예측(시연용).
+ * 예측은 실제 모델이 아니라 최근 3개월의 월평균 증감액을 이번 달 합계에 더한 단순 추정이다.
+ */
+export function getLaborCostTrend(): LaborCostPoint[] {
+  const actual: LaborCostPoint[] = monthlyData.map((month) => ({
+    label: month.label,
+    value: month.laborCost.byDepartment.reduce((sum, item) => sum + item.value, 0),
+    forecast: false,
+  }))
+  const first = monthlyData[0].laborCost.prevMonthTotal
+  const last = actual[actual.length - 1].value
+  const avgChange = (last - first) / actual.length
+  // 10만 원 단위로 반올림
+  const forecastValue = Math.round((last + avgChange) / 100_000) * 100_000
+
+  return [...actual, { label: monthLabel(-1), value: forecastValue, forecast: true }]
+}

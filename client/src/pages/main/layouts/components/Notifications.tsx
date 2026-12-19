@@ -15,7 +15,7 @@ function Notifications() {
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   return (
-    <div className="relative mr-2">
+    <div className="relative">
       <button
         type="button"
         onClick={() => setOpen(!open)}

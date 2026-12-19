@@ -11,19 +11,22 @@ function Evaluation() {
     <section className="flex flex-col gap-4">
       <h4>평가</h4>
 
-      <Card>
-        <p className="text-sm text-gray-500">셀프평가 제출률</p>
-        <p className="mt-2 text-2xl font-bold text-gray-900">
-          {rate.toFixed(1)}
-          <span className="ml-1 text-base font-medium text-gray-500">%</span>
-        </p>
-        <div className="mt-4">
-          <ProgressBar percent={rate} />
-        </div>
-        <small className="mt-2 block">
-          대상 {evaluation.target.toLocaleString()}명 중 {evaluation.submitted.toLocaleString()}명 제출
-        </small>
-      </Card>
+      {/* 넓은 화면에서 화면의 반만 차지한다. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <p className="text-sm text-gray-500">셀프평가 제출률</p>
+          <p className="mt-2 text-2xl font-bold text-gray-900">
+            {rate.toFixed(1)}
+            <span className="ml-1 text-base font-medium text-gray-500">%</span>
+          </p>
+          <div className="mt-4">
+            <ProgressBar percent={rate} />
+          </div>
+          <small className="mt-2 block">
+            대상 {evaluation.target.toLocaleString()}명 중 {evaluation.submitted.toLocaleString()}명 제출
+          </small>
+        </Card>
+      </div>
     </section>
   )
 }

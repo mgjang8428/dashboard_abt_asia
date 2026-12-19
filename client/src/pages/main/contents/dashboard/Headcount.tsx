@@ -27,9 +27,12 @@ function Headcount() {
         />
       </div>
 
-      <Card title="법인별 인원">
-        <BarList items={headcount.byCorporation} unit="명" />
-      </Card>
+      {/* 차트 칸은 넓은 화면에서 화면의 반만 차지한다. */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <Card title="법인별 인원">
+          <BarList items={headcount.byCorporation} unit="명" />
+        </Card>
+      </div>
     </section>
   )
 }
