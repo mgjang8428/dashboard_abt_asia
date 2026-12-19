@@ -18,7 +18,7 @@ function Content() {
   if (!selected) {
     // 아무 메뉴도 선택하지 않았으면 남은 영역 가운데에 안내 문구를 보여준다.
     return (
-      <section className="flex flex-1 items-center justify-center p-6">
+      <section id="content-placeholder" className="flex flex-1 items-center justify-center p-6">
         <p className="text-gray-500">상단 메뉴를 선택해주세요</p>
       </section>
     )

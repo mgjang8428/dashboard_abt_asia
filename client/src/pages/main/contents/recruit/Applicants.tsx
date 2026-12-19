@@ -62,6 +62,7 @@ function Applicants() {
     <div className="flex flex-col gap-6">
       {/* 뒤로가기: 브라우저 뒤로가기와 같게 동작해 공고 목록으로 돌아간다. 제목과 분리해 그 위에 따로 둔다. */}
       <button
+        id="recruit-applicants-back"
         type="button"
         onClick={goBack}
         aria-label="공고 목록으로 돌아가기"
@@ -73,7 +74,7 @@ function Applicants() {
         뒤로
       </button>
 
-      <h3>채용 &gt; 공고 목록 &gt; 지원자 목록</h3>
+      <h3 id="recruit-applicants-title">채용 &gt; 공고 목록 &gt; 지원자 목록</h3>
 
       {!posting ? (
         <p className="text-sm text-gray-500">공고 목록에서 공고의 '지원자 목록'을 눌러 주세요.</p>
@@ -93,7 +94,7 @@ function Applicants() {
                 지원자 <span className="ml-1 text-sm font-normal text-gray-500">{applicants.length}명</span>
               </h5>
               {isAdmin && (
-                <button type="button" onClick={openCreate}>
+                <button id="recruit-applicants-create" type="button" onClick={openCreate}>
                   지원자 등록
                 </button>
               )}

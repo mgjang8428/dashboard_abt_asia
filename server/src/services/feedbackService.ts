@@ -4,13 +4,16 @@ import { findRow, getSheet, now, readRows, withLock } from './sheetService.ts'
 const SHEET_NAME = '피드백'
 const HEADERS = ['ID', '일시', '작성자', '화면', '요소', '요소 위치', '내용', '상태'] as const
 
-/** 작성자 구분. */
-export const WRITERS = ['팀원', 'PM'] as const
+/** 팀원 이름. 팀원이 남기면 작성자 칸에 이름이 들어간다. */
+export const TEAM_MEMBERS = ['박준현', '장민관', '윤영식', '김지원'] as const
+
+/** 작성자 칸에 들어갈 수 있는 값: PM 또는 팀원 이름. */
+export const WRITERS = ['PM', ...TEAM_MEMBERS] as const
 
 export interface Feedback {
     id: string
     createdAt: string
-    /** 작성자 구분: 팀원 또는 PM */
+    /** 작성자: PM 또는 팀원 이름 */
     writer: string
     screen: string
     element: string

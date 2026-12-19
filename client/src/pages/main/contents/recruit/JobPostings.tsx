@@ -53,7 +53,7 @@ function JobPostings() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h3>채용 &gt; 공고 목록</h3>
+      <h3 id="recruit-postings-title">채용 &gt; 공고 목록</h3>
 
       <section id="recruit-closing-soon" className="flex flex-col gap-3">
         <h5>

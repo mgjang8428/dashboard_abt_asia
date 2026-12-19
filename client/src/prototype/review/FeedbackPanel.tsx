@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { getElementLabel, getSelector } from './elementInfo.ts'
-import { createFeedback, deleteFeedback, listFeedback, writers, type Feedback, type Writer } from './feedbackApi.ts'
+import {
+  createFeedback,
+  deleteFeedback,
+  listFeedback,
+  teamMembers,
+  writers,
+  type Feedback,
+  type TeamMember,
+  type Writer,
+} from './feedbackApi.ts'
 import { isGas } from './env.ts'
 import { usePanelStore } from './panelStore.ts'
 import { useScreenName } from './useScreenName.ts'
@@ -22,6 +31,10 @@ function FeedbackPanel() {
   const [content, setContent] = useState('')
   /** 작성자 구분. 기본은 PM. 저장한 뒤에도 유지해 같은 사람이 이어서 쓰기 편하게 한다. */
   const [writer, setWriter] = useState<Writer>('PM')
+  /** 팀원일 때 고른 이름. 처음에는 고르지 않은 상태라, 팀원이면 이름을 골라야 저장된다. */
+  const [member, setMember] = useState<TeamMember | null>(null)
+  /** 시트 작성자 칸에 들어갈 값. 팀원인데 이름을 안 골랐으면 null. */
+  const author = writer === 'PM' ? 'PM' : member
   const [feedbackList, setFeedbackList] = useState<Feedback[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -48,12 +61,12 @@ function FeedbackPanel() {
   }, [])
 
   const save = async () => {
-    if (!target || !content.trim()) return
+    if (!target || !content.trim() || !author) return
     setSaving(true)
     setError(null)
     try {
       const saved = await createFeedback({
-        writer,
+        writer: author,
         screen,
         element: getElementLabel(target),
         selector: getSelector(target),
@@ -94,6 +107,7 @@ function FeedbackPanel() {
           </p>
           <TargetField target={target} picking={picking} onPick={setPicking} pickingText="피드백할 요소를 누르세요 (ESC 취소)" />
           <PillSelect label="작성자" options={writers} value={writer} onChange={setWriter} />
+          {writer === '팀원' && <PillSelect label="이름" options={teamMembers} value={member} onChange={setMember} />}
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
@@ -102,9 +116,10 @@ function FeedbackPanel() {
             rows={4}
             className="resize-none text-sm"
           />
-          <button type="button" onClick={save} disabled={!target || !content.trim() || saving}>
+          <button type="button" onClick={save} disabled={!target || !content.trim() || !author || saving}>
             {saving ? '저장 중…' : '저장'}
           </button>
+          {writer === '팀원' && !member && <small>팀원 이름을 골라야 저장할 수 있습니다.</small>}
           {error && <p className="text-xs text-red-600">{error}</p>}
           {!isGas() && <small>로컬 개발 환경이라 시트 대신 임시로 저장합니다. 새로고침하면 사라집니다.</small>}
         </div>
@@ -149,7 +164,7 @@ function FeedbackPanel() {
   )
 }
 
-/** 작성자 구분 표시. PM은 진하게 눈에 띄게, 팀원은 연하게. */
+/** 작성자 표시(PM 또는 팀원 이름). PM은 진하게 눈에 띄게, 팀원은 연하게. */
 function WriterBadge({ writer }: { writer: string }) {
   return (
     <span

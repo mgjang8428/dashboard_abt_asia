@@ -1,15 +1,19 @@
 import { api } from '../../api/api.ts'
 import { isGas, nowText } from './env.ts'
 
-/** 작성자 구분. */
+/** 작성자 구분. 팀원이면 이름도 고른다. */
 export const writers = ['팀원', 'PM'] as const
 export type Writer = (typeof writers)[number]
+
+/** 팀원 이름. 서버(server/src/services/feedbackService.ts의 TEAM_MEMBERS)와 맞춘다. */
+export const teamMembers = ['박준현', '장민관', '윤영식', '김지원'] as const
+export type TeamMember = (typeof teamMembers)[number]
 
 /** 시트에 저장된 피드백 한 건. 서버(server/src/services/feedbackService.ts)와 모양을 맞춘다. */
 export interface Feedback {
   id: string
   createdAt: string
-  /** 작성자 구분: 팀원 또는 PM */
+  /** 작성자: PM 또는 팀원 이름. 시트의 작성자 칸에 그대로 들어간다. */
   writer: string
   screen: string
   element: string

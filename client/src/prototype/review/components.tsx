@@ -49,7 +49,8 @@ export function PillSelect<T extends string>({
 }: {
   label: string
   options: readonly T[]
-  value: T
+  /** 고른 값. 아직 안 골랐으면 null. */
+  value: T | null
   onChange: (value: T) => void
 }) {
   return (
