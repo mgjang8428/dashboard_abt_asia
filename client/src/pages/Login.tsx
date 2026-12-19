@@ -8,7 +8,7 @@ function Login() {
   return (
     <main className="flex min-h-screen items-center justify-center">
       <div className="flex w-full max-w-sm flex-col items-center gap-12 rounded-lg bg-white px-10 py-20 shadow-sm">
-        <img src={logo} alt="로고" className="h-28 w-auto" />
+        <img src={logo} alt="로고" className="my-10 h-8 w-auto" />
 
         <button
           type="button"

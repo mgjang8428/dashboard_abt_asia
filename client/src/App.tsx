@@ -1,8 +1,20 @@
 import { useRouteStore } from './stores/routeStore.ts'
 import Login from './pages/Login.tsx'
-import Main from './pages/Main.tsx'
+import Main from './pages/main/Main.tsx'
+import PrototypeControl from './prototype/PrototypeControl.tsx'
 
 function App() {
+  return (
+    <>
+      <CurrentPage />
+      {/* 시연용 조작 버튼. 어떤 페이지에서든 항상 보인다. */}
+      <PrototypeControl />
+    </>
+  )
+}
+
+/** routeStore의 page에 맞는 페이지를 보여준다. */
+function CurrentPage() {
   const page = useRouteStore((state) => state.page)
 
   switch (page) {
