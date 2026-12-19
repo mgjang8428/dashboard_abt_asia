@@ -1,16 +1,16 @@
-import { useHealthStore } from './stores/healthStore.ts'
+import { useRouteStore } from './stores/routeStore.ts'
+import Login from './pages/Login.tsx'
+import Main from './pages/Main.tsx'
 
 function App() {
-  const message = useHealthStore((state) => state.message)
-  const checkHealth = useHealthStore((state) => state.checkHealth)
+  const page = useRouteStore((state) => state.page)
 
-  return (
-    <>
-      <h1 className="text-2xl">Dashboard - Abt Asia (test)</h1>
-      <button onClick={checkHealth}>서버 호출</button>
-      <p>{message}</p>
-    </>
-  )
+  switch (page) {
+    case 'login':
+      return <Login />
+    case 'main':
+      return <Main />
+  }
 }
 
 export default App
