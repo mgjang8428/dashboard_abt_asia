@@ -84,6 +84,15 @@ export interface MonthlyData {
     /** 셀프평가 제출 인원(명) */
     submitted: number
   }
+  /** 법정업무 미이행 인원(명) */
+  statutory: {
+    /** 법정교육 미이수 */
+    training: number
+    /** 건강검진 미실시 */
+    healthCheck: number
+    /** 연말정산 미제출 */
+    yearEndTax: number
+  }
 }
 
 /**
@@ -107,6 +116,7 @@ export const monthlyData: MonthlyData[] = [
     },
     attendance: { overtimeHours: 1_102, lateCount: 41 },
     evaluation: { target: 268, submitted: 251 },
+    statutory: { training: 18, healthCheck: 9, yearEndTax: 0 },
   },
   {
     label: monthLabel(1),
@@ -124,6 +134,7 @@ export const monthlyData: MonthlyData[] = [
     },
     attendance: { overtimeHours: 1_190, lateCount: 33 },
     evaluation: { target: 273, submitted: 239 },
+    statutory: { training: 12, healthCheck: 6, yearEndTax: 0 },
   },
   {
     label: monthLabel(0),
@@ -141,6 +152,7 @@ export const monthlyData: MonthlyData[] = [
     },
     attendance: { overtimeHours: 1_284, lateCount: 37 },
     evaluation: { target: 277, submitted: 214 },
+    statutory: { training: 7, healthCheck: 4, yearEndTax: 23 },
   },
 ]
 

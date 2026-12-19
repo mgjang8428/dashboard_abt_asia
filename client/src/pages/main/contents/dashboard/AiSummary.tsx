@@ -4,11 +4,12 @@ import Card from './components/Card.tsx'
 
 /**
  * 경영 대시보드의 AI 요약 영역. 선택한 달의 지표를 영역별로 요약해 보여준다.
+ * 인건비를 볼 수 없는 권한이면 인건비 줄을 뺀다.
  * 프로토타입이라 실제 AI가 아니라 시연용으로 만든 문장이다(prototype/mockAiSummary.ts).
  */
-function AiSummary() {
+function AiSummary({ canViewLaborCost }: { canViewLaborCost: boolean }) {
   const monthIndex = useDashboardStore((state) => state.monthIndex)
-  const summary = createAiSummary(monthIndex)
+  const summary = createAiSummary(monthIndex).filter((item) => canViewLaborCost || item.topic !== '인건비')
 
   return (
     <section id="dashboard-ai-summary" className="flex flex-col gap-2">

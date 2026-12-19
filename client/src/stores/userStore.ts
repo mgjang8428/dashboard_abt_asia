@@ -4,6 +4,9 @@ import { create } from 'zustand'
 export const roles = ['관리자', '대표', 'C레벨', '파트장', '일반'] as const
 export type Role = (typeof roles)[number]
 
+/** 경영 대시보드의 인건비 항목(인건비 영역, AI 요약의 인건비 줄)을 볼 수 있는 권한. 관리자는 모든 항목을 본다. */
+export const laborCostRoles: readonly Role[] = ['관리자', '대표']
+
 interface UserState {
   /** 접속한 유저 이름. 사내에서 쓰는 영어 닉네임. 지금은 임시 값. */
   name: string
