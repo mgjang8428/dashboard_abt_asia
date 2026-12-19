@@ -15,9 +15,9 @@ const tempSubs = ['소메뉴 1', '소메뉴 2', '소메뉴 3']
 
 /** 전체 메뉴. */
 const menus: MenuItem[] = [
-  { name: '경영 대시보드', roles: ['대표', 'C레벨'], subs: [] },
-  { name: '채용', roles: ['대표', 'C레벨', '파트장'], subs: tempSubs },
-  { name: '인사 정보', roles: ['대표', 'C레벨', '파트장', '일반'], subs: tempSubs },
+  { name: '경영 대시보드', roles: ['관리자', '대표', 'C레벨'], subs: [] },
+  { name: '채용', roles: ['관리자', '대표', 'C레벨', '파트장'], subs: ['공고 목록'] },
+  { name: '인사 정보', roles: ['관리자', '대표', 'C레벨', '파트장', '일반'], subs: tempSubs },
 ]
 
 /** 해당 권한에게 보이는 메뉴 목록. */
@@ -25,7 +25,10 @@ export function getMenus(role: Role): MenuItem[] {
   return menus.filter((menu) => menu.roles.includes(role))
 }
 
-/** 선택된 메뉴: 대분류와 소메뉴. 소메뉴가 없는 대분류면 sub는 null. */
+/**
+ * 선택된 메뉴: 대분류와 소메뉴. 소메뉴가 없는 대분류면 sub는 null.
+ * 메뉴에 없는 화면도 선택할 수 있다. 예: 공고 목록의 버튼으로만 들어가는 '채용 > 지원자 목록'.
+ */
 export interface SelectedMenu {
   menu: string
   sub: string | null

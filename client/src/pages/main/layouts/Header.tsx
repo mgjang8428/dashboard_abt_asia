@@ -3,11 +3,10 @@ import { useUserStore } from '../../../stores/userStore.ts'
 import { useMenuStore } from '../../../stores/menuStore.ts'
 import { useRouteStore } from '../../../stores/routeStore.ts'
 import Notifications from './components/Notifications.tsx'
+import UserInfo from './components/UserInfo.tsx'
 
 /** 메인 페이지 상단 헤더. 왼쪽에 로고, 오른쪽에 알림, 접속한 유저, 권한, 로그아웃 버튼을 보여준다. */
 function Header() {
-  const name = useUserStore((state) => state.name)
-  const email = useUserStore((state) => state.email)
   const role = useUserStore((state) => state.role)
   const resetMenu = useMenuStore((state) => state.reset)
   const navigate = useRouteStore((state) => state.navigate)
@@ -25,10 +24,7 @@ function Header() {
 
       <div className="flex items-center gap-6">
         <Notifications />
-        <div className="flex flex-col leading-tight">
-          <span className="font-medium text-gray-900">{name} 님</span>
-          <span className="text-xs text-gray-500">{email}</span>
-        </div>
+        <UserInfo />
         <span className="rounded-md bg-gray-100 px-2 py-0.5 text-sm text-gray-700">{role}</span>
         <button
           type="button"
