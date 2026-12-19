@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouteStore } from '../../stores/routeStore.ts'
 import { useMenuStore } from '../../stores/menuStore.ts'
-import { useUserStore } from '../../stores/userStore.ts'
 import { CloseIcon } from '../components/icons.tsx'
 import ElementHighlight from './ElementHighlight.tsx'
 import { findElement, getElementLabel, getFeedbackTarget, getSelector } from './elementInfo.ts'
-import { createFeedback, isGas, listFeedback, type Feedback } from './feedbackApi.ts'
+import { createFeedback, deleteFeedback, isGas, listFeedback, type Feedback } from './feedbackApi.ts'
 
 const BRAND = '#9E1F24'
 const PICK_COLOR = '#2563eb'
@@ -18,9 +17,6 @@ const PICK_COLOR = '#2563eb'
 function FeedbackPanel() {
   const page = useRouteStore((state) => state.page)
   const selectedMenu = useMenuStore((state) => state.selected)
-  const koreanName = useUserStore((state) => state.koreanName)
-  const name = useUserStore((state) => state.name)
-  const role = useUserStore((state) => state.role)
 
   const panelRef = useRef<HTMLElement>(null)
   const [open, setOpen] = useState(false)
@@ -104,8 +100,6 @@ function FeedbackPanel() {
     setError(null)
     try {
       const saved = await createFeedback({
-        author: `${koreanName} (${name})`,
-        role,
         screen,
         element: getElementLabel(target),
         selector: getSelector(target),
@@ -118,6 +112,18 @@ function FeedbackPanel() {
       setError(`저장하지 못했습니다. ${String(e)}`)
     } finally {
       setSaving(false)
+    }
+  }
+
+  /** 피드백을 지운다. 브라우저 기본 확인 창으로 한 번 묻는다. */
+  const remove = async (feedback: Feedback) => {
+    if (!window.confirm('이 피드백을 삭제하시겠습니까?')) return
+    setError(null)
+    try {
+      await deleteFeedback(feedback.id)
+      setFeedbackList((list) => list.filter((item) => item.id !== feedback.id))
+    } catch (e) {
+      setError(`삭제하지 못했습니다. ${String(e)}`)
     }
   }
 
@@ -243,11 +249,11 @@ function FeedbackPanel() {
             <li className="py-6 text-center text-sm text-gray-400">아직 피드백이 없습니다.</li>
           )}
           {screenFeedback.map((feedback) => (
-            <li key={feedback.id} className="border-b border-gray-100 last:border-b-0">
+            <li key={feedback.id} className="flex items-start gap-1 border-b border-gray-100 last:border-b-0">
               <button
                 type="button"
                 onClick={() => showElement(feedback)}
-                className="flex w-full flex-col gap-1 bg-transparent px-0 py-2.5 text-left font-normal hover:bg-gray-50"
+                className="flex min-w-0 flex-1 flex-col gap-1 bg-transparent px-0 py-2.5 text-left font-normal hover:bg-gray-50"
               >
                 <span className="flex items-center justify-between gap-2 text-xs">
                   <span className="truncate font-medium text-[#9E1F24]" title={feedback.selector}>
@@ -256,9 +262,16 @@ function FeedbackPanel() {
                   <span className="shrink-0 rounded-xs bg-gray-100 px-1.5 py-0.5 text-gray-600">{feedback.status}</span>
                 </span>
                 <span className="text-sm whitespace-pre-wrap text-gray-900">{feedback.content}</span>
-                <span className="text-xs text-gray-400">
-                  {feedback.author} · {feedback.role} · {feedback.createdAt}
-                </span>
+                <span className="text-xs text-gray-400">{feedback.createdAt}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => remove(feedback)}
+                aria-label="피드백 삭제"
+                title="삭제"
+                className="mt-2 shrink-0 rounded-full bg-transparent p-1.5 text-gray-400 hover:bg-gray-100 hover:text-red-600"
+              >
+                <CloseIcon />
               </button>
             </li>
           ))}

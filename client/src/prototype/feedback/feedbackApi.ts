@@ -4,8 +4,6 @@ import { api } from '../../api/api.ts'
 export interface Feedback {
   id: string
   createdAt: string
-  author: string
-  role: string
   screen: string
   element: string
   selector: string
@@ -13,13 +11,13 @@ export interface Feedback {
   status: string
 }
 
-export type NewFeedback = Pick<Feedback, 'author' | 'role' | 'screen' | 'element' | 'selector' | 'content'>
+export type NewFeedback = Pick<Feedback, 'screen' | 'element' | 'selector' | 'content'>
 
 /** GAS 웹앱 안에서 돌고 있는지. 로컬 개발 서버에서는 시트 대신 메모리에 저장한다. */
 export const isGas = () => Boolean(window.google?.script)
 
 /** 로컬 개발 서버용 임시 저장소. 새로고침하면 사라진다. */
-const localFeedback: Feedback[] = []
+let localFeedback: Feedback[] = []
 
 export async function listFeedback(): Promise<Feedback[]> {
   if (!isGas()) return [...localFeedback]
@@ -40,4 +38,12 @@ export async function createFeedback(input: NewFeedback): Promise<Feedback> {
     return feedback
   }
   return (await api.post<Feedback>('/feedback', input)).data
+}
+
+export async function deleteFeedback(id: string): Promise<void> {
+  if (!isGas()) {
+    localFeedback = localFeedback.filter((feedback) => feedback.id !== id)
+    return
+  }
+  await api.delete('/feedback', { id })
 }
