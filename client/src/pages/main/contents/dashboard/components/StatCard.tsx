@@ -12,12 +12,12 @@ interface StatCardProps {
 function StatCard({ label, value, unit, description }: StatCardProps) {
   return (
     <Card>
-      <p className="text-sm text-gray-500">{label}</p>
-      <p className="mt-2 text-2xl font-bold text-gray-900">
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className="mt-0.5 text-xl font-bold text-gray-900">
         {value}
-        <span className="ml-1 text-base font-medium text-gray-500">{unit}</span>
+        <span className="ml-1 text-sm font-medium text-gray-500">{unit}</span>
       </p>
-      {description && <small className="mt-1 block">{description}</small>}
+      {description && <small className="mt-0.5 block">{description}</small>}
     </Card>
   )
 }

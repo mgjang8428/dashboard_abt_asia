@@ -2,7 +2,7 @@ import type { LaborCostPoint } from '../../../../../prototype/mockDashboard.ts'
 
 /** 차트 크기(viewBox 기준). 실제 너비는 칸에 맞춰 늘어난다. */
 const WIDTH = 600
-const HEIGHT = 240
+const HEIGHT = 200
 const PAD = { top: 30, right: 50, bottom: 32, left: 50 }
 
 /**

@@ -11,14 +11,14 @@ function AiSummary() {
   const summary = createAiSummary(monthIndex)
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-2">
       <h4 className="flex items-center gap-2">
         <span className="rounded-xs bg-gray-900 px-1.5 py-0.5 text-xs font-semibold text-white">AI</span>
         AI 요약
       </h4>
 
       <Card>
-        <dl className="flex flex-col gap-3">
+        <dl className="flex flex-col gap-1.5">
           {summary.map((item) => (
             <div key={item.topic} className="grid grid-cols-[6rem_1fr] gap-3">
               <dt className="text-sm">{item.topic}</dt>

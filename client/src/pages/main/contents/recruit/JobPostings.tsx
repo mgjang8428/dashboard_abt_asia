@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { CLOSING_SOON_DAYS, jobPostings, type JobPostingStatus } from '../../../../prototype/mockRecruit.ts'
 import { useMenuStore } from '../../../../stores/menuStore.ts'
 import { useRecruitStore } from '../../../../stores/recruitStore.ts'
+import { useUserStore } from '../../../../stores/userStore.ts'
 import { pushHistory } from '../../../../utils/history.ts'
 import ApplicantCounts from './components/ApplicantCounts.tsx'
+import PostingHtmlEditor from './components/PostingHtmlEditor.tsx'
 
 const tabs: JobPostingStatus[] = ['진행중', '마감']
 
@@ -24,6 +26,12 @@ function JobPostings() {
   const [tab, setTab] = useState<JobPostingStatus>('진행중')
   const select = useMenuStore((state) => state.select)
   const setSelectedPostingId = useRecruitStore((state) => state.setSelectedPostingId)
+  const postingHtml = useRecruitStore((state) => state.postingHtml)
+  const updatePostingHtml = useRecruitStore((state) => state.updatePostingHtml)
+  const isAdmin = useUserStore((state) => state.role) === '관리자'
+  /** 원본 편집 중인 공고 id. 없으면 null. */
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const editingPosting = jobPostings.find((posting) => posting.id === editingId)
 
   /** 공고의 지원자 목록 화면으로 이동한다. 브라우저 뒤로가기로 공고 목록에 돌아올 수 있게 기록을 남긴다. */
   const goToApplicants = (postingId: string) => {
@@ -103,7 +111,7 @@ function JobPostings() {
                 <th className="w-72">공고명</th>
                 <th className="w-52">지원자</th>
                 <th>기간</th>
-                <th className="w-32" />
+                <th className={isAdmin ? 'w-52' : 'w-32'} />
               </tr>
             </thead>
             <tbody>
@@ -130,7 +138,12 @@ function JobPostings() {
                       )}
                     </td>
                     <td className="text-right">
-                      <ApplicantsButton onClick={() => goToApplicants(posting.id)} />
+                      <span className="inline-flex gap-2">
+                        {isAdmin && (
+                          <SmallButton onClick={() => setEditingId(posting.id)}>원본 편집</SmallButton>
+                        )}
+                        <ApplicantsButton onClick={() => goToApplicants(posting.id)} />
+                      </span>
                     </td>
                   </tr>
                 )
@@ -139,21 +152,38 @@ function JobPostings() {
           </table>
         </div>
       </section>
+
+      {editingPosting && (
+        <PostingHtmlEditor
+          title={editingPosting.title}
+          initialHtml={postingHtml[editingPosting.id] ?? ''}
+          onSave={(html) => {
+            updatePostingHtml(editingPosting.id, html)
+            setEditingId(null)
+          }}
+          onClose={() => setEditingId(null)}
+        />
+      )}
     </div>
   )
 }
 
-/** 지원자 목록으로 이동하는 버튼. */
-function ApplicantsButton({ onClick }: { onClick: () => void }) {
+/** 표 안의 작은 테두리 버튼. */
+function SmallButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="whitespace-nowrap border border-gray-300 bg-white px-3 py-1 text-xs text-gray-700 hover:bg-gray-50"
     >
-      지원자 목록
+      {children}
     </button>
   )
+}
+
+/** 지원자 목록으로 이동하는 버튼. */
+function ApplicantsButton({ onClick }: { onClick: () => void }) {
+  return <SmallButton onClick={onClick}>지원자 목록</SmallButton>
 }
 
 /** 남은 일수를 D-3 / D-Day 형식으로. */

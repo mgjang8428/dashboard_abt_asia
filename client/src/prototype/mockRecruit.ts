@@ -81,3 +81,32 @@ export const jobPostings: JobPosting[] = [
   posting('support-3', '경영지원팀', '인사 담당자 (HRBP)', '인사', '경력 3년 이상', -2, 5),
   posting('scm-1', 'SCM팀', '물류 운영 담당자', 'SCM', '경력 1년 이상', -28, -1),
 ]
+
+/**
+ * 공고 원본(HTML) 시연용 템플릿. 실제로는 채용 페이지에 올라가는 공고 본문이 들어간다.
+ * 공고 정보로 간단한 본문을 만든다.
+ */
+function createPostingHtml(posting: JobPosting): string {
+  return `<h2>${posting.title}</h2>
+<p>${posting.department}에서 함께할 ${posting.job} 담당자를 찾습니다.</p>
+
+<h3>담당 업무</h3>
+<ul>
+  <li>${posting.job} 관련 업무 기획 및 운영</li>
+  <li>유관 부서와의 협업 및 커뮤니케이션</li>
+</ul>
+
+<h3>자격 요건</h3>
+<ul>
+  <li>${posting.career}</li>
+  <li>원활한 커뮤니케이션 능력</li>
+</ul>
+
+<h3>접수 기간</h3>
+<p>${posting.startDate} ~ ${posting.endDate}</p>`
+}
+
+/** 공고 id → 공고 원본 HTML. 처음 보여줄 값. */
+export const initialPostingHtml: Record<string, string> = Object.fromEntries(
+  jobPostings.map((posting) => [posting.id, createPostingHtml(posting)]),
+)

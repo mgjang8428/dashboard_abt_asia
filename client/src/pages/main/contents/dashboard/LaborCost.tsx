@@ -18,10 +18,10 @@ function LaborCost() {
   const forecastRate = ((forecast.value - latest.value) / latest.value) * 100
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-2">
       <h4>인건비</h4>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <StatCard label="인건비 합계" value={total.toLocaleString()} unit="원" />
         <StatCard
           label="전월 대비 인건비"
@@ -33,10 +33,10 @@ function LaborCost() {
       </div>
 
       {/* 차트 칸은 넓은 화면에서 반씩 나란히 놓는다. */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         <Card title="인건비 추이 · 다음 달 예측">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm text-gray-700">
+            <p className="text-xs text-gray-700">
               {forecast.label} 예측 인건비{' '}
               <span className="font-semibold text-gray-900">{forecast.value.toLocaleString()}원</span>
               <span className="ml-1 text-gray-500">

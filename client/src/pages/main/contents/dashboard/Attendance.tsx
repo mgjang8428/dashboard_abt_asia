@@ -5,10 +5,10 @@ import StatCard from './components/StatCard.tsx'
 function Attendance() {
   const { attendance } = useMonthlyData()
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-2">
       <h4>근태</h4>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <StatCard label="연장근로 합계" value={attendance.overtimeHours.toLocaleString()} unit="h" />
         <StatCard label="지각" value={attendance.lateCount.toLocaleString()} unit="회" />
       </div>

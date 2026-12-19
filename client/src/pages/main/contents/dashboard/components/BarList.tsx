@@ -13,7 +13,7 @@ function BarList({ items, unit }: BarListProps) {
   const max = Math.max(...items.map((item) => item.value), 1)
 
   return (
-    <ul className="grid grid-cols-[10rem_1fr_auto] items-center gap-3 text-sm">
+    <ul className="grid grid-cols-[10rem_1fr_auto] items-center gap-x-3 gap-y-1 text-xs">
       {items.map((item) => (
         <li key={item.name} className="contents">
           <span className="truncate text-gray-700" title={item.name}>
