@@ -6,9 +6,13 @@ function Login() {
   const navigate = useRouteStore((state) => state.navigate)
 
   return (
-    <main className="flex min-h-screen items-center justify-center">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4">
       <div className="flex w-full max-w-sm flex-col items-center gap-12 rounded-lg bg-white px-10 py-20 shadow-sm">
-        <img src={logo} alt="로고" className="my-10 h-8 w-auto" />
+        <div className="flex flex-col items-center gap-3 text-center">
+          <img src={logo} alt="로고" className="mb-5 h-8 w-auto" />
+          <h3>인사 통합 대시보드</h3>
+          <p className="text-sm text-gray-500">초대받은 회사 계정으로 로그인해 주세요.</p>
+        </div>
 
         <button
           type="button"
@@ -19,6 +23,8 @@ function Login() {
           Google로 로그인
         </button>
       </div>
+
+      <small>로그인 불가 시 담당자에게 문의 바랍니다.</small>
     </main>
   )
 }

@@ -2,8 +2,9 @@ import logo from '../../../images/logo.avif'
 import { useUserStore } from '../../../stores/userStore.ts'
 import { useMenuStore } from '../../../stores/menuStore.ts'
 import { useRouteStore } from '../../../stores/routeStore.ts'
+import Notifications from './components/Notifications.tsx'
 
-/** 메인 페이지 상단 헤더. 왼쪽에 로고, 오른쪽에 접속한 유저, 권한, 로그아웃 버튼을 보여준다. */
+/** 메인 페이지 상단 헤더. 왼쪽에 로고, 오른쪽에 알림, 접속한 유저, 권한, 로그아웃 버튼을 보여준다. */
 function Header() {
   const name = useUserStore((state) => state.name)
   const role = useUserStore((state) => state.role)
@@ -21,6 +22,7 @@ function Header() {
       <img src={logo} alt="로고" className="h-10 w-auto" />
 
       <div className="flex items-center gap-2">
+        <Notifications />
         <span className="font-medium text-gray-900">{name} 님</span>
         <span className="rounded-md bg-gray-100 px-2 py-0.5 text-sm text-gray-700">{role}</span>
         <button

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { roles, useUserStore, type Role } from '../stores/userStore.ts'
+import { roles, useUserStore, type Role } from '../../stores/userStore.ts'
 
 /** 시연 조작: 권한 변경. 드롭다운에서 고른 뒤 적용을 누르면 권한이 바뀐다. */
 function RoleControl() {

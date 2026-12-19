@@ -2,6 +2,7 @@ import { useRouteStore } from './stores/routeStore.ts'
 import Login from './pages/Login.tsx'
 import Main from './pages/main/Main.tsx'
 import PrototypeControl from './prototype/PrototypeControl.tsx'
+import PrototypeBadge from './prototype/PrototypeBadge.tsx'
 
 function App() {
   return (
@@ -9,6 +10,8 @@ function App() {
       <CurrentPage />
       {/* 시연용 조작 버튼. 어떤 페이지에서든 항상 보인다. */}
       <PrototypeControl />
+      {/* 프로토타입 버전 표시. 어떤 페이지에서든 화면 하단 가운데에 보인다. */}
+      <PrototypeBadge />
     </>
   )
 }

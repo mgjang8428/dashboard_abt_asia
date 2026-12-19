@@ -1,22 +1,40 @@
 import { create } from 'zustand'
 import { useUserStore, type Role } from './userStore.ts'
 
-/** 전체 메뉴와 각 메뉴를 볼 수 있는 권한. */
-const menus: { name: string; roles: Role[] }[] = [
-  { name: '경영 대시보드', roles: ['대표', 'C레벨'] },
-  { name: '채용', roles: ['대표', 'C레벨', '파트장'] },
-  { name: '인사 정보', roles: ['대표', 'C레벨', '파트장', '일반'] },
+/** 대분류 메뉴. */
+export interface MenuItem {
+  name: string
+  /** 이 메뉴를 볼 수 있는 권한. */
+  roles: Role[]
+  /** 소메뉴 이름 목록. 비어 있으면 소메뉴 없이 대분류를 누르면 바로 선택된다. */
+  subs: string[]
+}
+
+/** 임시 소메뉴. 실제 소메뉴가 정해지지 않은 메뉴에 쓴다. */
+const tempSubs = ['소메뉴 1', '소메뉴 2', '소메뉴 3']
+
+/** 전체 메뉴. */
+const menus: MenuItem[] = [
+  { name: '경영 대시보드', roles: ['대표', 'C레벨'], subs: [] },
+  { name: '채용', roles: ['대표', 'C레벨', '파트장'], subs: tempSubs },
+  { name: '인사 정보', roles: ['대표', 'C레벨', '파트장', '일반'], subs: tempSubs },
 ]
 
-/** 해당 권한에게 보이는 메뉴 이름 목록. */
-export function getMenus(role: Role): string[] {
-  return menus.filter((menu) => menu.roles.includes(role)).map((menu) => menu.name)
+/** 해당 권한에게 보이는 메뉴 목록. */
+export function getMenus(role: Role): MenuItem[] {
+  return menus.filter((menu) => menu.roles.includes(role))
+}
+
+/** 선택된 메뉴: 대분류와 소메뉴. 소메뉴가 없는 대분류면 sub는 null. */
+export interface SelectedMenu {
+  menu: string
+  sub: string | null
 }
 
 interface MenuState {
   /** 선택된 메뉴. 아직 선택하지 않았으면 null. */
-  selected: string | null
-  select: (menu: string) => void
+  selected: SelectedMenu | null
+  select: (menu: string, sub: string | null) => void
   /** 선택을 초기 상태(null)로 되돌린다. */
   reset: () => void
 }
@@ -24,14 +42,14 @@ interface MenuState {
 /** 메인 페이지에서 선택된 메뉴를 관리한다. Menu와 Content가 함께 쓴다. */
 export const useMenuStore = create<MenuState>()((set) => ({
   selected: null,
-  select: (menu) => set({ selected: menu }),
+  select: (menu, sub) => set({ selected: { menu, sub } }),
   reset: () => set({ selected: null }),
 }))
 
 /** 권한이 바뀌어 선택된 메뉴가 더 이상 보이지 않으면 선택을 초기화한다. */
 useUserStore.subscribe((state) => {
   const { selected, reset } = useMenuStore.getState()
-  if (selected !== null && !getMenus(state.role).includes(selected)) {
+  if (selected !== null && !getMenus(state.role).some((menu) => menu.name === selected.menu)) {
     reset()
   }
 })
