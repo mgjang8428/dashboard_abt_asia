@@ -3,6 +3,7 @@ import { CLOSING_SOON_DAYS, jobPostings, type JobPostingStatus } from '../../../
 import { useMenuStore } from '../../../../stores/menuStore.ts'
 import { useRecruitStore } from '../../../../stores/recruitStore.ts'
 import { pushHistory } from '../../../../utils/history.ts'
+import ApplicantCounts from './components/ApplicantCounts.tsx'
 
 const tabs: JobPostingStatus[] = ['진행중', '마감']
 
@@ -96,10 +97,11 @@ function JobPostings() {
           <table className="table-fixed">
             <thead>
               <tr>
-                <th className="w-40">부서</th>
-                <th className="w-28">직무</th>
-                <th className="w-36">경력</th>
-                <th className="w-[22rem]">공고명</th>
+                <th className="w-36">부서</th>
+                <th className="w-24">직무</th>
+                <th className="w-32">경력</th>
+                <th className="w-72">공고명</th>
+                <th className="w-52">지원자</th>
                 <th>기간</th>
                 <th className="w-32" />
               </tr>
@@ -118,6 +120,9 @@ function JobPostings() {
                     <td>{posting.job}</td>
                     <td>{posting.career}</td>
                     <td>{posting.title}</td>
+                    <td>
+                      <ApplicantCounts postingId={posting.id} />
+                    </td>
                     <td className="whitespace-nowrap">
                       {posting.startDate} ~ {posting.endDate}
                       {posting.status === '진행중' && (

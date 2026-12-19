@@ -6,6 +6,10 @@ import { jobPostings } from './mockRecruit.ts'
 export const applicantStages = ['서류 검토', '1차 면접', '2차 면접', '최종 합격', '불합격'] as const
 export type ApplicantStage = (typeof applicantStages)[number]
 
+/** 관리자가 지원자에게 붙이는 태그. 전형 단계와는 따로 관리한다. */
+export const applicantTags = ['신규', '보류', '탈락'] as const
+export type ApplicantTag = (typeof applicantTags)[number]
+
 /** 지원자. */
 export interface Applicant {
   id: string
@@ -16,6 +20,8 @@ export interface Applicant {
   /** 지원일. 예: 2026.12.01 */
   appliedDate: string
   stage: ApplicantStage
+  /** 태그. 모든 지원자에게 하나씩 있고, 기본은 신규. */
+  tag: ApplicantTag
 }
 
 /** 시연용 이름. 실존 인물과 관계없다. */
@@ -71,6 +77,16 @@ function createApplicants(): Applicant[] {
           ? (['최종 합격', '불합격', '불합격'] as const)[random(3)]
           : (['서류 검토', '서류 검토', '1차 면접', '2차 면접'] as const)[random(4)]
 
+      // 시연용 태그: 관리자가 붙여 둔 것처럼 정한다. 모든 지원자에게 태그가 하나씩 있다(기본은 신규).
+      // 마감 공고: 불합격자는 탈락, 나머지는 신규.
+      // 진행중 공고: 신규 40%, 보류 30%, 탈락 30% 정도로 섞는다.
+      let tag: ApplicantTag
+      if (posting.status === '마감') tag = stage === '불합격' ? '탈락' : '신규'
+      else {
+        const r = random(10)
+        tag = r < 4 ? '신규' : r < 7 ? '보류' : '탈락'
+      }
+
       applicants.push({
         id: `${posting.id}-${i + 1}`,
         postingId: posting.id,
@@ -78,6 +94,7 @@ function createApplicants(): Applicant[] {
         email: `applicant${String(nameIndex).padStart(2, '0')}@example.com`,
         appliedDate: formatDate(applied),
         stage,
+        tag,
       })
     }
   }

@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { applicantStages, type Applicant, type ApplicantStage } from '../../../../../prototype/mockApplicants.ts'
+import {
+  applicantStages,
+  applicantTags,
+  type Applicant,
+  type ApplicantStage,
+  type ApplicantTag,
+} from '../../../../../prototype/mockApplicants.ts'
 
 interface ApplicantFormDialogProps {
   /** 처음 채워 둘 값. 등록이면 빈 값, 수정이면 그 지원자. */
@@ -61,6 +67,17 @@ function ApplicantFormDialog({ initial, mode, onSave, onClose }: ApplicantFormDi
             {applicantStages.map((stage) => (
               <option key={stage} value={stage}>
                 {stage}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1">
+          태그
+          <select value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value as ApplicantTag })}>
+            {applicantTags.map((tag) => (
+              <option key={tag} value={tag}>
+                {tag}
               </option>
             ))}
           </select>

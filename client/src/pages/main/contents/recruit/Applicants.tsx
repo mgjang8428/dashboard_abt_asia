@@ -5,6 +5,7 @@ import { useRecruitStore } from '../../../../stores/recruitStore.ts'
 import { useMenuStore } from '../../../../stores/menuStore.ts'
 import { useUserStore } from '../../../../stores/userStore.ts'
 import ApplicantFormDialog from './components/ApplicantFormDialog.tsx'
+import TagBadge from './components/TagBadge.tsx'
 import { goBack, subscribeHistory } from '../../../../utils/history.ts'
 
 /** 열려 있는 등록/수정 창. null이면 닫힘. */
@@ -46,6 +47,7 @@ function Applicants() {
         email: '',
         appliedDate: formatDate(new Date()),
         stage: '서류 검토',
+        tag: '신규',
       },
     })
   }
@@ -104,14 +106,15 @@ function Applicants() {
                     <th className="w-32">이름</th>
                     <th className="w-64">이메일</th>
                     <th className="w-32">지원일</th>
-                    <th>전형 단계</th>
+                    <th className="w-32">전형 단계</th>
+                    <th>태그</th>
                     {isAdmin && <th className="w-24" />}
                   </tr>
                 </thead>
                 <tbody>
                   {applicants.length === 0 ? (
                     <tr>
-                      <td colSpan={isAdmin ? 5 : 4} className="py-6 text-center text-gray-500">
+                      <td colSpan={isAdmin ? 6 : 5} className="py-6 text-center text-gray-500">
                         지원자가 없습니다.
                       </td>
                     </tr>
@@ -122,6 +125,9 @@ function Applicants() {
                         <td className="truncate">{applicant.email}</td>
                         <td>{applicant.appliedDate}</td>
                         <td>{applicant.stage}</td>
+                        <td>
+                          <TagBadge tag={applicant.tag} />
+                        </td>
                         {isAdmin && (
                           <td className="text-right">
                             <button
