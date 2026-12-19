@@ -4,6 +4,10 @@ import { findRow, getSheet, now, readRows, withLock } from './sheetService.ts'
 const SHEET_NAME = '피드백'
 const HEADERS = ['ID', '일시', '작성자', '화면', '요소', '요소 위치', '내용', '상태'] as const
 
+/** 상태 칸에 들어갈 수 있는 값. 새로 받으면 '접수', 확인하면 '확인', 확인을 취소하면 다시 '접수'. */
+export const STATUSES = ['접수', '확인'] as const
+const STATUS_COLUMN = HEADERS.indexOf('상태') + 1
+
 /** 팀원 이름. 팀원이 남기면 작성자 칸에 이름이 들어간다. */
 export const TEAM_MEMBERS = ['박준현', '장민관', '윤영식', '김지원'] as const
 
@@ -44,6 +48,17 @@ export function addFeedback(input: NewFeedback): Feedback {
         ]),
     )
     return feedback
+}
+
+/** ID가 같은 피드백의 상태 칸을 바꾼다. 바꿨으면 true, 없으면 false. */
+export function updateFeedbackStatus(id: string, status: string): boolean {
+    return withLock(() => {
+        const s = sheet()
+        const row = findRow(s, id)
+        if (row < 0) return false
+        s.getRange(row, STATUS_COLUMN).setValue(status)
+        return true
+    })
 }
 
 /** ID가 같은 피드백 줄을 시트에서 지운다. 지웠으면 true, 없으면 false. */

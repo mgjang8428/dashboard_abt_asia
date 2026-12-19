@@ -24,6 +24,17 @@ export const create: Handler = (request) => {
     return { status: 201, data: feedbackService.addFeedback(input) }
 }
 
+/** 상태만 바꾼다(확인 / 확인 취소). */
+export const updateStatus: Handler = (request) => {
+    const { id, status } = (request.data ?? {}) as Record<string, unknown>
+    if (typeof id !== 'string' || !id) return { status: 400, data: 'Bad Request: id' }
+    if (typeof status !== 'string' || !(feedbackService.STATUSES as readonly string[]).includes(status)) {
+        return { status: 400, data: 'Bad Request: status' }
+    }
+    if (!feedbackService.updateFeedbackStatus(id, status)) return { status: 404, data: `Not Found: feedback ${id}` }
+    return { status: 200, data: id }
+}
+
 export const remove: Handler = (request) => {
     const id = request.params?.id
     if (!id) return { status: 400, data: 'Bad Request: id' }

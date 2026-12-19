@@ -3,14 +3,16 @@ import { getElementLabel, getSelector } from './elementInfo.ts'
 import {
   createFeedback,
   deleteFeedback,
-  listFeedback,
   teamMembers,
+  updateFeedbackStatus,
   writers,
   type Feedback,
+  type FeedbackStatus,
   type TeamMember,
   type Writer,
 } from './feedbackApi.ts'
 import { isGas } from './env.ts'
+import { useFeedbackStore } from './feedbackStore.ts'
 import { usePanelStore } from './panelStore.ts'
 import { useScreenName } from './useScreenName.ts'
 import { useElementPicker } from './useElementPicker.tsx'
@@ -35,30 +37,21 @@ function FeedbackPanel() {
   const [member, setMember] = useState<TeamMember | null>(null)
   /** 시트 작성자 칸에 들어갈 값. 팀원인데 이름을 안 골랐으면 null. */
   const author = writer === 'PM' ? 'PM' : member
-  const [feedbackList, setFeedbackList] = useState<Feedback[]>([])
-  const [loading, setLoading] = useState(true)
+  const feedbackList = useFeedbackStore((state) => state.list)
+  const loading = useFeedbackStore((state) => state.loading)
+  const loadError = useFeedbackStore((state) => state.loadError)
+  const reload = useFeedbackStore((state) => state.load)
+  const setFeedbackList = useFeedbackStore((state) => state.update)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? loadError
 
   const screenFeedback = feedbackList.filter((feedback) => feedback.screen === screen)
 
-  /** 시트에서 피드백 목록을 다시 불러온다. */
-  const reload = () => {
-    setLoading(true)
-    setError(null)
-    listFeedback()
-      .then(setFeedbackList)
-      .catch((e: unknown) => setError(`불러오지 못했습니다. ${String(e)}`))
-      .finally(() => setLoading(false))
-  }
-
-  // 패널이 열릴 때 한 번 불러온다.
+  // 패널이 열릴 때 한 번 새로 불러온다.
   useEffect(() => {
-    listFeedback()
-      .then(setFeedbackList)
-      .catch((e: unknown) => setError(`불러오지 못했습니다. ${String(e)}`))
-      .finally(() => setLoading(false))
-  }, [])
+    void reload()
+  }, [reload])
 
   const save = async () => {
     if (!target || !content.trim() || !author) return
@@ -91,6 +84,18 @@ function FeedbackPanel() {
       setFeedbackList((list) => list.filter((item) => item.id !== feedback.id))
     } catch (e) {
       setError(`삭제하지 못했습니다. ${String(e)}`)
+    }
+  }
+
+  /** 상태를 바꾼다. '접수'면 '확인'으로, '확인'이면 다시 '접수'로(확인 취소). */
+  const toggleStatus = async (feedback: Feedback) => {
+    const status: FeedbackStatus = feedback.status === '확인' ? '접수' : '확인'
+    setError(null)
+    try {
+      await updateFeedbackStatus(feedback.id, status)
+      setFeedbackList((list) => list.map((item) => (item.id === feedback.id ? { ...item, status } : item)))
+    } catch (e) {
+      setError(`상태를 바꾸지 못했습니다. ${String(e)}`)
     }
   }
 
@@ -148,19 +153,44 @@ function FeedbackPanel() {
                   <span className="min-w-0 flex-1 truncate font-medium text-[#9E1F24]" title={feedback.selector}>
                     {feedback.element}
                   </span>
-                  <span className="shrink-0 rounded-xs bg-gray-100 px-1.5 py-0.5 text-gray-600">{feedback.status}</span>
+                  <span
+                    className={`shrink-0 rounded-xs px-1.5 py-0.5 ${
+                      feedback.status === '확인' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {feedback.status}
+                  </span>
                 </span>
                 <Markdown>{feedback.content}</Markdown>
                 <span className="text-xs text-gray-400">{feedback.createdAt}</span>
               </div>
-              <span className="mt-2">
+              <span className="mt-2 flex flex-col items-center gap-1">
                 <DeleteButton label="피드백 삭제" onClick={() => remove(feedback)} />
+                <StatusButton confirmed={feedback.status === '확인'} onClick={() => toggleStatus(feedback)} />
               </span>
             </li>
           ))}
         </ul>
       </SidePanel>
     </>
+  )
+}
+
+/** 확인 처리 버튼. 확인 전이면 '확인', 확인한 뒤면 '취소'(다시 접수로). */
+function StatusButton({ confirmed, onClick }: { confirmed: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={confirmed ? '피드백 확인 취소' : '피드백 확인'}
+      className={`shrink-0 rounded-xs px-1.5 py-0.5 text-xs ${
+        confirmed
+          ? 'bg-transparent text-gray-500 ring-1 ring-gray-300 hover:bg-gray-100'
+          : 'bg-green-600 text-white hover:bg-green-700'
+      }`}
+    >
+      {confirmed ? '취소' : '확인'}
+    </button>
   )
 }
 

@@ -5,6 +5,10 @@ import { isGas, nowText } from './env.ts'
 export const writers = ['팀원', 'PM'] as const
 export type Writer = (typeof writers)[number]
 
+/** 피드백 상태. 새로 남기면 '접수', 확인하면 '확인'. 서버(feedbackService.ts의 STATUSES)와 맞춘다. */
+export const statuses = ['접수', '확인'] as const
+export type FeedbackStatus = (typeof statuses)[number]
+
 /** 팀원 이름. 서버(server/src/services/feedbackService.ts의 TEAM_MEMBERS)와 맞춘다. */
 export const teamMembers = ['박준현', '장민관', '윤영식', '김지원'] as const
 export type TeamMember = (typeof teamMembers)[number]
@@ -39,6 +43,14 @@ export async function createFeedback(input: NewFeedback): Promise<Feedback> {
     return feedback
   }
   return (await api.post<Feedback>('/feedback', input)).data
+}
+
+export async function updateFeedbackStatus(id: string, status: FeedbackStatus): Promise<void> {
+  if (!isGas()) {
+    localFeedback = localFeedback.map((feedback) => (feedback.id === id ? { ...feedback, status } : feedback))
+    return
+  }
+  await api.put('/feedback', { id, status })
 }
 
 export async function deleteFeedback(id: string): Promise<void> {
