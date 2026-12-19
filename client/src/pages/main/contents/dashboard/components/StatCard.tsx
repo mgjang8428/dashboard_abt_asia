@@ -1,6 +1,8 @@
 import Card from './Card.tsx'
 
 interface StatCardProps {
+  /** 피드백 대상 구분용 HTML id. */
+  id?: string
   label: string
   value: string
   unit: string
@@ -9,9 +11,9 @@ interface StatCardProps {
 }
 
 /** 지표 하나를 숫자로 크게 보여주는 카드. */
-function StatCard({ label, value, unit, description }: StatCardProps) {
+function StatCard({ id, label, value, unit, description }: StatCardProps) {
   return (
-    <Card>
+    <Card id={id}>
       <p className="text-xs text-gray-500">{label}</p>
       <p className="mt-0.5 text-xl font-bold text-gray-900">
         {value}

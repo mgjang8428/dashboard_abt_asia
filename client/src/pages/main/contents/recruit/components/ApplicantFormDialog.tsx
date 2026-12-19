@@ -35,7 +35,7 @@ function ApplicantFormDialog({ initial, mode, onSave, onClose }: ApplicantFormDi
 
   return (
     // ESC로 닫아도 onClose가 불린다.
-    <dialog ref={dialogRef} onClose={onClose} className="w-full max-w-md">
+    <dialog id="recruit-applicant-form" ref={dialogRef} onClose={onClose} className="w-full max-w-md">
       <form onSubmit={submit} className="flex flex-col gap-4">
         <h4>지원자 {mode}</h4>
 

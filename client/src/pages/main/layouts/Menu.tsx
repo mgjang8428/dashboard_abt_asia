@@ -18,7 +18,7 @@ function Menu() {
 
   return (
     <div className="relative">
-      <nav className="flex gap-2 overflow-x-auto border-b border-gray-200 bg-white px-6 pb-2">
+      <nav id="menu" className="flex gap-2 overflow-x-auto border-b border-gray-200 bg-white px-6 pb-2">
         {menus.map((menu) => (
           <button
             key={menu.name}

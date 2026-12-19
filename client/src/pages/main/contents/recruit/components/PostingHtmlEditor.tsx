@@ -21,7 +21,7 @@ function PostingHtmlEditor({ title, initialHtml, onSave, onClose }: PostingHtmlE
 
   return (
     // ESC로 닫아도 onClose가 불린다.
-    <dialog ref={dialogRef} onClose={onClose} className="w-full max-w-6xl">
+    <dialog id="recruit-posting-html-editor" ref={dialogRef} onClose={onClose} className="w-full max-w-6xl">
       <div className="flex flex-col gap-4">
         <h4>원본 편집 · {title}</h4>
 

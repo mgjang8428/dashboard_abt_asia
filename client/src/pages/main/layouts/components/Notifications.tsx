@@ -15,7 +15,7 @@ function Notifications() {
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   return (
-    <div className="relative">
+    <div id="header-notifications" className="relative">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -31,7 +31,7 @@ function Notifications() {
       </button>
 
       {open && (
-        <div className="absolute top-full right-0 z-20 mt-2 w-80 rounded-lg border border-gray-200 bg-white shadow-xl">
+        <div id="header-notifications-panel" className="absolute top-full right-0 z-20 mt-2 w-80 rounded-lg border border-gray-200 bg-white shadow-xl">
           <div className="flex items-center justify-between border-b border-gray-200 py-2 pr-2 pl-4">
             <h5>알림</h5>
             <button

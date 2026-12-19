@@ -7,7 +7,7 @@ function Login() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4">
-      <div className="flex w-full max-w-sm flex-col items-center gap-12 rounded-lg bg-white px-10 py-20 shadow-sm">
+      <div id="login-card" className="flex w-full max-w-sm flex-col items-center gap-12 rounded-lg bg-white px-10 py-20 shadow-sm">
         <div className="flex flex-col items-center gap-3 text-center">
           <img src={logo} alt="로고" className="mb-5 h-8 w-auto" />
           <h3>인사 통합 대시보드</h3>

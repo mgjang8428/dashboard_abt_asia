@@ -55,7 +55,7 @@ function JobPostings() {
     <div className="flex flex-col gap-6">
       <h3>채용 &gt; 공고 목록</h3>
 
-      <section className="flex flex-col gap-3">
+      <section id="recruit-closing-soon" className="flex flex-col gap-3">
         <h5>
           마감 임박 공고 <span className="ml-1 text-sm font-normal text-gray-500">마감 {CLOSING_SOON_DAYS}일 이내</span>
         </h5>
@@ -65,7 +65,7 @@ function JobPostings() {
           <ul className="divide-y divide-gray-200 rounded-xs border border-gray-200 bg-white">
             {closingSoon.map((posting) => (
               // 열마다 너비를 정해 모든 열을 왼쪽부터 차례로 붙인다.
-              <li key={posting.id} className="grid grid-cols-[3.5rem_minmax(0,22rem)_12rem_1fr_auto] items-center gap-4 px-4 py-3">
+              <li key={posting.id} id={`recruit-closing-soon-row-${posting.id}`} className="grid grid-cols-[3.5rem_minmax(0,22rem)_12rem_1fr_auto] items-center gap-4 px-4 py-3">
                 <span className="font-semibold text-[#9E1F24]">{formatDday(posting.daysLeft)}</span>
                 <span className="truncate font-medium text-gray-900" title={posting.title}>
                   {posting.title}
@@ -81,9 +81,9 @@ function JobPostings() {
         )}
       </section>
 
-      <section className="flex flex-col gap-3">
+      <section id="recruit-postings" className="flex flex-col gap-3">
         <h5>전체 공고</h5>
-        <div className="flex gap-2">
+        <div id="recruit-postings-tabs" className="flex gap-2">
           {tabs.map((t) => (
             <button
               key={t}
@@ -102,7 +102,7 @@ function JobPostings() {
 
         <div className={`rounded-xs border border-t-4 border-gray-200 bg-white ${statusStyles[tab].table} ${statusStyles[tab].text}`}>
           {/* table-fixed: 열 너비를 고정해 열들이 왼쪽부터 붙고, 남는 공간은 마지막 기간 열이 차지한다. */}
-          <table className="table-fixed">
+          <table id="recruit-postings-table" className="table-fixed">
             <thead>
               <tr>
                 <th className="w-36">부서</th>
@@ -119,7 +119,7 @@ function JobPostings() {
                 // 부서가 바뀌는 첫 줄에만 부서 칸을 그리고, 그 부서의 공고 수만큼 세로로 합친다.
                 const isFirstOfDepartment = i === 0 || postings[i - 1].department !== posting.department
                 return (
-                  <tr key={posting.id}>
+                  <tr key={posting.id} id={`recruit-postings-row-${posting.id}`}>
                     {isFirstOfDepartment && (
                       <td rowSpan={countByDepartment.get(posting.department)} className={`align-top font-medium ${tab === '마감' ? 'text-gray-400' : 'text-gray-900'}`}>
                         {posting.department}

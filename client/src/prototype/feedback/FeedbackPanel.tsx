@@ -4,7 +4,7 @@ import { useMenuStore } from '../../stores/menuStore.ts'
 import { useUserStore } from '../../stores/userStore.ts'
 import { CloseIcon } from '../components/icons.tsx'
 import ElementHighlight from './ElementHighlight.tsx'
-import { getElementLabel, getSelector } from './elementInfo.ts'
+import { findElement, getElementLabel, getFeedbackTarget, getSelector } from './elementInfo.ts'
 import { createFeedback, isGas, listFeedback, type Feedback } from './feedbackApi.ts'
 
 const BRAND = '#9E1F24'
@@ -65,13 +65,14 @@ function FeedbackPanel() {
     const isOutsidePanel = (el: EventTarget | null): el is Element =>
       el instanceof Element && !panelRef.current?.contains(el)
 
-    const onMove = (e: MouseEvent) => setHovered(isOutsidePanel(e.target) ? e.target : null)
+    // 마우스를 올린 요소에서 가장 가까운, id가 붙은 요소를 표시한다. 누르면 그 요소가 대상이 된다.
+    const onMove = (e: MouseEvent) => setHovered(isOutsidePanel(e.target) ? getFeedbackTarget(e.target) : null)
     const onClick = (e: MouseEvent) => {
       if (!isOutsidePanel(e.target)) return
       // 선택하는 동안에는 화면의 버튼이 실제로 동작하지 않게 막는다.
       e.preventDefault()
       e.stopPropagation()
-      setTarget(e.target)
+      setTarget(getFeedbackTarget(e.target))
       setPicking(false)
       setHovered(null)
     }
@@ -122,7 +123,7 @@ function FeedbackPanel() {
 
   /** 피드백을 남긴 요소를 찾아 화면에 보이게 하고 강조한다. 화면이 바뀌어 못 찾으면 알린다. */
   const showElement = (feedback: Feedback) => {
-    const element = document.querySelector(feedback.selector)
+    const element = findElement(feedback.selector)
     if (!element || panelRef.current?.contains(element)) {
       setError('이 요소를 지금 화면에서 찾지 못했습니다.')
       return
@@ -135,7 +136,9 @@ function FeedbackPanel() {
   // 선택 중인 요소, 고른 요소, 목록에서 누른 요소를 화면 위에 표시한다(패널이 닫혀 있으면 보이지 않는다).
   const highlights = open && (
     <>
-      {picking && hovered && <ElementHighlight element={hovered} color={PICK_COLOR} label={getElementLabel(hovered)} />}
+      {picking && hovered && (
+        <ElementHighlight element={hovered} color={PICK_COLOR} label={`${getElementLabel(hovered)} ${getSelector(hovered)}`} />
+      )}
       {target && <ElementHighlight element={target} color={BRAND} label="피드백 대상" />}
       {flashed && <ElementHighlight element={flashed} color={BRAND} />}
     </>
@@ -183,8 +186,13 @@ function FeedbackPanel() {
 
           {target ? (
             <div className="flex items-center justify-between gap-2 rounded-xs bg-gray-50 px-2 py-1.5 text-sm">
-              <span className="truncate" title={getElementLabel(target)}>
-                {getElementLabel(target)}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate" title={getElementLabel(target)}>
+                  {getElementLabel(target)}
+                </span>
+                <span className="truncate font-mono text-xs text-gray-500" title={getSelector(target)}>
+                  {getSelector(target)}
+                </span>
               </span>
               <button
                 type="button"
@@ -242,7 +250,9 @@ function FeedbackPanel() {
                 className="flex w-full flex-col gap-1 bg-transparent px-0 py-2.5 text-left font-normal hover:bg-gray-50"
               >
                 <span className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate font-medium text-[#9E1F24]">{feedback.element}</span>
+                  <span className="truncate font-medium text-[#9E1F24]" title={feedback.selector}>
+                    {feedback.element}
+                  </span>
                   <span className="shrink-0 rounded-xs bg-gray-100 px-1.5 py-0.5 text-gray-600">{feedback.status}</span>
                 </span>
                 <span className="text-sm whitespace-pre-wrap text-gray-900">{feedback.content}</span>

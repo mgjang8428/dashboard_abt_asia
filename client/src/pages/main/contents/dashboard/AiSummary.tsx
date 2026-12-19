@@ -11,7 +11,7 @@ function AiSummary() {
   const summary = createAiSummary(monthIndex)
 
   return (
-    <section className="flex flex-col gap-2">
+    <section id="dashboard-ai-summary" className="flex flex-col gap-2">
       <h4 className="flex items-center gap-2">
         <span className="rounded-xs bg-gray-900 px-1.5 py-0.5 text-xs font-semibold text-white">AI</span>
         AI 요약

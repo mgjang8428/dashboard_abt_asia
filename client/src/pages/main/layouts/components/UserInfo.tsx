@@ -14,7 +14,7 @@ function UserInfo() {
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="relative">
+    <div id="header-user-info" className="relative">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -29,7 +29,7 @@ function UserInfo() {
       </button>
 
       {open && (
-        <div className="absolute top-full right-0 z-20 mt-2 w-72 rounded-lg border border-gray-200 bg-white shadow-xl">
+        <div id="header-user-info-panel" className="absolute top-full right-0 z-20 mt-2 w-72 rounded-lg border border-gray-200 bg-white shadow-xl">
           <div className="flex items-center justify-between border-b border-gray-200 py-2 pr-2 pl-4">
             <h5>내 정보</h5>
             <button

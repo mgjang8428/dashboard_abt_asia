@@ -79,7 +79,7 @@ function Applicants() {
         <p className="text-sm text-gray-500">공고 목록에서 공고의 '지원자 목록'을 눌러 주세요.</p>
       ) : (
         <>
-          <div className="rounded-xs border border-gray-200 bg-white p-5">
+          <div id="recruit-applicants-posting" className="rounded-xs border border-gray-200 bg-white p-5">
             <p className="text-sm text-gray-500">선택한 공고</p>
             <p className="mt-1 text-lg font-semibold text-gray-900">{posting.title}</p>
             <small className="mt-1 block">
@@ -87,7 +87,7 @@ function Applicants() {
             </small>
           </div>
 
-          <section className="flex flex-col gap-3">
+          <section id="recruit-applicants" className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h5>
                 지원자 <span className="ml-1 text-sm font-normal text-gray-500">{applicants.length}명</span>
@@ -100,7 +100,7 @@ function Applicants() {
             </div>
 
             <div className="rounded-xs border border-gray-200 bg-white">
-              <table className="table-fixed">
+              <table id="recruit-applicants-table" className="table-fixed">
                 <thead>
                   <tr>
                     <th className="w-32">이름</th>
@@ -120,7 +120,7 @@ function Applicants() {
                     </tr>
                   ) : (
                     applicants.map((applicant) => (
-                      <tr key={applicant.id}>
+                      <tr key={applicant.id} id={`recruit-applicants-row-${applicant.id}`}>
                         <td className="font-medium text-gray-900">{applicant.name}</td>
                         <td className="truncate">{applicant.email}</td>
                         <td>{applicant.appliedDate}</td>

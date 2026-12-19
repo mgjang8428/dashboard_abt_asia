@@ -19,7 +19,7 @@ function Header() {
   }
 
   return (
-    <header className="flex h-20 items-center justify-between border-b border-gray-200 bg-white px-6">
+    <header id="header" className="flex h-20 items-center justify-between border-b border-gray-200 bg-white px-6">
       <img src={logo} alt="로고" className="h-8 w-auto" />
 
       <div className="flex items-center gap-6">
