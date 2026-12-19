@@ -3,7 +3,7 @@ import Login from './pages/Login.tsx'
 import Main from './pages/main/Main.tsx'
 import PrototypeControl from './prototype/PrototypeControl.tsx'
 import PrototypeBadge from './prototype/PrototypeBadge.tsx'
-import FeedbackPanel from './prototype/feedback/FeedbackPanel.tsx'
+import ReviewPanels from './prototype/review/ReviewPanels.tsx'
 
 function App() {
   return (
@@ -13,8 +13,8 @@ function App() {
       <PrototypeControl />
       {/* 프로토타입 버전 표시. 어떤 페이지에서든 화면 하단 가운데에 보인다. */}
       <PrototypeBadge />
-      {/* 요소별 피드백 패널. 어떤 페이지에서든 오른쪽 가장자리에 붙어 있다. */}
-      <FeedbackPanel />
+      {/* 설계·피드백 패널. 어떤 페이지에서든 오른쪽 가장자리에 손잡이가 붙어 있고, 패널은 하나만 열린다. */}
+      <ReviewPanels />
     </>
   )
 }

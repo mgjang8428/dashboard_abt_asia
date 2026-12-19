@@ -1,7 +1,7 @@
 import * as feedbackService from '../services/feedbackService.ts'
 import type { Handler } from '../types.ts'
 
-const FIELDS = ['screen', 'element', 'selector', 'content'] as const
+const FIELDS = ['writer', 'screen', 'element', 'selector', 'content'] as const
 const MAX_LENGTH = 2000
 
 export const list: Handler = () => {
@@ -17,6 +17,9 @@ export const create: Handler = (request) => {
         input[field] = value.slice(0, MAX_LENGTH)
     }
     if (!input.content.trim()) return { status: 400, data: 'Bad Request: content is empty' }
+    if (!(feedbackService.WRITERS as readonly string[]).includes(input.writer)) {
+        return { status: 400, data: 'Bad Request: writer' }
+    }
 
     return { status: 201, data: feedbackService.addFeedback(input) }
 }
