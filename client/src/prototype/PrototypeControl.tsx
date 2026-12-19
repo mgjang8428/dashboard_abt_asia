@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import RoleControl from './RoleControl.tsx'
 
 /**
  * 시연용 조작 패널. 어떤 화면에서든 오른쪽 하단에 원형 버튼으로 떠 있고,
@@ -13,7 +14,9 @@ function PrototypeControl() {
         <div className="w-72 rounded-lg border border-gray-200 bg-white p-4 shadow-xl">
           <h5>시연 조작</h5>
           {/* 조작 기능은 여기에 추가한다. */}
-          <p className="mt-2 text-sm text-gray-500">아직 조작 기능이 없습니다.</p>
+          <div className="mt-3 flex flex-col gap-4">
+            <RoleControl />
+          </div>
         </div>
       )}
 

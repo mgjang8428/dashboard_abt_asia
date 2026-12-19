@@ -1,12 +1,12 @@
-import { useMenuStore } from '../../../stores/menuStore.ts'
+import { getMenus, useMenuStore } from '../../../stores/menuStore.ts'
+import { useUserStore } from '../../../stores/userStore.ts'
 
-/** 임시 메뉴 목록. 실제 메뉴가 정해지면 바꾼다. */
-const menus = Array.from({ length: 15 }, (_, i) => `메뉴 ${i + 1}`)
-
-/** 헤더 아래 메뉴. 메뉴가 많으면 가로로 스크롤된다. 선택된 메뉴에는 로고 색(#9E1F24) 밑줄이 생긴다. */
+/** 헤더 아래 메뉴. 권한에 맞는 메뉴만 보인다. 메뉴가 많으면 가로로 스크롤된다. 선택된 메뉴에는 로고 색(#9E1F24) 밑줄이 생긴다. */
 function Menu() {
   const selected = useMenuStore((state) => state.selected)
   const select = useMenuStore((state) => state.select)
+  const role = useUserStore((state) => state.role)
+  const menus = getMenus(role)
 
   return (
     <nav className="flex gap-2 overflow-x-auto border-b border-gray-200 bg-white px-6 pb-2">
