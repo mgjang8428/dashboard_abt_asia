@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { CLOSING_SOON_DAYS, jobPostings, type JobPostingStatus } from '../../../../prototype/mockRecruit.ts'
 import { useMenuStore } from '../../../../stores/menuStore.ts'
 import { useRecruitStore } from '../../../../stores/recruitStore.ts'
-import { useUserStore } from '../../../../stores/userStore.ts'
+import { applicantRoles, useUserStore } from '../../../../stores/userStore.ts'
 import { pushHistory } from '../../../../utils/history.ts'
+import { applicantTags } from '../../../../prototype/mockApplicants.ts'
 import ApplicantCounts from './components/ApplicantCounts.tsx'
+import TagBadge from './components/TagBadge.tsx'
 import PostingHtmlEditor from './components/PostingHtmlEditor.tsx'
 
 const tabs: JobPostingStatus[] = ['진행중', '마감']
@@ -20,7 +22,7 @@ const statusStyles: Record<JobPostingStatus, { tab: string; dot: string; table: 
 
 /**
  * 채용 > 공고 목록. 위쪽에 마감 임박 공고를 보여주고,
- * 아래 표는 진행중/마감 탭으로 나눠 부서별로 묶어 보여준다. 지금은 시연용 데이터.
+ * 아래 표는 진행중/마감 탭으로 나눠 보여준다. 지금은 시연용 데이터.
  */
 function JobPostings() {
   const [tab, setTab] = useState<JobPostingStatus>('진행중')
@@ -28,7 +30,12 @@ function JobPostings() {
   const setSelectedPostingId = useRecruitStore((state) => state.setSelectedPostingId)
   const postingHtml = useRecruitStore((state) => state.postingHtml)
   const updatePostingHtml = useRecruitStore((state) => state.updatePostingHtml)
-  const isAdmin = useUserStore((state) => state.role) === '관리자'
+  const role = useUserStore((state) => state.role)
+  const isAdmin = role === '관리자'
+  /** 지원자 목록 버튼과 지원자 수 열을 보여줄지. 일반 권한은 지원자를 볼 수 없어 숨긴다. */
+  const canViewApplicants = applicantRoles.includes(role)
+  /** 표 맨 오른쪽 버튼 열을 둘지. 보여줄 버튼이 하나도 없으면(일반 권한) 열을 없앤다. */
+  const hasActions = isAdmin || canViewApplicants
   /** 원본 편집 중인 공고 id. 없으면 null. */
   const [editingId, setEditingId] = useState<string | null>(null)
   const editingPosting = jobPostings.find((posting) => posting.id === editingId)
@@ -44,12 +51,6 @@ function JobPostings() {
   const closingSoon = jobPostings
     .filter((posting) => posting.status === '진행중' && posting.daysLeft <= CLOSING_SOON_DAYS)
     .sort((a, b) => a.daysLeft - b.daysLeft)
-
-  /** 부서 이름 → 그 부서의 공고 수. 표에서 부서 칸을 합칠 때 쓴다. */
-  const countByDepartment = new Map<string, number>()
-  for (const posting of postings) {
-    countByDepartment.set(posting.department, (countByDepartment.get(posting.department) ?? 0) + 1)
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -74,7 +75,7 @@ function JobPostings() {
                   {posting.department} · {posting.job}
                 </span>
                 <span className="text-sm text-gray-500">~{posting.endDate}</span>
-                <ApplicantsButton onClick={() => goToApplicants(posting.id)} />
+                {canViewApplicants && <ApplicantsButton onClick={() => goToApplicants(posting.id)} />}
               </li>
             ))}
           </ul>
@@ -101,50 +102,68 @@ function JobPostings() {
         </div>
 
         <div className={`rounded-xs border border-t-4 border-gray-200 bg-white ${statusStyles[tab].table} ${statusStyles[tab].text}`}>
-          {/* table-fixed: 열 너비를 고정해 열들이 왼쪽부터 붙고, 남는 공간은 마지막 기간 열이 차지한다. */}
+          {/* table-fixed: 열 너비를 고정해 열들이 왼쪽부터 붙고, 남는 공간은 마지막 기간 열이 차지한다.
+              열 너비는 colgroup에서 정한다. */}
           <table id="recruit-postings-table" className="table-fixed">
+            <colgroup>
+              <col className="w-96" />
+              {/* 지원자 수 열: 지원자를 볼 수 없는 권한(일반)에게는 숨긴다. */}
+              {canViewApplicants && (
+                <>
+                  <col className="w-20" />
+                  {applicantTags.map((tag) => (
+                    <col key={tag} className="w-24" />
+                  ))}
+                </>
+              )}
+              <col />
+              {hasActions && <col className={isAdmin ? 'w-52' : 'w-32'} />}
+            </colgroup>
             <thead>
               <tr>
-                <th className="w-36">부서</th>
-                <th className="w-24">직무</th>
-                <th className="w-32">경력</th>
-                <th className="w-72">공고명</th>
-                <th className="w-52">지원자</th>
+                <th>공고명</th>
+                {canViewApplicants && (
+                  <>
+                    <th className="text-center">전체</th>
+                    {applicantTags.map((tag) => (
+                      <th key={tag} className="text-center font-normal">
+                        <TagBadge tag={tag} />
+                      </th>
+                    ))}
+                  </>
+                )}
                 <th>기간</th>
-                <th className={isAdmin ? 'w-52' : 'w-32'} />
+                {hasActions && <th />}
               </tr>
             </thead>
             <tbody>
-              {postings.map((posting, i) => {
-                // 부서가 바뀌는 첫 줄에만 부서 칸을 그리고, 그 부서의 공고 수만큼 세로로 합친다.
-                const isFirstOfDepartment = i === 0 || postings[i - 1].department !== posting.department
+              {postings.map((posting) => {
                 return (
                   <tr key={posting.id} id={`recruit-postings-row-${posting.id}`}>
-                    {isFirstOfDepartment && (
-                      <td rowSpan={countByDepartment.get(posting.department)} className={`align-top font-medium ${tab === '마감' ? 'text-gray-400' : 'text-gray-900'}`}>
-                        {posting.department}
-                      </td>
-                    )}
-                    <td>{posting.job}</td>
-                    <td>{posting.career}</td>
-                    <td>{posting.title}</td>
+                    {/* 공고명 아래에 부서 • 경력 • 직무를 작게 붙인다. */}
                     <td>
-                      <ApplicantCounts postingId={posting.id} />
+                      <p className={`font-medium ${tab === '마감' ? 'text-gray-400' : 'text-gray-900'}`}>{posting.title}</p>
+                      <p className="mt-0.5 text-xs text-gray-500">
+                        {posting.department} • {posting.career} • {posting.job}
+                      </p>
                     </td>
+                    {canViewApplicants && <ApplicantCounts postingId={posting.id} />}
                     <td className="whitespace-nowrap">
                       {posting.startDate} ~ {posting.endDate}
                       {posting.status === '진행중' && (
                         <span className="ml-2 text-xs text-gray-500">{formatDday(posting.daysLeft)}</span>
                       )}
                     </td>
-                    <td className="text-right">
-                      <span className="inline-flex gap-2">
-                        {isAdmin && (
-                          <SmallButton onClick={() => setEditingId(posting.id)}>원본 편집</SmallButton>
-                        )}
-                        <ApplicantsButton onClick={() => goToApplicants(posting.id)} />
-                      </span>
-                    </td>
+                    {hasActions && (
+                      <td className="text-right">
+                        <span className="inline-flex gap-2">
+                          {isAdmin && (
+                            <SmallButton onClick={() => setEditingId(posting.id)}>원본 편집</SmallButton>
+                          )}
+                          {canViewApplicants && <ApplicantsButton onClick={() => goToApplicants(posting.id)} />}
+                        </span>
+                      </td>
+                    )}
                   </tr>
                 )
               })}

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { useUserStore, type Role } from './userStore.ts'
+import { applicantRoles, useUserStore, type Role } from './userStore.ts'
 
 /** 대분류 메뉴. */
 export interface MenuItem {
@@ -16,7 +16,7 @@ const tempSubs = ['소메뉴 1', '소메뉴 2', '소메뉴 3']
 /** 전체 메뉴. */
 const menus: MenuItem[] = [
   { name: '경영 대시보드', roles: ['관리자', '대표', 'C레벨'], subs: [] },
-  { name: '채용', roles: ['관리자', '대표', 'C레벨', '파트장'], subs: ['공고 목록'] },
+  { name: '채용', roles: ['관리자', '대표', 'C레벨', '파트장', '일반', '면접 초대 직원'], subs: ['공고 목록'] },
   { name: '인사 정보', roles: ['관리자', '대표', 'C레벨', '파트장', '일반'], subs: tempSubs },
 ]
 
@@ -49,10 +49,16 @@ export const useMenuStore = create<MenuState>()((set) => ({
   reset: () => set({ selected: null }),
 }))
 
-/** 권한이 바뀌어 선택된 메뉴가 더 이상 보이지 않으면 선택을 초기화한다. */
+/**
+ * 권한이 바뀌어 선택된 메뉴가 더 이상 보이지 않으면 선택을 초기화한다.
+ * 지원자 목록을 보다가 지원자를 볼 수 없는 권한이 되면 공고 목록으로 돌아간다.
+ */
 useUserStore.subscribe((state) => {
-  const { selected, reset } = useMenuStore.getState()
-  if (selected !== null && !getMenus(state.role).some((menu) => menu.name === selected.menu)) {
+  const { selected, reset, select } = useMenuStore.getState()
+  if (selected === null) return
+  if (!getMenus(state.role).some((menu) => menu.name === selected.menu)) {
     reset()
+  } else if (selected.menu === '채용' && selected.sub === '지원자 목록' && !applicantRoles.includes(state.role)) {
+    select('채용', '공고 목록')
   }
 })

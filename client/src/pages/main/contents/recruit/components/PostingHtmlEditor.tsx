@@ -24,9 +24,13 @@ function PostingHtmlEditor({ title, initialHtml, onSave, onClose }: PostingHtmlE
     <dialog id="recruit-posting-html-editor" ref={dialogRef} onClose={onClose} className="w-full max-w-6xl">
       <div className="flex flex-col gap-4">
         <h4>원본 편집 · {title}</h4>
+        {/* 시연용 안내. 저장해도 화면을 새로고침하면 사라진다. */}
+        <p className="rounded-xs border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          실제 구현된 기능이 아닙니다.
+        </p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <label className="flex flex-col gap-1">
+          <label id="recruit-posting-html-editor-code" className="flex flex-col gap-1">
             HTML
             <textarea
               value={html}
@@ -35,7 +39,8 @@ function PostingHtmlEditor({ title, initialHtml, onSave, onClose }: PostingHtmlE
               className="h-96 resize-none font-mono text-xs"
             />
           </label>
-          <div className="flex flex-col gap-1">
+          {/* 미리보기 안(iframe)을 누르면 잡히지 않으므로 '미리보기' 글자를 눌러야 이 id가 잡힌다. */}
+          <div id="recruit-posting-html-editor-preview" className="flex flex-col gap-1">
             <span className="text-sm font-medium text-gray-900">미리보기</span>
             <iframe
               title="공고 미리보기"
