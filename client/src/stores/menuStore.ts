@@ -10,14 +10,10 @@ export interface MenuItem {
   subs: string[]
 }
 
-/** 임시 소메뉴. 실제 소메뉴가 정해지지 않은 메뉴에 쓴다. */
-const tempSubs = ['소메뉴 1', '소메뉴 2', '소메뉴 3']
-
 /** 전체 메뉴. */
 const menus: MenuItem[] = [
   { name: '경영 대시보드', roles: ['관리자', '대표', 'C레벨'], subs: [] },
   { name: '채용', roles: ['관리자', '대표', 'C레벨', '파트장', '일반', '면접 초대 직원'], subs: ['공고 목록'] },
-  { name: '인사 정보', roles: ['관리자', '대표', 'C레벨', '파트장', '일반'], subs: tempSubs },
 ]
 
 /** 해당 권한에게 보이는 메뉴 목록. */
