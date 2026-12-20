@@ -3,7 +3,7 @@ import { jobPostings } from './mockRecruit.ts'
 /** 지원자 시연용 데이터. 공고마다 2~5명을 정해진 규칙으로 만든다(새로고침해도 같다). */
 
 /** 관리자가 지원자에게 붙이는 태그. */
-export const applicantTags = ['검토 전', '서류합격', '실무면접', '보류'] as const
+export const applicantTags = ['검토 전', '서류합격', '실무면접', '보류', '불합격'] as const
 export type ApplicantTag = (typeof applicantTags)[number]
 
 /** 지원자. */
@@ -109,12 +109,12 @@ function createApplicants(): Applicant[] {
       const applied = new Date(start)
       applied.setDate(applied.getDate() + random(spanDays + 1))
       // 시연용 태그: 관리자가 붙여 둔 것처럼 정한다. 모든 지원자에게 태그가 하나씩 있다(기본은 검토 전).
-      // 마감 공고: 검토가 끝났으므로 실무면접 1/3, 보류 2/3.
-      // 진행중 공고: 검토 전 30%, 서류합격 20%, 실무면접 20%, 보류 30% 정도로 섞는다.
+      // 마감 공고: 검토가 끝났으므로 실무면접·보류·불합격 1/3씩.
+      // 진행중 공고: 검토 전 30%, 서류합격 20%, 실무면접 20%, 보류 20%, 불합격 10% 정도로 섞는다.
       const tag: ApplicantTag =
         posting.status === '마감'
-          ? (['실무면접', '보류', '보류'] as const)[random(3)]
-          : (['검토 전', '검토 전', '검토 전', '서류합격', '서류합격', '실무면접', '실무면접', '보류', '보류', '보류'] as const)[random(10)]
+          ? (['실무면접', '보류', '불합격'] as const)[random(3)]
+          : (['검토 전', '검토 전', '검토 전', '서류합격', '서류합격', '실무면접', '실무면접', '보류', '보류', '불합격'] as const)[random(10)]
 
       applicants.push({
         id: `${posting.id}-${i + 1}`,

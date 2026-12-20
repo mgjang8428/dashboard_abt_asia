@@ -17,6 +17,24 @@ const tagIds: Record<ApplicantTag, string> = {
   서류합격: 'document-passed',
   실무면접: 'interview',
   보류: 'hold',
+  불합격: 'rejected',
+}
+
+/** 지원자 표의 분류 탭. 진행 중은 아직 전형이 끝나지 않은 지원자(검토 전·서류합격·실무면접). */
+const filters = ['전체', '진행 중', '보류', '불합격'] as const
+type ApplicantFilter = (typeof filters)[number]
+const filterTags: Record<ApplicantFilter, readonly ApplicantTag[]> = {
+  전체: applicantTags,
+  '진행 중': ['검토 전', '서류합격', '실무면접'],
+  보류: ['보류'],
+  불합격: ['불합격'],
+}
+/** 탭의 HTML id 끝부분. */
+const filterIds: Record<ApplicantFilter, string> = {
+  전체: 'all',
+  '진행 중': 'in-progress',
+  보류: 'hold',
+  불합격: 'rejected',
 }
 
 /** 열려 있는 등록/수정 창. null이면 닫힘. */
@@ -57,6 +75,10 @@ function Applicants() {
 
   const posting = jobPostings.find((p) => p.id === selectedPostingId)
   const applicants = allApplicants.filter((a) => a.postingId === selectedPostingId)
+  /** 지원자 표에서 고른 분류 탭. 처음은 전체. */
+  const [filter, setFilter] = useState<ApplicantFilter>('전체')
+  const countOf = (f: ApplicantFilter) => applicants.filter((a) => filterTags[f].includes(a.tag)).length
+  const shownApplicants = applicants.filter((a) => filterTags[filter].includes(a.tag))
 
   const openCreate = () => {
     if (!posting) return
@@ -118,7 +140,7 @@ function Applicants() {
           </div>
 
           {/* 선택한 공고의 지원자 수: 전체와 태그별 인원. */}
-          <div id="recruit-applicants-summary" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <div id="recruit-applicants-summary" className="grid grid-cols-2 gap-3 lg:grid-cols-6">
             <StatCard id="recruit-applicants-summary-total" label="전체 지원자" value={String(applicants.length)} unit="명" />
             {applicantTags.map((tag) => (
               <StatCard
@@ -133,9 +155,23 @@ function Applicants() {
 
           <section id="recruit-applicants" className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h5>
-                지원자 <span className="ml-1 text-sm font-normal text-gray-500">{applicants.length}명</span>
-              </h5>
+              {/* 분류 탭: 고른 분류의 지원자만 표에 보여준다. */}
+              <div id="recruit-applicants-tabs" className="flex gap-2">
+                {filters.map((f) => (
+                  <button
+                    key={f}
+                    id={`recruit-applicants-tab-${filterIds[f]}`}
+                    type="button"
+                    onClick={() => setFilter(f)}
+                    aria-pressed={filter === f}
+                    className={`rounded-full border px-4 py-1.5 ${
+                      filter === f ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    {f} {countOf(f)}
+                  </button>
+                ))}
+              </div>
               {isAdmin && (
                 <button id="recruit-applicants-create" type="button" onClick={openCreate}>
                   지원자 등록
@@ -158,14 +194,14 @@ function Applicants() {
                   </tr>
                 </thead>
                 <tbody>
-                  {applicants.length === 0 ? (
+                  {shownApplicants.length === 0 ? (
                     <tr>
                       <td colSpan={canViewResume ? 7 : 6} className="py-6 text-center text-gray-500">
-                        지원자가 없습니다.
+                        {filter === '전체' ? '지원자가 없습니다.' : `${filter} 지원자가 없습니다.`}
                       </td>
                     </tr>
                   ) : (
-                    applicants.map((applicant) => (
+                    shownApplicants.map((applicant) => (
                       <tr key={applicant.id} id={`recruit-applicants-row-${applicant.id}`}>
                         <td className="font-medium text-gray-900">{applicant.name}</td>
                         <td className="truncate">{applicant.email}</td>
