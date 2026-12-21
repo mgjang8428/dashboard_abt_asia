@@ -106,7 +106,7 @@ function JobPostings() {
               열 너비는 colgroup에서 정한다. */}
           <table id="recruit-postings-table" className="table-fixed">
             <colgroup>
-              <col className="w-96" />
+              <col className="w-80" />
               {/* 지원자 수 열: 지원자를 볼 수 없는 권한(일반)에게는 숨긴다. */}
               {canViewApplicants && (
                 <>
