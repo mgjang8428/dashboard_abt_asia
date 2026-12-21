@@ -14,6 +14,7 @@ export interface MenuItem {
 const menus: MenuItem[] = [
   { name: '경영 대시보드', roles: ['관리자', '대표', 'C레벨'], subs: [] },
   { name: '채용', roles: ['관리자', '대표', 'C레벨', '파트장', '일반', '면접 초대 직원'], subs: ['공고 목록'] },
+  { name: '관리', roles: ['관리자'], subs: ['사용자 관리', '권한 관리', '지원자 관리'] },
 ]
 
 /** 해당 권한에게 보이는 메뉴 목록. */
