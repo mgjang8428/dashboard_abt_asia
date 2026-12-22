@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellToString, nextNum, parseSheetTable, toCellGroups, toNum } from '../../../src/common/repository/sheetTable.ts'
+import { cellToString, nextNum, parseSheetTable, toCellGroups, toNum } from '../../../src/common/sheet/sheetFormat.ts'
 
 describe('parseSheetTable', () => {
     it('헤더 이름으로 값을 읽고, 시트 행 번호를 함께 준다', () => {

@@ -1,14 +1,14 @@
 import { asValue } from 'awilix/browser'
 import { vi } from 'vitest'
 import { ACCOUNT_HEADERS } from '../../src/domain/account/repository/mapper/accountMapper.ts'
-import type { DataSheet } from '../../src/common/repository/dataSheet.ts'
-import type { Lock } from '../../src/common/repository/scriptLock.ts'
-import { nextNum, type SheetRecord, type SheetTable } from '../../src/common/repository/sheetTable.ts'
+import type { SheetClient } from '../../src/common/sheet/sheetClient.ts'
+import type { Lock } from '../../src/common/lock/scriptLock.ts'
+import { nextNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
 import { createAppContainer } from '../../src/config/container.ts'
 import { USER_HEADERS } from '../../src/domain/user/repository/mapper/userMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
-export function fakeDataSheet(headers: readonly string[]): DataSheet {
+export function fakeSheetClient(headers: readonly string[]): SheetClient {
     const records: SheetRecord[] = []
     let lastNum = 0
     const read = (): SheetTable => ({
@@ -46,8 +46,8 @@ export function fakeLock(): Lock & { count: number } {
 }
 
 /** 이후의 시트 접근마다 잠금 안이었는지 기록한다. */
-export function watchLock(sheet: DataSheet, lock: Lock) {
-    const calls: { method: keyof DataSheet, locked: boolean }[] = []
+export function watchLock(sheet: SheetClient, lock: Lock) {
+    const calls: { method: keyof SheetClient, locked: boolean }[] = []
     let depth = 0
     const run = lock.run.bind(lock)
     vi.spyOn(lock, 'run').mockImplementation(<T>(task: () => T): T => run(() => {
@@ -60,7 +60,7 @@ export function watchLock(sheet: DataSheet, lock: Lock) {
     }))
 
     const { insert, read, update } = sheet
-    const record = (method: keyof DataSheet) => calls.push({ method, locked: depth > 0 })
+    const record = (method: keyof SheetClient) => calls.push({ method, locked: depth > 0 })
     vi.spyOn(sheet, 'insert').mockImplementation((numColumn, row) => {
         record('insert')
         return insert(numColumn, row)
@@ -91,7 +91,7 @@ export function createTestContainer() {
     return createAppContainer().register({
         now: asValue(fakeClock()),
         lock: asValue(fakeLock()),
-        accountSheet: asValue(fakeDataSheet(ACCOUNT_HEADERS)),
-        userSheet: asValue(fakeDataSheet(USER_HEADERS)),
+        accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS)),
+        userSheet: asValue(fakeSheetClient(USER_HEADERS)),
     })
 }

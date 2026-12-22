@@ -1,6 +1,6 @@
 import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError } from '../../../common/errors.ts'
-import type { Lock } from '../../../common/repository/scriptLock.ts'
+import type { Lock } from '../../../common/lock/scriptLock.ts'
 import { Account } from '../entity/account.ts'
 import type { AccountRepository } from '../repository/accountRepository.ts'
 

@@ -1,14 +1,14 @@
-import type { DataSheet } from '../../../common/repository/dataSheet.ts'
+import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
 import type { Account } from '../entity/account.ts'
 import type { AccountMapper } from './mapper/accountMapper.ts'
 
 export interface AccountRepositoryDeps {
-    accountSheet: DataSheet
+    accountSheet: SheetClient
     accountMapper: AccountMapper
 }
 
 export class AccountRepository {
-    private readonly accountSheet: DataSheet
+    private readonly accountSheet: SheetClient
     private readonly accountMapper: AccountMapper
 
     constructor({ accountSheet, accountMapper }: AccountRepositoryDeps) {

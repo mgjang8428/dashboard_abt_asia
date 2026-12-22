@@ -1,4 +1,4 @@
-import { toNum, type SheetRecord } from '../../../../common/repository/sheetTable.ts'
+import { toNum, type SheetRecord } from '../../../../common/sheet/sheetFormat.ts'
 import { User } from '../../entity/user.ts'
 
 export const USER_HEADERS = [

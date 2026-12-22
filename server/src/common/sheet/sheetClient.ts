@@ -1,4 +1,4 @@
-import { nextNum, parseSheetTable, toCellGroups, toNum, type SheetRecord, type SheetTable } from './sheetTable.ts'
+import { nextNum, parseSheetTable, toCellGroups, toNum, type SheetRecord, type SheetTable } from './sheetFormat.ts'
 
 const CLEANED_DATA_SHEETS = 'CLEANED_DATA_SHEETS'
 
@@ -7,7 +7,7 @@ const SEQUENCE_SHEET = 'sequences'
 const SEQUENCE_HEADERS = ['table', 'last_num'] as const
 
 /** 정제 스프레드시트의 탭 하나를 헤더 이름 기준으로 읽고 쓴다. 탭과 헤더는 만들지 않는다. */
-export interface DataSheet {
+export interface SheetClient {
     /** numColumn에 다음 번호를 매겨 새 행으로 저장하고, 번호가 들어간 record를 반환한다. */
     insert(numColumn: string, record: SheetRecord): SheetRecord
     /** 탭 전체를 읽는다. */
@@ -16,8 +16,8 @@ export interface DataSheet {
     update(keyColumn: string, record: SheetRecord): void
 }
 
-/** SpreadsheetApp으로 실제 스프레드시트를 읽고 쓰는 DataSheet. */
-export class SpreadsheetDataSheet implements DataSheet {
+/** SpreadsheetApp으로 실제 스프레드시트를 읽고 쓰는 SheetClient. */
+export class GoogleSheetClient implements SheetClient {
     private readonly sheetName: string
     private readonly requiredHeaders: readonly string[]
 

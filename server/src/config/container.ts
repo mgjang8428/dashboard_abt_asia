@@ -2,8 +2,8 @@ import { asClass, asFunction, asValue, createContainer, type AwilixContainer } f
 import { AccountRepository } from '../domain/account/repository/accountRepository.ts'
 import { ACCOUNT_HEADERS, AccountMapper } from '../domain/account/repository/mapper/accountMapper.ts'
 import { AccountService } from '../domain/account/service/accountService.ts'
-import { SpreadsheetDataSheet, type DataSheet } from '../common/repository/dataSheet.ts'
-import { ScriptLock, type Lock } from '../common/repository/scriptLock.ts'
+import { GoogleSheetClient, type SheetClient } from '../common/sheet/sheetClient.ts'
+import { ScriptLock, type Lock } from '../common/lock/scriptLock.ts'
 import { SyncLogger } from '../common/syncLogger.ts'
 import { USER_HEADERS, UserMapper } from '../domain/user/repository/mapper/userMapper.ts'
 import { UserRepository } from '../domain/user/repository/userRepository.ts'
@@ -14,11 +14,11 @@ export interface Cradle {
     now: () => Date
     lock: Lock
     syncLogger: SyncLogger
-    accountSheet: DataSheet
+    accountSheet: SheetClient
     accountMapper: AccountMapper
     accountRepository: AccountRepository
     accountService: AccountService
-    userSheet: DataSheet
+    userSheet: SheetClient
     userMapper: UserMapper
     userRepository: UserRepository
     userService: UserService
@@ -30,11 +30,11 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         now: asValue(() => new Date()),
         lock: asClass(ScriptLock).singleton(),
         syncLogger: asClass(SyncLogger).singleton(),
-        accountSheet: asFunction(() => new SpreadsheetDataSheet('accounts', ACCOUNT_HEADERS)).singleton(),
+        accountSheet: asFunction(() => new GoogleSheetClient('accounts', ACCOUNT_HEADERS)).singleton(),
         accountMapper: asClass(AccountMapper).singleton(),
         accountRepository: asClass(AccountRepository).singleton(),
         accountService: asClass(AccountService).singleton(),
-        userSheet: asFunction(() => new SpreadsheetDataSheet('users', USER_HEADERS)).singleton(),
+        userSheet: asFunction(() => new GoogleSheetClient('users', USER_HEADERS)).singleton(),
         userMapper: asClass(UserMapper).singleton(),
         userRepository: asClass(UserRepository).singleton(),
         userService: asClass(UserService).singleton(),

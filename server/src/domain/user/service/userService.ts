@@ -1,7 +1,7 @@
 import type { AccountService } from '../../account/service/accountService.ts'
 import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError } from '../../../common/errors.ts'
-import type { Lock } from '../../../common/repository/scriptLock.ts'
+import type { Lock } from '../../../common/lock/scriptLock.ts'
 import { User, type UserProfile } from '../entity/user.ts'
 import type { UserRepository } from '../repository/userRepository.ts'
 

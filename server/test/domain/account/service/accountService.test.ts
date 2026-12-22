@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Account } from '../../../../src/domain/account/entity/account.ts'
 import { DomainError } from '../../../../src/common/errors.ts'
 import type { AccountService } from '../../../../src/domain/account/service/accountService.ts'
-import type { DataSheet } from '../../../../src/common/repository/dataSheet.ts'
+import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import { createTestContainer, watchLock, type fakeLock } from '../../../support/fakes.ts'
 
 describe('accountService', () => {
@@ -10,7 +10,7 @@ describe('accountService', () => {
     let rows: () => Account[]
     let lock: ReturnType<typeof fakeLock>
     let service: AccountService
-    let sheet: DataSheet
+    let sheet: SheetClient
 
     beforeEach(() => {
         const container = createTestContainer()

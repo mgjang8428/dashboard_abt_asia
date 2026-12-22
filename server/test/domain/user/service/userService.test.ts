@@ -4,8 +4,8 @@ import type { AccountService } from '../../../../src/domain/account/service/acco
 import { DomainError } from '../../../../src/common/errors.ts'
 import type { User, UserProfile } from '../../../../src/domain/user/entity/user.ts'
 import type { UserService } from '../../../../src/domain/user/service/userService.ts'
-import type { DataSheet } from '../../../../src/common/repository/dataSheet.ts'
-import type { Lock } from '../../../../src/common/repository/scriptLock.ts'
+import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
+import type { Lock } from '../../../../src/common/lock/scriptLock.ts'
 import { createTestContainer, watchLock } from '../../../support/fakes.ts'
 
 function profile(overrides: Partial<UserProfile> = {}): UserProfile {
@@ -31,7 +31,7 @@ describe('userService', () => {
     let rows: () => User[]
     let service: UserService
     let accountService: AccountService
-    let sheet: DataSheet
+    let sheet: SheetClient
     let lock: Lock
 
     beforeEach(() => {
