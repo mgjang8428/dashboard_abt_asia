@@ -170,44 +170,67 @@ npm run build   # 타입 검사 + 빌드
 npm test        # 테스트 (Vitest)
 ```
 
-테스트는 `test/` 폴더에 `src/`와 같은 폴더 구조로 둡니다. (예: `src/services/accountService.ts` → `test/services/accountService.test.ts`)
+테스트는 `test/` 폴더에 `src/`와 같은 폴더 구조로 둡니다. (예: `src/account/service/accountService.ts` → `test/account/service/accountService.test.ts`)
 
 > `dev`와 `preview` 스크립트는 나중에 로컬 mock을 만들 때를 위해 남겨둔 것으로, 지금은 사용하지 않습니다. 동작은 [GAS에 올려서](#로컬에서-gas로-직접-올리기) 확인합니다.
 
 | 위치 | 역할 |
 |---|---|
 | `src/main.ts` | GAS 진입점 (`doGet`, `serverApi`). API를 추가할 때 수정하지 않음 |
-| `src/routes/` | 경로와 controller 연결 |
-| `src/controllers/` | 요청 값 확인, `{ status, data }` 응답 생성 |
-| `src/services/` | 실제 동작. 데이터만 반환 |
+| `src/config/container.ts` | Awilix 컨테이너. mapper, repository, service를 등록하고 연결 |
+| `src/route/` | 경로와 controller 연결 |
+| `src/controller/` | 요청 값 확인, `{ status, data }` 응답 생성 |
+| `src/trigger/` | 시간 트리거 등 API가 아닌 진입점 (아직 없음) |
+| `src/<도메인>/service/` | 실제 동작. 데이터만 반환. 도메인은 `account`, `user` |
+| `src/<도메인>/repository/` | 시트 읽기·쓰기. `SpreadsheetApp` 등 GAS API는 repository에서만 사용 |
+| `src/<도메인>/repository/mapper/` | 시트 행과 엔티티 사이의 변환, 헤더 목록. repository에서만 사용 |
+| `src/<도메인>/entity/` | 도메인 모델과 규칙을 담은 클래스 |
+| `src/common/` | 여러 도메인이 함께 쓰는 것 (시트 접근, 잠금, 날짜 형식, 에러, 동기화 로그) |
+| `test/` | 테스트. `src/`와 같은 폴더 구조. 가짜 시트와 잠금은 `test/support/` |
 
 ### API 추가 순서
 
 `GET /projects`를 추가하는 예시입니다.
 
-1. `services/projectService.ts`
+1. `project/service/projectService.ts`
 
    ```ts
-   export function getProjects() {
-       return [{ id: '1', name: '샘플' }]
+   export class ProjectService {
+       findAll() {
+           return [{ id: '1', name: '샘플' }]
+       }
    }
    ```
 
-2. `controllers/projectController.ts`
+   다른 service나 repository가 필요하면 생성자에서 `constructor({ projectRepository }: ProjectServiceDeps)`처럼 받습니다. 이름은 컨테이너에 등록한 이름과 같아야 합니다.
+
+2. `config/container.ts`에 등록
 
    ```ts
-   import * as projectService from '../services/projectService.ts'
+   export interface Cradle {
+       // ...
+       projectService: ProjectService
+   }
+
+   // register({ ... }) 안에
+   projectService: asClass(ProjectService).singleton(),
+   ```
+
+3. `controller/projectController.ts`
+
+   ```ts
+   import { container } from '../config/container.ts'
    import type { Handler } from '../types.ts'
 
    export const list: Handler = () => {
-       return { status: 200, data: projectService.getProjects() }
+       return { status: 200, data: container.cradle.projectService.findAll() }
    }
    ```
 
-3. `routes/projectRoute.ts`
+4. `route/projectRoute.ts`
 
    ```ts
-   import * as projectController from '../controllers/projectController.ts'
+   import * as projectController from '../controller/projectController.ts'
    import type { Routes } from '../types.ts'
 
    export const projectRoutes: Routes = {
@@ -215,13 +238,50 @@ npm test        # 테스트 (Vitest)
    }
    ```
 
-4. `routes/index.ts`에 등록 (**빠뜨리면 빌드는 성공하지만 404가 납니다**)
+5. `route/index.ts`에 등록 (**빠뜨리면 빌드는 성공하지만 404가 납니다**)
 
    ```ts
    export const routes: Routes = {
        ...projectRoutes,
    }
    ```
+
+### 정제 데이터 시트 준비
+
+server는 정제 데이터 스프레드시트를 읽고 씁니다. 탭과 헤더는 코드가 만들지 않으므로 직접 준비합니다.
+
+1. GAS 편집기 **프로젝트 설정 > 스크립트 속성**에 아래를 추가합니다. 개인용 GAS 프로젝트도 같습니다.
+
+   | 속성 | 값 |
+   |---|---|
+   | `CLEANED_DATA_SHEETS` | 정제 데이터 스프레드시트 ID (주소의 `/d/`와 `/edit` 사이) |
+
+2. 스프레드시트에 아래 탭을 만들고 1행에 헤더를 넣습니다. 이름은 정확히 같아야 하고, 열 순서는 달라도 됩니다.
+
+   | 탭 | 1행 헤더 |
+   |---|---|
+   | `accounts` | `account_num`, `email`, `sub`, `created_at`, `updated_at`, `deleted_at` |
+   | `users` | `user_num`, `account_num`, `employee_no`, `name`, `english_name`, `corporation`, `work_location`, `team`, `part`, `position`, `job`, `employment_type`, `group_joined_on`, `created_at`, `updated_at`, `deleted_at` |
+   | `sequences` | `table`, `last_num` |
+   | `keys` | `table`, `column`, `key`, `references` |
+
+   `sequences`에는 2행부터 `accounts`와 `0`, `users`와 `0`을 한 행씩 넣습니다. 코드가 마지막으로 매긴 번호를 여기에 적습니다. 이미 데이터가 있어도 코드가 탭의 최대 번호와 비교하므로 `0`으로 두면 됩니다.
+
+   `keys`에는 각 탭의 PK와 FK를 한 행씩 적습니다. 사람이 보는 용도라 코드는 읽지 않습니다. 키가 바뀌면 직접 고칩니다.
+
+   | table | column | key | references |
+   |---|---|---|---|
+   | `accounts` | `account_num` | `PK` | |
+   | `users` | `user_num` | `PK` | |
+   | `users` | `account_num` | `FK` | `accounts.account_num` |
+   | `sequences` | `table` | `PK` | |
+
+   헤더를 한 셀(A1)에 쉼표로 이어 붙여넣고 **데이터 > 텍스트를 열로 분할**을 쓰면 빠릅니다.
+
+3. `accounts`, `users`, `sequences` 탭은 전체를 선택하고 **서식 > 숫자 > 일반 텍스트**로 바꿉니다. 사번 앞자리 0이나 날짜 문자열이 시트에서 자동 변환되지 않게 하기 위해서입니다. (코드도 쓸 때 텍스트 서식을 지정합니다)
+
+- 헤더가 빠지면 `'accounts' 탭에 헤더가 없습니다: ...` 에러가 납니다.
+- 데이터는 지우지 않고 `deleted_at`에 시각을 넣어 소프트 삭제합니다. 시트에서 행을 직접 지우지 마세요.
 
 ### 주의할 점
 
@@ -258,7 +318,7 @@ npx clasp push --force
 | 증상 | 확인할 것 |
 |---|---|
 | `doGet` 함수를 찾을 수 없음 | `dist/Code.js`가 있는지 확인하고 client, server 순서로 다시 빌드 |
-| `404: Not Found: GET /xxx` | `routes/index.ts`에 등록했는지, 경로가 같은지 확인 |
+| `404: Not Found: GET /xxx` | `route/index.ts`에 등록했는지, 경로가 같은지 확인 |
 | 수정한 내용이 보이지 않음 | 빌드 후 `clasp push`를 했는지, `/dev` 주소인지 확인 |
 | `clasp push` 권한 오류 | Apps Script API를 켰는지, 로그인한 계정이 스크립트 소유자인지 확인 |
 

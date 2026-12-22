@@ -7,7 +7,7 @@
 | 승인일 | |
 | 브랜치 | `feature/account` |
 
-> **보류 (2026-12-22)**: 범위를 줄여 `docs/specs/account.md`(accounts, users 테이블)를 먼저 진행한다. 이 초안은 이후 동기화 명세를 쓸 때 참고용으로 남겨 둔다.
+> **보류 (2026-12-22)**: 범위를 줄여 `docs/specs/account.md`(accounts, users 테이블)를 먼저 진행한다. 이 초안은 이후 동기화 명세를 쓸 때 참고용으로 남겨 둔다. 아래의 `*By` 열은 없애기로 했으므로(`docs/decisions.md`) 다시 정리할 때 뺀다.
 
 > 상태가 **승인**이 된 뒤에 구현을 시작한다. 구현 중 명세와 다르게 해야 하면 이 문서를 먼저 고치고 다시 승인받는다.
 
@@ -173,9 +173,9 @@ GAS 프로젝트(환경)마다 직접 넣는다. 코드에서는 repository만 �
 
 | 키 (제안) | 예시 값 | 설명 | 누가 쓰나 |
 |---|---|---|---|
-| `RAW_SPREADSHEET_ID` | `1AbC...` | RAW 스프레드시트 ID | 사람 |
+| `RAW_DATA_SHEETS` | `1AbC...` | RAW 스프레드시트 ID | 사람 |
 | `RAW_EMPLOYEE_SHEET` | 개발: `인사_명부`, 원본: `인사명부(2026년~)` | RAW 직원 탭 이름 | 사람 |
-| `DATA_SPREADSHEET_ID` | (정제 스프레드시트 ID) | 정제 스프레드시트 ID | 사람 |
+| `CLEANED_DATA_SHEETS` | (정제 스프레드시트 ID) | 정제 스프레드시트 ID | 사람 |
 | `DATA_EMPLOYEE_SHEET` | `employees` | 정제 직원 탭 이름 | 사람 |
 | `EMPLOYEE_SYNC_LAST_RAW_UPDATED_AT` | `2026-12-22T00:31:05+09:00` | 마지막으로 반영에 성공한 RAW 파일 수정 시각 | 코드 |
 
@@ -185,14 +185,14 @@ GAS 프로젝트(환경)마다 직접 넣는다. 코드에서는 repository만 �
 
 #### RAW 직원 탭 (읽기만)
 
-- 위치: `RAW_SPREADSHEET_ID`의 `RAW_EMPLOYEE_SHEET` 탭. 1행이 헤더.
+- 위치: `RAW_DATA_SHEETS`의 `RAW_EMPLOYEE_SHEET` 탭. 1행이 헤더.
 - 필수 헤더(13개): `사번`, `성명`, `영어닉네임`, `법인명`, `근무지`, `팀`, `파트`, `직책`, `직무`, `구분`, `그룹입사일`, `메일`, `비고`. 하나라도 없으면 `FAILED`와 `MISSING_HEADER` 로그(없는 헤더 이름 포함).
 - 나머지 열(`No.`, `연락처`, `주민번호`, `주소`, `은행`, `계좌번호` 등)은 읽지 않는다. 헤더가 더 있어도 무시한다.
 - RAW repository에는 쓰기 메서드를 만들지 않는다.
 
 #### 정제 직원 탭
 
-- 위치: `DATA_SPREADSHEET_ID`의 `DATA_EMPLOYEE_SHEET` 탭. 1행이 헤더, 2행부터 데이터. 정제 스프레드시트는 현재 `시트1` 탭 하나뿐이므로 첫 실행에서 탭을 만든다(`시트1`은 건드리지 않음).
+- 위치: `CLEANED_DATA_SHEETS`의 `DATA_EMPLOYEE_SHEET` 탭. 1행이 헤더, 2행부터 데이터. 정제 스프레드시트는 현재 `시트1` 탭 하나뿐이므로 첫 실행에서 탭을 만든다(`시트1`은 건드리지 않음).
 - 열 순서 (18열):
 
 | 열 | 헤더 (제안) | RAW 헤더 |
@@ -226,7 +226,7 @@ GAS 프로젝트(환경)마다 직접 넣는다. 코드에서는 repository만 �
 
 #### 로그 (일별 탭)
 
-- 위치: 정제 스프레드시트(`DATA_SPREADSHEET_ID`)에 날짜별 탭 `log_employee-sync_YYYY-MM-DD` (날짜는 `Asia/Seoul` 기준 실행일).
+- 위치: 정제 스프레드시트(`CLEANED_DATA_SHEETS`)에 날짜별 탭 `log_employee-sync_YYYY-MM-DD` (날짜는 `Asia/Seoul` 기준 실행일).
     > 확인 필요: 로그 위치, 탭 이름, 보관 기간. 아래 질문 참고.
 - 그날 첫 실행에서 탭이 없으면 헤더를 넣어 만들고, 행을 아래에 추가만 한다(수정하지 않음).
 - 로그는 정제 데이터가 아니므로 공통 열(`Created*` 등)을 두지 않는다.
@@ -352,8 +352,8 @@ GAS 프로젝트(환경)마다 직접 넣는다. 코드에서는 repository만 �
 
 - [ ] RAW의 `사번` 헤더 이름을 바꾸면 정제 탭이 바뀌지 않고, 요약 `Result`=`FAILED`와 `MISSING_HEADER` 로그(`사번` 포함)가 남는다. `EMPLOYEE_SYNC_LAST_RAW_UPDATED_AT`도 바뀌지 않는다.
 - [ ] `RAW_EMPLOYEE_SHEET`에 없는 탭 이름을 넣으면 `FAILED`와 `MISSING_SHEET` 로그가 남는다.
-- [ ] `RAW_SPREADSHEET_ID`를 지우면 `FAILED`와 `MISSING_CONFIG` 로그(`RAW_SPREADSHEET_ID` 포함)가 남는다.
-- [ ] `DATA_SPREADSHEET_ID`를 지우면 GAS 실행 기록에 `console.error`로 `MISSING_CONFIG`가 남는다.
+- [ ] `RAW_DATA_SHEETS`를 지우면 `FAILED`와 `MISSING_CONFIG` 로그(`RAW_DATA_SHEETS` 포함)가 남는다.
+- [ ] `CLEANED_DATA_SHEETS`를 지우면 GAS 실행 기록에 `console.error`로 `MISSING_CONFIG`가 남는다.
 - [ ] RAW 탭이 헤더만 남고 비면 유효한 정제 행이 모두 소프트 삭제된다.
 
 **자동 실행·잠금**

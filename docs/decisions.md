@@ -16,13 +16,79 @@
 
 ---
 
+### 2026-12-23 동기화 로그는 SyncLogger로
+
+- 상태: 결정 (Sheets 기록은 동기화 명세에서 정한 뒤 구현)
+- 결정: 동기화 로그는 `SyncLogger`(`common/syncLogger.ts`)로 남긴다. 레벨은 `DEBUG`, `INFO`, `WARN`, `ERROR` 4개다. 공통 에러 처리는 잡은 에러를 `record`에 넘기고, `SyncError`면 담긴 `sync`, `type`, `key`대로, 그 외 에러는 `ERROR`로 남긴다.
+- 이유: 사용자 결정. Log4j처럼 레벨로 구분하고, 정상 진행(`INFO`)과 에러를 같은 형식으로 남기기 위해서.
+- 대안: `SyncError`의 `type`에 `INFO` 등을 추가하기(에러가 아닌 것이 에러가 됨), Log4j의 `TRACE`·`FATAL`까지 두기(이 규모에서는 구분해 쓸 일이 거의 없음).
+
+### 2026-12-23 동기화 에러는 SyncError로
+
+- 상태: 결정 (로그 탭의 열과 보관 기간은 동기화 명세에서 정함)
+- 결정: 동기화 에러는 `SyncError`(`common/errors.ts`)로 만들고 `sync`(어느 동기화), `type`, `key`(사번 등 행의 키), `message`를 남긴다.
+    - `WARN`: 그 행만 건너뛰고 계속한다. 행을 처리하다 `DomainError`가 난 경우.
+    - `ERROR`: 동기화를 중단하고 실패로 끝낸다. 탭·헤더 없음 등 그 외 에러.
+    - entity와 다른 service는 지금처럼 `DomainError`를 던지고, 동기화 service가 `SyncError`로 바꾼다.
+- 이유: 동기화는 결과를 보여줄 화면이 없어, 로그만 보고 어디서 무엇이 잘못됐는지 알 수 있어야 한다.
+
+### 2026-12-23 entity와 mapper도 클래스로
+
+- 상태: 결정
+- 결정: entity와 mapper도 클래스로 만든다. entity는 데이터와 규칙을 함께 갖고 메서드로 자기 상태를 바꾼다. mapper는 `toEntity`, `toRecord`를 갖고 컨테이너에 등록해 repository가 주입받는다. 저장하기 전의 번호는 `null`이다.
+- 이유: 사용자 결정. 모든 계층의 형태를 맞추는 것이 다루기 편해서.
+- 주의: client로 보낼 때는 controller에서 필요한 값만 담은 일반 객체로 바꾼다.
+- 대안: entity와 mapper를 데이터 타입과 순수 함수로 두기.
+
+### 2026-12-22 service와 repository는 클래스로
+
+- 상태: 변경됨 (entity와 mapper는 "entity와 mapper도 클래스로"에서 바뀜, 나머지는 유지)
+- 결정: 의존성을 받는 service, repository, 시트·잠금 접근은 클래스로 만든다. entity와 mapper는 데이터 타입과 순수 함수로 둔다.
+- 이유: 사용자 결정. 보조 함수에 repository를 매번 넘기지 않고 `private` 메서드로 정리하기 위해서. entity는 GAS가 client로 보내는 데이터라 일반 객체로 유지한다.
+- 대안: 함수가 객체를 반환하는 방식(`createXxx`).
+
+### 2026-12-22 server 의존성 주입은 Awilix로
+
+- 상태: 결정
+- 결정: server에 `awilix`를 도입하고 `src/config/container.ts` 한 곳에서 시트, 잠금, 시계, repository, service를 등록한다. 테스트는 같은 컨테이너에서 시트, 잠금, 시계만 가짜로 바꿔 쓴다.
+- 이유: 사용자 결정. 파일마다 흩어져 있던 조립 코드를 한 곳에 모으기 위해서. 데코레이터 없이 클래스를 그대로 등록할 수 있다.
+- 주의: Node용인 `awilix` 대신 `awilix/browser`에서 import한다. 의존성 이름을 잘못 적으면 빌드가 아니라 실행할 때 에러가 나므로, `test/config/container.test.ts`에서 등록한 것을 모두 만들어 본다.
+- 대안: 직접 조립하는 `container.ts`, `tsyringe`·`InversifyJS`(클래스와 데코레이터 필요).
+
+### 2026-12-22 entity와 service의 규칙 구분
+
+- 상태: 결정
+- 결정: 엔티티 하나만 보고 판단할 수 있는 규칙(필수 값, 값 정리, 상태 변경)은 entity에, 다른 행과 비교해야 하는 규칙(고유성)은 service에 둔다. 조회(번호·메일로 찾기, 삭제된 행 제외)는 repository가 맡고, service는 조회 결과로 규칙만 판단한다.
+- 이유: entity가 전체 목록을 알 필요가 없게 하고, 규칙을 어디에 둘지 헷갈리지 않게 하기 위해서.
+
+### 2026-12-22 `*_by` 열을 두지 않음
+
+- 상태: 결정
+- 결정: 정제 데이터의 공통 열은 `created_at`, `updated_at`, `deleted_at` 3개만 둔다. 누가 바꿨는지(`created_by`, `updated_by`, `deleted_by`)는 기록하지 않는다.
+- 이유: 과하고 관리하기 어렵다는 사용자 결정.
+
+### 2026-12-22 server 폴더는 도메인별로 나눔
+
+- 상태: 결정
+- 결정:
+    - `server/src/` 아래를 도메인(`account`, `user`)으로 나누고, 각 도메인 안에 `entity/`, `repository/`, `service/`를 둔다. `repository/mapper/`는 시트 행과 엔티티 사이의 변환만 맡아 시트 없이 테스트할 수 있게 한다.
+    - `controller/`, `trigger/`, `route/`는 도메인 폴더가 아니라 `src/` 바로 아래에 둔다. `controller/`, `trigger/`는 첫 파일이 생길 때 만든다.
+    - Awilix 컨테이너 같은 설정은 `config/`에 둔다.
+    - 폴더 이름은 단수로 쓴다.
+    - 여러 도메인이 함께 쓰는 것(시트 접근, 잠금, 날짜, 에러)은 `common/`에 둔다.
+    - 공통 열 3개와 이를 다루는 함수(생성·수정·소프트 삭제·복구 기록, 시트 값 변환)는 공통으로 빼지 않고 도메인마다 직접 적는다. 공통 열 규칙을 바꿀 때는 모든 도메인을 함께 고친다.
+    - `account_num` 같은 번호는 DB의 auto increment처럼 테이블(repository)이 저장할 때 매긴다. 마지막 번호는 `sequences` 탭에 적어, 행을 직접 지워도 재사용하지 않는다(2026-12-23 추가). entity와 service는 번호를 만들지 않는다. 잠금은 고유성 확인과 저장을 함께 묶어야 하므로 service가 건다.
+    - 테스트는 `server/test/`에 같은 구조로 두고, 가짜 시트와 잠금은 `test/support/`에 둔다. service 테스트는 가짜 시트를 쓰는 실제 repository로 한다.
+- 이유: 사용자 결정.
+- 대안: 계층별 폴더(`services/`, `repositories/`, `entities/`).
+
 ### 2026-12-22 server 진입점: API 필터 체인과 trigger 계층
 
 - 상태: 결정 (필터 체인은 로그인 명세에서 구현)
 - 결정:
     - API는 `serverApi → 필터 체인 → route → controller`로 들어온다. 필터는 Spring Security처럼 앞단·뒷단 작업을 할 수 있는 `(request, context, next)` 형태의 동기 함수다.
     - 라우트는 anonymous(인증 없이 허용)와 secure(인증 필요)로 나눈다. 새 API는 기본 secure.
-    - 트리거는 controller를 거치지 않고 `main.ts → trigger → service`로 들어온다. trigger 계층이 실행자 기록(`system`), 로그, 에러 처리를 맡는다.
+    - 트리거는 controller를 거치지 않고 `main.ts → trigger → service`로 들어온다. trigger 계층이 실행자 기록(`system`), 로그, 에러 처리를 맡는다. (변경됨: 실행자 기록은 없앰)
     - API와 트리거는 같은 service를 쓴다.
 - 이유: 인증·로그 같은 공통 처리를 controller마다 반복하지 않고 한 곳에서 관리하기 위해서. 트리거에 가짜 요청이나 HTTP 개념이 섞이지 않게 하기 위해서.
 - 대안: 트리거를 가짜 `ApiRequest`로 controller에 보내기, `main.ts`에서 service를 바로 호출하기. 각각 HTTP 개념이 섞이거나 `main.ts`에 트리거 전용 코드가 쌓여서 고르지 않았다.
@@ -57,7 +123,7 @@
 - 결정:
     - Google 스프레드시트를 DB로 쓰고, 데이터를 RAW 데이터와 정제 데이터로 나눈다.
     - RAW 데이터는 앱이 절대 수정하지 않는다(읽기만).
-    - 정제 데이터의 각 탭에 `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` 열을 두고, 소프트 삭제는 `deleted_at` 기준으로 한다. 관리자가 데이터를 바꿀 수 있으므로 누가 바꿨는지(`*_by`)도 남긴다.
+    - 정제 데이터의 각 탭에 `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` 열을 두고, 소프트 삭제는 `deleted_at` 기준으로 한다. 관리자가 데이터를 바꿀 수 있으므로 누가 바꿨는지(`*_by`)도 남긴다. (변경됨: `*_by`는 없앰)
     - `updated_*`는 백엔드에서 값이 실제로 바뀐 경우에만 갱신한다.
     - RAW 데이터가 항상 옳다고 보고, 대량 삭제 방지 장치는 두지 않는다.
     - RAW 값은 탭 이름과 헤더 이름으로 찾는다.
@@ -67,7 +133,7 @@
     - 정제 데이터의 탭과 열 이름은 SQL처럼 snake_case로 쓴다.
     - 정제 탭과 헤더는 백엔드가 만들지 않고 사람이 직접 만들고 관리한다.
     - RAW 행과 정제 행은 사번으로 연결한다. 겸직 행(`비고=겸직`)은 현재 범위에서 제외한다.
-    - `*_by`는 `system`(동기화), `admin`(관리자), `user`(사용자 본인) 중 하나를 기록한다.
+    - `*_by`는 `system`(동기화), `admin`(관리자), `user`(사용자 본인) 중 하나를 기록한다. (변경됨: `*_by`는 없앰)
     - 로그는 행이 너무 많아지지 않도록 일별로 나눠 관리한다.
     - 시간 기반 트리거는 코드로 만들지 않고 환경마다 GAS 편집기에서 직접 등록한다. 등록할 설정(함수, 유형, 간격)은 README에 명시한다. 이유: 설정이 문서에 명시적으로 드러나야 나중에 관리하기 쉽다.
     - 개발 환경(개인 GAS, feature, develop)은 가짜 데이터 시트를 RAW로 쓴다. 운영 환경은 아직 접근할 수 없어 비어 있다.
@@ -75,7 +141,7 @@
     - RAW 데이터 변경은 GAS에서 감지하고, 업로드가 끝난 뒤 지연을 두고 정제 데이터에 추가, 수정, 소프트 삭제로 반영한다.
     - 반영은 시간 기반 트리거(자동)와 수동 실행(관리자가 즉시 실행)으로 한다. 접속 시 확인 방식은 요청이 느려지고 동시 접속 처리가 복잡해서 고르지 않았다.
     - 편집 트리거는 쓰지 않는다. RAW는 API로 올라오므로 편집·변경 트리거가 실행되지 않는다. (처음에는 편집 트리거로 감지하려 했으나 RAW 수집 방식을 확인하고 바꿈)
-    - 스프레드시트 위치는 GAS 스크립트 속성에 둔다.
+    - 스프레드시트 위치는 GAS 스크립트 속성에 둔다. 속성 이름은 정제 데이터 `CLEANED_DATA_SHEETS`, RAW 데이터 `RAW_DATA_SHEETS`이고 값은 스프레드시트 ID다. (2026-12-23 결정)
 - 이유: 원본(RAW)을 그대로 보존하면서 앱에서는 정리된 데이터를 쓰기 위해서.
 - 미정:
     - 트리거 주기, 변경 여부 판단 방법 (파일 수정 시각 확인 등)
@@ -83,7 +149,7 @@
     - 바뀐 데이터를 확인·수집하는 방법
     - 업로드 완료 판단 방법, 지연 시간
     - 로그 형식, 일별로 나누는 방법, 보관 기간
-    - 스크립트 속성 키 이름 규칙, 탭 이름 규칙
+    - 탭 이름 규칙
 
 ### 2026-12-22 SDD(Spec-Driven Development)로 개발
 
@@ -94,7 +160,7 @@
 
 ### 2026-12-22 폴더 구조는 개발하면서 정함
 
-- 상태: 보류
+- 상태: 변경됨 (server는 "server 폴더는 도메인별로 나눔"에서 결정, client는 보류)
 - 결정: DDD, server의 controller-service-repository, client의 MVVM은 따르되, 구체적인 폴더 구조와 파일 이름 규칙은 아직 정하지 않는다.
 - 이유: 실제 기능을 만들어 보면서 맞는 구조를 정하기 위해서.
 
