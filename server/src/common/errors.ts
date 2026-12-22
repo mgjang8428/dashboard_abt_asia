@@ -6,6 +6,30 @@ export class DomainError extends Error {
     }
 }
 
+/** 로그인하지 않았거나 로그인이 만료된 요청. */
+export class UnauthenticatedError extends Error {
+    constructor(message = '다시 로그인해 주세요') {
+        super(message)
+        this.name = 'UnauthenticatedError'
+    }
+}
+
+/** 누구인지는 확인했지만 허용되지 않은 요청. */
+export class ForbiddenError extends Error {
+    constructor(message: string) {
+        super(message)
+        this.name = 'ForbiddenError'
+    }
+}
+
+/** 없는 API를 부른 요청. */
+export class NotFoundError extends Error {
+    constructor(message: string) {
+        super(message)
+        this.name = 'NotFoundError'
+    }
+}
+
 /** 동기화 종류. 새 동기화를 만들면 여기에 추가한다. */
 export type SyncName = 'employee'
 
