@@ -95,7 +95,9 @@ DDD를 따른다. server의 폴더 구조는 아래와 같고, client의 폴더 
 ```
 server/src/
   main.ts, types.ts
-  config/   container.ts
+  config/   container.ts, filterConfig.ts, securityConfig.ts
+  filter/   filterChain.ts, auth/
+  advice/   errorAdvice.ts
   route/  controller/  trigger/
   account/  entity/ repository/(mapper/) service/
   user/     entity/ repository/(mapper/) service/
@@ -128,19 +130,22 @@ Spring Security의 필터 구조처럼 요청 앞단·뒷단에 작업을 끼워
 
 ```
 serverApi(request)
-  → 공통 필터 (에러 처리, 요청 로그 등)   ← 모든 API
+  → 공통 필터 (요청 로그 등)             ← 모든 API
   → 라우트 찾기 (없으면 404)
   → secure 필터 (인증 401, 권한 403 등)  ← secure API만
   → controller
   ← 필터들이 역순으로 응답을 받아 후처리
+  ← 어디서든 에러가 나면 advice가 에러 응답으로 변환
 ```
 
-- 필터는 `(request, context, next) => ApiResponse` 형태의 동기 함수다. `next()` 앞은 앞단 작업, `next()`가 돌려준 응답을 다루는 것은 뒷단 작업이다. 막아야 하면 `next()`를 부르지 않고 바로 응답을 돌려준다.
+- 필터는 `(request, context, next) => ApiResponse` 형태의 동기 함수다. `next()` 앞은 앞단 작업, `next()`가 돌려준 응답을 다루는 것은 뒷단 작업이다. 막아야 하면 `next()`를 부르지 않고 에러를 던진다.
 - `context`는 요청 하나 동안만 쓰는 객체다. 인증된 사용자처럼 필터가 만든 값을 controller에 넘길 때 쓴다(GAS는 요청마다 새로 실행되고 세션이 없다).
-- 라우트는 **anonymous**(인증 없이 허용)와 **secure**(인증 필요)로 나눠 등록한다. 새 API는 기본적으로 secure에 둔다.
+- 라우트는 모두 `src/route/index.ts`에 등록하고, 기본은 **secure**(인증 필요)다. **anonymous**(인증 없이 허용)로 열 API만 `src/config/securityConfig.ts`의 `anonymousRoutes`에 적는다.
 - 필터 목록과 순서는 한 곳에서 관리하고, 필터를 추가해도 `main.ts`는 고치지 않는다.
 - 라우트를 등록하지 않으면 빌드는 성공하지만 404가 난다.
-- 아직 구현하지 않았다. 로그인 명세에서 구현하며, 그 전까지는 기존 `route/index.ts` 방식을 쓴다.
+- 필터는 `src/filter/` 아래 역할별 폴더(`auth/` 등)에, 필터를 실행하는 `filterChain.ts`는 `src/filter/` 바로 아래에 둔다. 모든 API에 적용할 필터는 `src/config/filterConfig.ts`에, 로그인이 필요한 API에 적용할 필터는 `src/config/securityConfig.ts`에 둔다.
+- 에러 응답은 `src/advice/errorAdvice.ts`에서만 만든다(Spring의 `@RestControllerAdvice` 역할). 필터와 controller는 에러를 던지기만 한다. `DomainError` 400, `UnauthenticatedError` 401, `ForbiddenError` 403, `NotFoundError` 404, 그 외 500. 응답은 `{ status, data: { code, message } }`이고, 500의 내용은 로그에만 남긴다.
+- 인증 필터는 아직 모든 secure API를 401로 막는다. 토큰 확인은 로그인 명세 4단계에서 구현한다.
 
 ### client: MVVM
 
