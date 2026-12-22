@@ -129,7 +129,7 @@ keys:      table | column | key | references
 - [x] 헤더 행에 필요한 헤더가 없으면 에러 메시지에 빠진 헤더 이름이 나온다.
 - [x] 헤더 순서가 바뀌어도 값을 올바르게 읽고 쓴다.
 - [x] `npm run build --prefix server`가 성공한다.
-- [x] 코드에 스프레드시트 ID가 없고, `SpreadsheetApp`·`PropertiesService`·`LockService`는 repository에서만 쓴다. (리뷰로 확인)
+- [x] 코드에 스프레드시트 ID가 없고, `SpreadsheetApp`·`PropertiesService`·`LockService`는 repository와 `common/sheet/`, `common/lock/`에서만 쓴다. (리뷰로 확인)
 
 ## 7. 작업 단계
 

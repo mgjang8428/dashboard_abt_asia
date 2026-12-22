@@ -186,10 +186,12 @@ npm test        # 테스트 (Vitest)
 | `src/api/controller/` | 요청 값 확인, `{ status, data }` 응답 생성 |
 | `src/trigger/` | 시간 트리거 등 API가 아닌 진입점 (아직 없음) |
 | `src/domain/<도메인>/service/` | 실제 동작. 데이터만 반환. 도메인은 `account`, `user` |
-| `src/domain/<도메인>/repository/` | 시트 읽기·쓰기. `SpreadsheetApp` 등 GAS API는 repository에서만 사용 |
+| `src/domain/<도메인>/repository/` | 도메인 데이터 조회·저장. GAS API는 repository와 `common/sheet/`, `common/lock/`에서만 사용 |
 | `src/domain/<도메인>/repository/mapper/` | 시트 행과 엔티티 사이의 변환, 헤더 목록. repository에서만 사용 |
 | `src/domain/<도메인>/entity/` | 도메인 모델과 규칙을 담은 클래스 |
-| `src/common/` | 여러 도메인이 함께 쓰는 것 (시트 접근, 잠금, 날짜 형식, 에러, 동기화 로그) |
+| `src/common/sheet/` | repository가 쓰는 시트 도구. `sheetClient.ts`는 시트 읽기·쓰기, `sheetFormat.ts`는 시트 값 변환과 번호 계산 |
+| `src/common/lock/` | service가 쓰는 잠금 |
+| `src/common/` | 그 외 여러 곳에서 함께 쓰는 것 (날짜 형식, 에러, 동기화 로그) |
 | `test/` | 테스트. `src/`와 같은 폴더 구조. 가짜 시트와 잠금은 `test/support/` |
 
 ### API 추가 순서

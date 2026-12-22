@@ -16,6 +16,13 @@
 
 ---
 
+### 2026-12-23 시트와 잠금 도구는 common/sheet, common/lock에
+
+- 상태: 결정
+- 결정: `common/repository/`를 `common/sheet/`(`sheetClient.ts`, `sheetFormat.ts`)와 `common/lock/`(`scriptLock.ts`)으로 나눈다. `DataSheet`는 `SheetClient`, `SpreadsheetDataSheet`는 `GoogleSheetClient`로 바꾼다. GAS API는 repository와 이 두 폴더에서만 쓴다.
+- 이유: repository가 아니라 repository와 service가 쓰는 도구인데 이름 때문에 헷갈렸다.
+- 대안: `common/gas/`(시트인지 잠금인지 드러나지 않음), `infra/`(`src/` 바로 아래 폴더가 늘고 도메인 repository와 경계가 모호함).
+
 ### 2026-12-23 server 폴더를 api와 domain으로 묶음
 
 - 상태: 결정
