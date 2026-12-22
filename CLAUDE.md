@@ -97,12 +97,12 @@ DDD를 따른다. server의 폴더 구조는 아래와 같고, client의 폴더 
 server/src/
   main.ts
   config/   container.ts, filterConfig.ts, securityConfig.ts
-  api/      types.ts, route/ controller/ filter/(filterChain.ts, auth/) advice/
+  api/      types.ts, route/ controller/ dto/ filter/(filterChain.ts, auth/) advice/
   trigger/
   domain/
-    account/  entity/ repository/(mapper/) service/
-    user/     entity/ repository/(mapper/) service/
-    auth/     entity/ repository/(mapper/) service/
+    account/  entity/ dto/ repository/(mapper/) service/
+    user/     entity/ dto/ repository/(mapper/) service/
+    auth/     entity/ dto/ repository/(mapper/) service/
   common/   sheet/(시트 접근) lock/(잠금) + 날짜, 에러, 동기화 로그   ← 여러 도메인이 함께 쓰는 것 (공통 열을 다루는 함수는 도메인마다 직접 적는다)
 ```
 
@@ -115,13 +115,17 @@ server/src/
 ```
 
 - 의존 방향은 위 화살표 한 방향이다. 역방향이나 계층 건너뛰기(controller → repository)를 하지 않는다. controller와 trigger는 서로 호출하지 않는다.
-- **controller**: `ApiRequest`를 받아 `params`/`data`를 검증하고 service를 호출한 뒤 `ApiResponse`를 만든다. 엔티티는 그대로 보내지 않고 필요한 값만 담은 일반 객체로 바꾼다. 비즈니스 로직을 두지 않는다.
+- **controller**: `ApiRequest`를 받아 `params`/`data`를 검증하고 service를 호출한 뒤 `ApiResponse`를 만든다. service가 준 `Result`에서 필요한 값만 골라 `Response`로 바꾼다. 비즈니스 로직을 두지 않는다.
 - **trigger**: 시간 트리거나 GAS 편집기에서 실행되는 진입점. 시작·결과 로그, 에러 처리를 맡고 service를 호출한다. API가 아니므로 필터 체인을 거치지 않는다. 트리거 함수는 `main.ts`에서 export하고 `gasFunctions`에 등록한다.
-- **service**: 도메인 데이터만 반환한다. `status` 같은 HTTP 개념을 모른다. 다른 도메인이 필요하면 그 도메인의 service를 호출하고, 다른 도메인의 repository를 직접 쓰지 않는다.
+- **service**: `Result`만 반환하고 엔티티를 밖으로 내보내지 않는다. `status` 같은 HTTP 개념을 모른다. 다른 도메인이 필요하면 그 도메인의 service를 호출하고, 다른 도메인의 repository를 직접 쓰지 않는다.
 - **repository**: `SpreadsheetApp`, `DriveApp`, `PropertiesService`, `LockService` 등 GAS API는 repository와, repository·service가 쓰는 도구인 `common/sheet/`, `common/lock/`에서만 쓴다. 번호·메일로 찾기, 삭제된 행 제외 같은 조회도 repository가 맡는다. 저장 형식(시트 행 등)을 mapper로 엔티티로 변환해 반환한다.
 - **mapper**: `repository/mapper/`에 둔다. 시트 행과 엔티티 사이의 형식 변환과 헤더 목록만 맡는다. GAS API를 쓰지 않고, repository에서만 호출한다. 메서드 이름은 `toEntity`, `toRecord`로 맞춘다.
 - **의존성 연결**: Awilix 컨테이너(`src/config/container.ts`)에서만 한다. mapper, repository, service는 컨테이너에 등록하고, 의존성이 있으면 생성자에서 `{ 의존성 }`으로 받는다. 새로 만들면 `Cradle` 타입과 `register`에 추가한다. 의존성 이름은 등록한 이름과 같아야 한다. 컨테이너는 진입 계층(controller, filter, trigger)에서만 꺼내 쓴다. import는 GAS에서 돌아가는 `awilix/browser`에서 한다(`awilix`는 Node용).
   - 컨테이너에 등록한 클래스는 `container.ts` 밖에서 `new`로 직접 만들지 않는다. 진입 계층은 `container.cradle`에서 꺼내고, 그 외 계층은 생성자로 주입받는다. entity는 등록하지 않으므로 해당하지 않는다. 테스트에서는 `createTestContainer()`에서 꺼내 쓰고, 의존성이 없는 클래스의 단위 테스트에서만 직접 만들어도 된다.
+- **DTO**: 계층마다 따로 두고, 클래스가 아니라 `interface`로 만든다. 값이 하나뿐이면 만들지 않는다.
+  - controller(`api/dto/`): 받는 값 `<동작>Request`, 주는 값 `<내용>Response`. 변환은 `parse<이름>Request`(잘못된 값이면 `DomainError`), `to<이름>Response`.
+  - service(`domain/<도메인>/dto/`): 받는 값 `<동작><도메인>Command`, 조건이 여러 개인 조회는 `<동작><도메인>Query`, 주는 값 `<내용>Result`. 변환은 `to<이름>Result`.
+  - 도메인마다 `<도메인>Dto.ts` 파일 하나에 모은다. entity와 repository는 DTO를 import하지 않는다.
 - **클래스**: entity, mapper, repository, service, 시트·잠금 접근은 모두 클래스로 만든다. 날짜 형식이나 시트 값 변환처럼 `common/`에서 함께 쓰는 순수 함수는 함수로 둔다. 보조 메서드는 `private`으로 둔다. GAS API를 직접 불러서 테스트에서 가짜로 바꾸는 것(`SheetClient`, `Lock`, `GoogleOAuthRepository`, `AccessTokenRepository`, `TokenGenerator`)만 인터페이스를 따로 둔다.
 - **함수 순서**: 생성 → 조회 → 수정 → 삭제(CRUD) 순서로 두고, 복구나 보조 함수처럼 그 외의 함수는 그 아래에 둔다. 인터페이스와 구현의 순서를 맞춘다.
 - **entity**: 엔티티 하나만 보고 판단할 수 있는 도메인 규칙과 불변식은 엔티티에 둔다. 고유성처럼 다른 행과 비교해야 하는 규칙은 service에 둔다. GAS API에 의존하지 않는 순수 TypeScript로 작성한다. 새로 만들 때는 `static create`, 상태를 바꿀 때는 엔티티의 메서드를 쓴다. 번호는 저장하기 전에 `null`이다. `{ ...entity }`로 복사하면 메서드가 사라지므로 복사해서 쓰지 않는다.
