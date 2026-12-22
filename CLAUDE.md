@@ -101,7 +101,7 @@ server/src/
   domain/
     account/  entity/ repository/(mapper/) service/
     user/     entity/ repository/(mapper/) service/
-  common/   repository/ + 날짜, 에러, 동기화 로그   ← 여러 도메인이 함께 쓰는 것 (공통 열을 다루는 함수는 도메인마다 직접 적는다)
+  common/   sheet/(시트 접근) lock/(잠금) + 날짜, 에러, 동기화 로그   ← 여러 도메인이 함께 쓰는 것 (공통 열을 다루는 함수는 도메인마다 직접 적는다)
 ```
 
 진입점은 두 갈래이고, 둘 다 같은 service를 쓴다.
@@ -116,11 +116,11 @@ server/src/
 - **controller**: `ApiRequest`를 받아 `params`/`data`를 검증하고 service를 호출한 뒤 `ApiResponse`를 만든다. 엔티티는 그대로 보내지 않고 필요한 값만 담은 일반 객체로 바꾼다. 비즈니스 로직을 두지 않는다.
 - **trigger**: 시간 트리거나 GAS 편집기에서 실행되는 진입점. 시작·결과 로그, 에러 처리를 맡고 service를 호출한다. API가 아니므로 필터 체인을 거치지 않는다. 트리거 함수는 `main.ts`에서 export하고 `gasFunctions`에 등록한다.
 - **service**: 도메인 데이터만 반환한다. `status` 같은 HTTP 개념을 모른다. 다른 도메인이 필요하면 그 도메인의 service를 호출하고, 다른 도메인의 repository를 직접 쓰지 않는다.
-- **repository**: `SpreadsheetApp`, `DriveApp`, `PropertiesService`, `LockService` 등 GAS API는 repository에서만 쓴다. 번호·메일로 찾기, 삭제된 행 제외 같은 조회도 repository가 맡는다. 저장 형식(시트 행 등)을 mapper로 엔티티로 변환해 반환한다.
+- **repository**: `SpreadsheetApp`, `DriveApp`, `PropertiesService`, `LockService` 등 GAS API는 repository와, repository·service가 쓰는 도구인 `common/sheet/`, `common/lock/`에서만 쓴다. 번호·메일로 찾기, 삭제된 행 제외 같은 조회도 repository가 맡는다. 저장 형식(시트 행 등)을 mapper로 엔티티로 변환해 반환한다.
 - **mapper**: `repository/mapper/`에 둔다. 시트 행과 엔티티 사이의 형식 변환과 헤더 목록만 맡는다. GAS API를 쓰지 않고, repository에서만 호출한다. 메서드 이름은 `toEntity`, `toRecord`로 맞춘다.
 - **의존성 연결**: Awilix 컨테이너(`src/config/container.ts`)에서만 한다. mapper, repository, service는 컨테이너에 등록하고, 의존성이 있으면 생성자에서 `{ 의존성 }`으로 받는다. 새로 만들면 `Cradle` 타입과 `register`에 추가한다. 의존성 이름은 등록한 이름과 같아야 한다. 컨테이너는 진입 계층(controller, trigger)에서만 꺼내 쓴다. import는 GAS에서 돌아가는 `awilix/browser`에서 한다(`awilix`는 Node용).
   - 컨테이너에 등록한 클래스는 `container.ts` 밖에서 `new`로 직접 만들지 않는다. 진입 계층은 `container.cradle`에서 꺼내고, 그 외 계층은 생성자로 주입받는다. entity는 등록하지 않으므로 해당하지 않는다. 테스트에서는 `createTestContainer()`에서 꺼내 쓰고, 의존성이 없는 클래스의 단위 테스트에서만 직접 만들어도 된다.
-- **클래스**: entity, mapper, repository, service, 시트·잠금 접근은 모두 클래스로 만든다. 날짜 형식이나 시트 값 변환처럼 `common/`에서 함께 쓰는 순수 함수는 함수로 둔다. 보조 메서드는 `private`으로 둔다. 테스트에서 가짜로 바꾸는 `DataSheet`, `Lock`만 인터페이스를 따로 둔다.
+- **클래스**: entity, mapper, repository, service, 시트·잠금 접근은 모두 클래스로 만든다. 날짜 형식이나 시트 값 변환처럼 `common/`에서 함께 쓰는 순수 함수는 함수로 둔다. 보조 메서드는 `private`으로 둔다. 테스트에서 가짜로 바꾸는 `SheetClient`, `Lock`만 인터페이스를 따로 둔다.
 - **함수 순서**: 생성 → 조회 → 수정 → 삭제(CRUD) 순서로 두고, 복구나 보조 함수처럼 그 외의 함수는 그 아래에 둔다. 인터페이스와 구현의 순서를 맞춘다.
 - **entity**: 엔티티 하나만 보고 판단할 수 있는 도메인 규칙과 불변식은 엔티티에 둔다. 고유성처럼 다른 행과 비교해야 하는 규칙은 service에 둔다. GAS API에 의존하지 않는 순수 TypeScript로 작성한다. 새로 만들 때는 `static create`, 상태를 바꿀 때는 엔티티의 메서드를 쓴다. 번호는 저장하기 전에 `null`이다. `{ ...entity }`로 복사하면 메서드가 사라지므로 복사해서 쓰지 않는다.
 
@@ -194,7 +194,7 @@ Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **�
 ### 시트 위치
 
 - RAW와 정제 데이터는 **서로 다른 스프레드시트**에 있다.
-- 스프레드시트 ID 등 시트 위치는 **GAS 스크립트 속성**(`PropertiesService.getScriptProperties()`)에 두고 코드에 직접 적지 않는다. 속성 이름은 정제 데이터 `CLEANED_DATA_SHEETS`, RAW 데이터 `RAW_DATA_SHEETS`이다. 스크립트 속성은 repository에서만 읽는다.
+- 스프레드시트 ID 등 시트 위치는 **GAS 스크립트 속성**(`PropertiesService.getScriptProperties()`)에 두고 코드에 직접 적지 않는다. 속성 이름은 정제 데이터 `CLEANED_DATA_SHEETS`, RAW 데이터 `RAW_DATA_SHEETS`이다. 스크립트 속성은 repository와 `common/sheet/`에서만 읽는다.
 - 개인용 GAS 프로젝트에서 확인하려면 스크립트 속성을 직접 추가해야 한다.
 
 ### 아직 정하지 않은 것
