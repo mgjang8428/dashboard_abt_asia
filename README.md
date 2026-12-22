@@ -252,7 +252,7 @@ npm test        # 테스트 (Vitest)
    }
    ```
 
-   등록한 API는 기본적으로 로그인이 필요합니다. 로그인 없이 열어 둘 API만 `config/securityConfig.ts`의 `anonymousRoutes`에도 적습니다. 로그인을 구현하기 전까지 그 외 API는 모두 401입니다.
+   등록한 API는 기본적으로 로그인이 필요합니다. 로그인 없이 열어 둘 API만 `config/securityConfig.ts`의 `anonymousRoutes`에도 적습니다. 로그인한 계정은 controller의 두 번째 인자인 `context.account`에 들어 있습니다.
 
 에러는 controller에서 응답으로 만들지 않고 던집니다. `DomainError`는 400, `UnauthenticatedError`는 401, `ForbiddenError`는 403, `NotFoundError`는 404, 그 외는 500으로 바뀌고, 응답 `data`는 항상 `{ code, message }`입니다.
 
