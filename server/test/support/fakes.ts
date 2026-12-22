@@ -8,7 +8,9 @@ import { createAppContainer, type Cradle } from '../../src/config/container.ts'
 import { UnauthenticatedError } from '../../src/common/errors.ts'
 import type { IdToken } from '../../src/domain/auth/entity/idToken.ts'
 import type { GoogleOAuthRepository } from '../../src/domain/auth/repository/googleOAuthRepository.ts'
-import type { SessionRepository } from '../../src/domain/auth/repository/sessionRepository.ts'
+import type { AccessTokenOwner, AccessTokenRepository } from '../../src/domain/auth/repository/accessTokenRepository.ts'
+import { SESSION_HEADERS } from '../../src/domain/auth/repository/mapper/sessionMapper.ts'
+import type { TokenGenerator } from '../../src/domain/auth/repository/tokenGenerator.ts'
 import { USER_HEADERS } from '../../src/domain/user/repository/mapper/userMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
@@ -33,6 +35,10 @@ export function fakeSheetClient(headers: readonly string[]): SheetClient {
                 throw new Error(`${keyColumn}=${record[keyColumn]} 행이 없습니다`)
             }
             records[index] = { ...record }
+        },
+        delete(keyColumn, keys) {
+            const kept = records.filter((record) => !keys.includes(record[keyColumn]))
+            records.splice(0, records.length, ...kept)
         },
     }
 }
@@ -63,7 +69,7 @@ export function watchLock(sheet: SheetClient, lock: Lock) {
         }
     }))
 
-    const { insert, read, update } = sheet
+    const { insert, read, update, delete: remove } = sheet
     const record = (method: keyof SheetClient) => calls.push({ method, locked: depth > 0 })
     vi.spyOn(sheet, 'insert').mockImplementation((numColumn, row) => {
         record('insert')
@@ -76,6 +82,10 @@ export function watchLock(sheet: SheetClient, lock: Lock) {
     vi.spyOn(sheet, 'update').mockImplementation((keyColumn, row) => {
         record('update')
         update(keyColumn, row)
+    })
+    vi.spyOn(sheet, 'delete').mockImplementation((keyColumn, keys) => {
+        record('delete')
+        remove(keyColumn, keys)
     })
     return calls
 }
@@ -107,26 +117,31 @@ export function fakeGoogleOAuth(): GoogleOAuthRepository & { idTokens: Map<strin
     }
 }
 
-/** 메모리에 두는 가짜 세션 저장소. */
-export function fakeSessionRepository(): SessionRepository & { sessions: Map<string, number> } {
-    const sessions = new Map<string, number>()
-    let count = 0
+/** 메모리에 두는 가짜 AccessToken 저장소. */
+export function fakeAccessTokenRepository(): AccessTokenRepository & { owners: Map<string, AccessTokenOwner> } {
+    const owners = new Map<string, AccessTokenOwner>()
     return {
-        sessions,
-        insert(accountNum) {
-            count += 1
-            const token = `token-${count}`
-            sessions.set(token, accountNum)
-            return token
+        owners,
+        insert(tokenHash, owner) {
+            owners.set(tokenHash, owner)
         },
-        findAccountNum: (token) => sessions.get(token) ?? null,
-        delete(token) {
-            sessions.delete(token)
+        find: (tokenHash) => owners.get(tokenHash) ?? null,
+        delete(tokenHash) {
+            owners.delete(tokenHash)
         },
     }
 }
 
-/** 실제 컨테이너에서 시트, 잠금, 시계, Google, 세션 저장소만 가짜로 바꾼 것. */
+/** 부를 때마다 다른 값을 만드는 가짜 토큰 생성기. 해시에는 원문이 그대로 드러나지 않는다. */
+export function fakeTokenGenerator(): TokenGenerator {
+    let count = 0
+    return {
+        random: () => `random${count += 1}`,
+        hash: (value) => `hash:${[...value].reverse().join('')}`,
+    }
+}
+
+/** 실제 컨테이너에서 시트, 잠금, 시계, Google, 토큰 저장·생성만 가짜로 바꾼 것. */
 export function createTestContainer() {
     return registerFakes(createAppContainer())
 }
@@ -140,6 +155,8 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS)),
         userSheet: asValue(fakeSheetClient(USER_HEADERS)),
         googleOAuthRepository: asValue(fakeGoogleOAuth()),
-        sessionRepository: asValue(fakeSessionRepository()),
+        accessTokenRepository: asValue(fakeAccessTokenRepository()),
+        tokenGenerator: asValue(fakeTokenGenerator()),
+        sessionSheet: asValue(fakeSheetClient(SESSION_HEADERS)),
     })
 }

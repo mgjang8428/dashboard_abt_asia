@@ -3,6 +3,7 @@ import * as authController from '../../../src/api/controller/authController.ts'
 import type { ApiRequest } from '../../../src/api/types.ts'
 import { container } from '../../../src/config/container.ts'
 import { IdToken } from '../../../src/domain/auth/entity/idToken.ts'
+import type { Tokens } from '../../../src/domain/auth/service/sessionService.ts'
 import { serverApi } from '../../../src/main.ts'
 import { registerFakes, type fakeGoogleOAuth } from '../../support/fakes.ts'
 
@@ -30,12 +31,26 @@ describe('authController', () => {
         })
     })
 
-    it('등록된 계정으로 로그인하면 토큰만 돌려준다', () => {
+    it('등록된 계정으로 로그인하면 두 토큰만 돌려준다', () => {
         const response = serverApi({ method: 'POST', url: '/auth/login', data: { code: 'fred' } })
 
-        expect(response).toEqual({ status: 200, data: { token: expect.any(String) } })
-        const { token } = response.data as { token: string }
-        expect(container.cradle.authService.findAccount(token)?.email).toBe('fred@example.com')
+        expect(response).toEqual({
+            status: 200,
+            data: { accessToken: expect.any(String), refreshToken: expect.any(String) },
+        })
+        const { accessToken } = response.data as Tokens
+        expect(container.cradle.sessionService.findAccount(accessToken)?.email).toBe('fred@example.com')
+    })
+
+    it('AccessToken 없이 갱신해 새 토큰을 받고, 잘못된 RefreshToken이면 401이다', () => {
+        const { refreshToken } = container.cradle.authService.login('fred')
+
+        const response = serverApi({ method: 'POST', url: '/auth/refresh', data: { refreshToken } })
+
+        expect(response.status).toBe(200)
+        const { accessToken } = response.data as Tokens
+        expect(container.cradle.sessionService.findAccount(accessToken)?.email).toBe('fred@example.com')
+        expect(serverApi({ method: 'POST', url: '/auth/refresh', data: { refreshToken: 'wrong' } }).status).toBe(401)
     })
 
     it.each([
@@ -52,18 +67,20 @@ describe('authController', () => {
         { method: 'POST', url: '/auth/login', data: null },
         { method: 'POST', url: '/auth/login', data: { code: '' } },
         { method: 'POST', url: '/auth/login', data: { code: { a: 1 } } },
+        { method: 'POST', url: '/auth/refresh' },
+        { method: 'POST', url: '/auth/refresh', data: { refreshToken: 1 } },
     ])('필요한 값이 없거나 문자열이 아니면 400이다 (%j)', (request) => {
         expect(serverApi(request).status).toBe(400)
     })
 
     // 인증 필터가 아직 모든 요청을 막으므로 controller를 직접 부른다
     it('로그아웃하면 그 토큰으로 계정을 찾을 수 없다', () => {
-        const { authService } = container.cradle
-        const token = authService.login('fred')
+        const { authService, sessionService } = container.cradle
+        const { accessToken } = authService.login('fred')
 
-        expect(authController.logout({ method: 'POST', url: '/auth/logout', token }, { account: null }))
+        expect(authController.logout({ method: 'POST', url: '/auth/logout', token: accessToken }, { account: null }))
             .toEqual({ status: 200, data: null })
-        expect(authService.findAccount(token)).toBeNull()
+        expect(sessionService.findAccount(accessToken)).toBeNull()
     })
 
     it('로그인하지 않으면 로그아웃은 401이다', () => {

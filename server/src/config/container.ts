@@ -6,8 +6,12 @@ import { GoogleSheetClient, type SheetClient } from '../common/sheet/sheetClient
 import { ScriptLock, type Lock } from '../common/lock/scriptLock.ts'
 import { SyncLogger } from '../common/syncLogger.ts'
 import { HttpGoogleOAuthRepository, type GoogleOAuthRepository } from '../domain/auth/repository/googleOAuthRepository.ts'
-import { CacheSessionRepository, type SessionRepository } from '../domain/auth/repository/sessionRepository.ts'
+import { CacheAccessTokenRepository, type AccessTokenRepository } from '../domain/auth/repository/accessTokenRepository.ts'
+import { SESSION_HEADERS, SessionMapper } from '../domain/auth/repository/mapper/sessionMapper.ts'
+import { SessionRepository } from '../domain/auth/repository/sessionRepository.ts'
+import { GasTokenGenerator, type TokenGenerator } from '../domain/auth/repository/tokenGenerator.ts'
 import { AuthService } from '../domain/auth/service/authService.ts'
+import { SessionService } from '../domain/auth/service/sessionService.ts'
 import { USER_HEADERS, UserMapper } from '../domain/user/repository/mapper/userMapper.ts'
 import { UserRepository } from '../domain/user/repository/userRepository.ts'
 import { UserService } from '../domain/user/service/userService.ts'
@@ -26,7 +30,12 @@ export interface Cradle {
     userRepository: UserRepository
     userService: UserService
     googleOAuthRepository: GoogleOAuthRepository
+    tokenGenerator: TokenGenerator
+    accessTokenRepository: AccessTokenRepository
+    sessionSheet: SheetClient
+    sessionMapper: SessionMapper
     sessionRepository: SessionRepository
+    sessionService: SessionService
     authService: AuthService
 }
 
@@ -45,7 +54,12 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         userRepository: asClass(UserRepository).singleton(),
         userService: asClass(UserService).singleton(),
         googleOAuthRepository: asClass(HttpGoogleOAuthRepository).singleton(),
-        sessionRepository: asClass(CacheSessionRepository).singleton(),
+        tokenGenerator: asClass(GasTokenGenerator).singleton(),
+        accessTokenRepository: asClass(CacheAccessTokenRepository).singleton(),
+        sessionSheet: asFunction(() => new GoogleSheetClient('sessions', SESSION_HEADERS)).singleton(),
+        sessionMapper: asClass(SessionMapper).singleton(),
+        sessionRepository: asClass(SessionRepository).singleton(),
+        sessionService: asClass(SessionService).singleton(),
         authService: asClass(AuthService).singleton(),
     })
 }

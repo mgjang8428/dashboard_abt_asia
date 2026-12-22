@@ -8,15 +8,21 @@ export const getUrl: Handler = (request) => {
     return { status: 200, data: { url: container.cradle.authService.getAuthUrl(state) } }
 }
 
-/** Google에서 받은 code로 로그인하고 세션 토큰을 돌려준다. */
+/** Google에서 받은 code로 로그인하고 두 토큰을 돌려준다. */
 export const login: Handler = (request) => {
     const { code } = (request.data ?? {}) as { code?: unknown }
-    return { status: 200, data: { token: container.cradle.authService.login(requireString(code, 'code')) } }
+    return { status: 200, data: container.cradle.authService.login(requireString(code, 'code')) }
 }
 
-/** 요청에 담긴 토큰의 세션을 지운다. */
+/** RefreshToken으로 두 토큰을 새로 발급한다. */
+export const refresh: Handler = (request) => {
+    const { refreshToken } = (request.data ?? {}) as { refreshToken?: unknown }
+    return { status: 200, data: container.cradle.sessionService.refresh(requireString(refreshToken, 'refreshToken')) }
+}
+
+/** 요청에 담긴 AccessToken과 그 세션을 지운다. */
 export const logout: Handler = (request) => {
-    container.cradle.authService.logout(requireString(request.token, 'token'))
+    container.cradle.sessionService.delete(requireString(request.token, 'token'))
     return { status: 200, data: null }
 }
 
