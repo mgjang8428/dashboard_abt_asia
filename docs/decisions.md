@@ -16,6 +16,13 @@
 
 ---
 
+### 2026-12-23 DTO는 controller와 service에 따로 둠
+
+- 상태: 결정
+- 결정: controller는 `Request`/`Response`(`api/dto/`), service는 `Command`/`Query`/`Result`(`domain/<도메인>/dto/`)를 쓴다. 엔티티는 service 밖으로 나가지 않고, entity와 repository는 DTO를 모른다. DAO는 따로 두지 않는다.
+- 이유: 사용자 결정. 계층마다 무엇을 주고받는지 타입으로 드러내기 위해서. DAO의 역할은 `SheetClient`가 이미 맡고 있다.
+- 단점: 엔티티와 필드가 거의 같은 타입이 생겨 열을 추가할 때 고칠 곳이 늘어난다. 빠뜨리면 `test/domain/*/dto/` 테스트가 실패한다.
+
 ### 2026-12-23 client 테스트도 Vitest로
 
 - 상태: 결정

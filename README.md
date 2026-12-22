@@ -189,10 +189,12 @@ npm test        # 테스트 (Vitest)
 | `src/api/advice/` | 필터와 controller에서 난 에러를 응답으로 변환 |
 | `src/api/route/` | 경로와 controller 연결 |
 | `src/api/controller/` | 요청 값 확인, `{ status, data }` 응답 생성 |
+| `src/api/dto/` | API로 주고받는 값 (`LoginRequest`, `MeResponse` 등)과 변환 |
 | `src/trigger/` | 시간 트리거 등 API가 아닌 진입점 (아직 없음) |
 | `src/domain/<도메인>/service/` | 실제 동작. 데이터만 반환. 도메인은 `account`, `user`, `auth` |
 | `src/domain/<도메인>/repository/` | 도메인 데이터 조회·저장. GAS API는 repository와 `common/sheet/`, `common/lock/`에서만 사용 |
 | `src/domain/<도메인>/repository/mapper/` | 시트 행과 엔티티 사이의 변환, 헤더 목록. repository에서만 사용 |
+| `src/domain/<도메인>/dto/` | service가 주고받는 값 (`CreateUserCommand`, `UserResult` 등). 엔티티는 service 밖으로 나가지 않음 |
 | `src/domain/<도메인>/entity/` | 도메인 모델과 규칙을 담은 클래스 |
 | `src/common/sheet/` | repository가 쓰는 시트 도구. `sheetClient.ts`는 시트 읽기·쓰기, `sheetFormat.ts`는 시트 값 변환과 번호 계산 |
 | `src/common/lock/` | service가 쓰는 잠금 |
@@ -214,6 +216,8 @@ npm test        # 테스트 (Vitest)
    ```
 
    다른 service나 repository가 필요하면 생성자에서 `constructor({ projectRepository }: ProjectServiceDeps)`처럼 받습니다. 이름은 컨테이너에 등록한 이름과 같아야 합니다.
+
+   엔티티가 있으면 그대로 돌려주지 않고 `domain/project/dto/projectDto.ts`의 `ProjectResult`로 바꿔 돌려줍니다. API로 보낼 값은 `api/dto/projectDto.ts`의 `ProjectResponse`로 고릅니다. 이름 규칙은 `CLAUDE.md`의 DTO 항목에 있습니다.
 
 2. `config/container.ts`에 등록
 

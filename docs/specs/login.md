@@ -183,6 +183,7 @@ server/src/
   api/advice/                 에러를 응답으로 변환
   api/filter/                 filterChain.ts, auth/ 인증 필터
   api/controller/, api/route/ auth, me
+  api/dto/, domain/*/dto/     controller와 service가 주고받는 값
   domain/auth/service/        로그인, 갱신, 로그아웃, 토큰으로 계정 찾기
   domain/auth/repository/     Google 토큰 교환(UrlFetchApp), AccessToken(CacheService), 세션(Sheets)
 ```
