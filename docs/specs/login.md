@@ -104,10 +104,12 @@ ID 토큰에서 `sub`, `email`, `email_verified`를 얻는다. client가 보낸 
 ### 필터 체인
 
 ```
-serverApi → 에러 필터 → 라우트 찾기(404) → 인증 필터(secure만, 401) → controller
+serverApi → 공통 필터 → 라우트 찾기(404) → 인증 필터(secure만, 401) → controller
+           └────────── 어디서든 에러가 나면 advice가 에러 응답으로 변환 ──────────┘
 ```
 
-- 에러 필터: 모든 API에 적용하고, 에러를 아래 형식으로 바꾼다.
+- advice: 필터와 controller에서 난 에러를 아래 형식으로 바꾼다. 에러 응답은 여기서만 만든다.
+- 라우트는 기본이 secure이고, anonymous로 열 API만 `config/securityConfig.ts`에 적는다. 공통 필터는 아직 없다.
 - 인증 필터: 토큰으로 계정을 찾아 `context.account`에 담는다. controller는 이 값을 쓴다.
 
 ### 에러 응답
@@ -131,8 +133,10 @@ serverApi → 에러 필터 → 라우트 찾기(404) → 인증 필터(secure�
 
 ```
 server/src/
-  config/filterConfig.ts      필터 목록과 순서
-  filter/                     에러 필터, 인증 필터
+  config/filterConfig.ts      공통 필터 목록과 순서
+  config/securityConfig.ts    anonymous API 목록, secure 필터 목록
+  advice/                     에러를 응답으로 변환
+  filter/                     filterChain.ts, auth/ 인증 필터
   controller/, route/         auth, me
   auth/service/               로그인, 로그아웃, 토큰으로 계정 찾기
   auth/repository/            Google 토큰 교환(UrlFetchApp), 세션 저장(CacheService)
@@ -199,3 +203,4 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
 
 | 날짜 | 변경 내용 | 이유 |
 |---|---|---|
+| 2026-12-23 | 에러 처리를 에러 필터에서 `advice/`로 옮김. secure 설정을 `config/securityConfig.ts`에 두고 기본을 secure로 함. API 동작은 같음 | 에러 처리는 요청을 거르는 일과 역할이 다르고, 열려 있는 API를 한 곳에서 확인하기 위해 |

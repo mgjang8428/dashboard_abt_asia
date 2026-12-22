@@ -178,6 +178,10 @@ npm test        # 테스트 (Vitest)
 |---|---|
 | `src/main.ts` | GAS 진입점 (`doGet`, `serverApi`). API를 추가할 때 수정하지 않음 |
 | `src/config/container.ts` | Awilix 컨테이너. mapper, repository, service를 등록하고 연결 |
+| `src/config/filterConfig.ts` | 모든 API에 적용할 필터 목록과 순서 |
+| `src/config/securityConfig.ts` | 로그인 없이 열어 둘 API 목록, 로그인이 필요한 API에 적용할 필터 |
+| `src/filter/` | API 요청의 앞단·뒷단 공통 처리. `filterChain.ts`가 필터를 순서대로 실행하고, 필터는 역할별 폴더에 둠 (`auth/` 인증) |
+| `src/advice/` | 필터와 controller에서 난 에러를 응답으로 변환 |
 | `src/route/` | 경로와 controller 연결 |
 | `src/controller/` | 요청 값 확인, `{ status, data }` 응답 생성 |
 | `src/trigger/` | 시간 트리거 등 API가 아닌 진입점 (아직 없음) |
@@ -245,6 +249,10 @@ npm test        # 테스트 (Vitest)
        ...projectRoutes,
    }
    ```
+
+   등록한 API는 기본적으로 로그인이 필요합니다. 로그인 없이 열어 둘 API만 `config/securityConfig.ts`의 `anonymousRoutes`에도 적습니다. 로그인을 구현하기 전까지 그 외 API는 모두 401입니다.
+
+에러는 controller에서 응답으로 만들지 않고 던집니다. `DomainError`는 400, `UnauthenticatedError`는 401, `ForbiddenError`는 403, `NotFoundError`는 404, 그 외는 500으로 바뀌고, 응답 `data`는 항상 `{ code, message }`입니다.
 
 ### 정제 데이터 시트 준비
 

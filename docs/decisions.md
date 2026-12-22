@@ -16,6 +16,13 @@
 
 ---
 
+### 2026-12-23 에러 처리는 advice, 접근 설정은 securityConfig
+
+- 상태: 결정
+- 결정: 필터와 controller에서 난 에러는 `advice/errorAdvice.ts` 한 곳에서 응답으로 바꾼다. API는 기본적으로 로그인이 필요하고, 로그인 없이 열 API만 `config/securityConfig.ts`에 적는다. `filter/`는 역할별 폴더로 나누고 `filterChain.ts`는 바로 아래에 둔다.
+- 이유: Spring의 `@RestControllerAdvice`, `SecurityConfig`와 같은 역할 구분. 목록에 빠뜨리거나 잘못 적어도 API가 열리지 않는다.
+- 대안: 에러 필터를 맨 앞에 두기, 라우트를 anonymous와 secure 두 목록으로 나눠 등록하기.
+
 ### 2026-12-23 로그인은 OAuth 2.0으로
 
 - 상태: 결정 (세부 사항은 `docs/specs/login.md`)
@@ -91,7 +98,7 @@
 
 ### 2026-12-22 server 진입점: API 필터 체인과 trigger 계층
 
-- 상태: 결정 (필터 체인은 로그인 명세에서 구현)
+- 상태: 결정 (필터 체인 구현됨)
 - 결정:
     - API는 `serverApi → 필터 체인 → route → controller`로 들어온다. 필터는 Spring Security처럼 앞단·뒷단 작업을 할 수 있는 `(request, context, next)` 형태의 동기 함수다.
     - 라우트는 anonymous(인증 없이 허용)와 secure(인증 필요)로 나눈다. 새 API는 기본 secure.
