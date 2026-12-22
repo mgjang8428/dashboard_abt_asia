@@ -1,0 +1,94 @@
+# Git 컨벤션
+
+## 브랜치
+
+### 종류
+
+| 브랜치 | 용도 | push 시 자동 배포 |
+|---|---|---|
+| `main` | 운영(production) 기준. `develop`에서 검증된 내용만 합친다 | 없음 |
+| `develop` | 개발 기준. 작업 브랜치를 PR로 합친다 | `develop` 웹앱 |
+| `feature/<작업 이름>` | 기능 개발, 설정 변경 등 개인 작업 | `feature` 웹앱 |
+| `prototype` | 화면 프로토타입 | 없음 |
+
+- `main`, `develop`에는 직접 push하지 않는다. 작업 브랜치에서 PR을 만들어 합친다.
+- **push하면 바로 배포된다.** `feature/**`는 push할 때마다 `feature` 웹앱이 덮어써지므로, 여러 명이 동시에 작업하면 마지막에 push한 브랜치가 보인다.
+
+### 이름 규칙
+
+- 형식: `feature/<작업 이름>`
+- 작업 이름은 영문 소문자와 `-`만 쓴다. (예: `feature/account`, `feature/project-list`)
+- 명세가 있는 기능은 명세 파일 이름과 맞춘다. (예: `docs/specs/project-list.md` → `feature/project-list`)
+- 한 브랜치에서는 한 기능(명세 하나)만 작업한다.
+
+### 작업 흐름
+
+1. 최신 `develop`에서 브랜치를 만든다.
+
+   ```bash
+   git switch develop
+   git pull
+   git switch -c feature/<작업 이름>
+   ```
+
+2. 작업하고 커밋한다. push 전에 lint와 빌드를 확인한다(client 먼저).
+3. `git push -u origin feature/<작업 이름>`
+4. GitHub에서 PR을 만든다. base는 `develop`이다.
+5. 합쳐진 브랜치는 삭제한다.
+
+## 커밋
+
+### 형식
+
+```
+<type>: <요약>
+
+- <작업한 것>
+    - <파일>
+    - <파일>
+- <작업한 것>
+    - <파일>
+```
+
+- **요약**: 한국어로, 무엇을 했는지 한 줄로 쓴다. 끝에 마침표를 찍지 않는다.
+- **본문**: 빈 줄 다음에 작업한 것을 `-` 목록으로 쓰고, 그 아래에 해당 파일을 들여쓴 `-` 목록으로 쓴다.
+    - 작업한 것은 한 줄에 하나만 짧게 쓴다. 파일 경로와 설명을 한 줄에 섞지 않는다.
+    - 파일은 저장소 루트 기준 경로로 쓴다. 같은 폴더의 파일이 많으면 폴더로 묶어도 된다(예: `.claude/agents/`).
+    - 파일 하나만 바꾼 작은 커밋은 본문을 생략할 수 있다.
+- AI가 작성한 커밋은 마지막에 `Co-Authored-By:` 줄을 남긴다.
+
+예시:
+
+```
+feat: 프로젝트 목록 조회 API 추가
+
+- 프로젝트 엔티티 추가
+    - server/src/domains/project/project.entity.ts
+- 시트에서 프로젝트 목록 읽기
+    - server/src/domains/project/project.repository.ts
+- GET /projects 라우트 등록
+    - server/src/domains/project/project.route.ts
+    - server/src/routes/index.ts
+```
+
+> 예시의 폴더 구조는 설명용이다. 실제 구조는 `docs/decisions.md`에서 정한 것을 따른다.
+
+### type
+
+| type | 용도 | 예시 |
+|---|---|---|
+| `feat` | 기능 추가, 기능 동작 변경 | `feat: 프로젝트 목록 조회 API 추가` |
+| `fix` | 버그 수정 | `fix: 종료일 비교 시 시간대 오류 수정` |
+| `refactor` | 동작 변화 없는 코드 구조 개선 | `refactor: health 코드를 도메인 폴더로 이동` |
+| `test` | 테스트 추가, 수정 | `test: project service 테스트 추가` |
+| `docs` | 문서 (`README.md`, `docs/`의 명세·결정 기록) | `docs: 프로젝트 목록 명세 작성` |
+| `chore` | 빌드, 배포, 패키지, 설정, AI 지침(`CLAUDE.md`, `.claude/`) | `chore: feature/** 브랜치 배포 구성` |
+| `proto` | 프로토타입 작업 (`prototype` 브랜치) | `proto: 관리 메뉴 추가` |
+| `init` | 저장소, 프로젝트 최초 생성 | `init: 프로젝트 생성` |
+
+### 커밋 단위
+
+- 한 커밋에는 한 가지 목적만 담는다. 기능 추가와 관계없는 리팩터링은 나눠서 커밋한다.
+- 명세가 있는 기능은 명세의 **작업 단계 하나**를 한 커밋의 기준으로 삼는다.
+- 명세 작성·수정(`docs`)과 구현(`feat`)은 따로 커밋한다.
+- 커밋마다 빌드가 성공하는 상태를 유지한다.

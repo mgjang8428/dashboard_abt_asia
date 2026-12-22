@@ -1,0 +1,150 @@
+# CLAUDE.md
+
+React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Google Apps Script(GAS) 웹앱으로 배포하는 프로젝트다. 사람이 읽는 설치·작업 안내는 `README.md`, 기능 명세와 결정 기록은 `docs/`에 있다.
+
+## 작업 규칙
+
+- **새 라이브러리는 임의로 추가하지 않는다.** `npm install`로 의존성(dependencies, devDependencies 모두)을 추가하거나 버전을 바꾸기 전에 무엇을, 왜 추가하는지 사용자에게 설명하고 확인을 받는다. 기존 라이브러리나 표준 API로 해결할 수 있으면 그쪽을 먼저 쓴다.
+- **작업량이 많으면 한 번에 다 하지 않는다.** 먼저 작업을 단계로 나눠 무엇을 어떤 순서로 할지 사용자에게 알리고, 한 단계씩 진행한다. 각 단계가 끝나면 결과를 공유하고 다음 단계로 넘어간다.
+- **push는 곧 배포다.** 원격 저장소로 push하면 GitHub Actions가 빌드해서 GAS에 자동 배포한다. 사용자가 요청하지 않으면 push하지 않는다.
+  - `feature/**` 브랜치 push → `feature` environment 웹앱에 배포 (`.github/workflows/deploy-feature.yml`)
+  - `develop` 브랜치 push → `develop` environment 웹앱에 배포 (`.github/workflows/deploy-develop.yml`)
+  - `main`, `develop`에는 직접 push하지 않고 PR로 합친다. PR의 base는 `develop`이다.
+- 브랜치 이름과 커밋 메시지는 `docs/git-convention.md`를 따른다.
+- push 전에 아래가 모두 성공하는지 확인한다. client 빌드가 `dist/`를 비우므로 **client를 먼저** 빌드한다.
+
+  ```bash
+  npm run lint --prefix client
+  npm run build --prefix client
+  npm run build --prefix server
+  ```
+
+- Node 버전은 Volta로 고정되어 있다(루트 `package.json`). `volta pin`을 실행하지 않는다.
+- 들여쓰기: client는 2칸, server는 4칸. 세미콜론은 쓰지 않는다.
+
+## 개발 방식: SDD (Spec-Driven Development)
+
+명세를 먼저 쓰고 승인받은 뒤 구현한다. 명세가 구현의 기준이다.
+
+### 흐름
+
+1. **명세 작성**: 사용자와 요구사항을 구체화해 `docs/specs/<기능>.md`를 작성한다. `docs/specs/_template.md`를 복사해 쓰고, 상태는 `초안`이다.
+2. **승인**: 사용자가 명세를 확인하면 상태를 `승인`으로 바꾸고 승인일을 적는다. **사용자가 승인하기 전에는 구현을 시작하지 않는다.**
+3. **구현**: 명세의 작업 단계를 한 단계씩 진행한다. 명세에 없는 기능은 만들지 않는다.
+4. **검증**: 명세의 완료 기준을 하나씩 확인하고 체크한다.
+5. **완료**: 모든 완료 기준을 만족하면 상태를 `구현 완료`로 바꾼다.
+
+### 규칙
+
+- 사용자가 명세 없이 구현을 요청하면 먼저 명세를 작성할지 묻는다. 오타 수정, 빌드 설정, 문서 수정처럼 기능 동작이 바뀌지 않는 작업은 명세 없이 진행한다.
+- 구현 중 명세와 다르게 해야 하면 코드를 먼저 바꾸지 않는다. 명세 수정안과 이유를 사용자에게 제안하고, 승인받으면 명세와 변경 이력을 고친 뒤 구현한다.
+- 명세의 API, 도메인 모델과 실제 코드가 항상 일치해야 한다. 코드만 바뀌고 명세가 그대로인 상태로 작업을 끝내지 않는다.
+- 폴더 구조, 파일 이름 규칙, 라이브러리 도입처럼 기능을 넘어서는 결정은 사용자와 정한 뒤 `docs/decisions.md`에 기록한다.
+
+### 에이전트
+
+`.claude/agents/`에 있다. 메인 세션이 흐름을 진행하고 단계마다 알맞은 에이전트에게 맡긴다. 작은 작업은 에이전트 없이 메인 세션에서 바로 한다.
+
+| 단계 | 에이전트 | 모델 | 역할 |
+|---|---|---|---|
+| 명세 작성 | `spec-writer` | opus | 명세 초안 작성, 확인이 필요한 질문 정리. `docs/`만 수정 |
+| 구현 | `server-developer` | sonnet | 명세대로 server 구현 |
+| 구현 | `client-developer` | sonnet | 명세대로 client 구현 |
+| 검증 | `tester` | sonnet | 완료 기준별 판정, lint·빌드·테스트 실행 |
+| 리뷰 | `reviewer` | opus | 명세 일치, 아키텍처·GAS 규칙 위반 확인. 수정하지 않음 |
+
+- 에이전트는 사용자에게 직접 질문할 수 없다. 에이전트가 보고한 질문과 명세 수정안은 메인 세션이 사용자에게 전달하고 답을 받는다.
+- 명세 상태를 `승인`, `구현 완료`로 바꾸는 것은 사용자 확인 후 메인 세션이 한다.
+
+### 문서 위치
+
+| 문서 | 내용 | 언제 갱신하나 |
+|---|---|---|
+| `docs/specs/<기능>.md` | 기능 명세 | 기능을 추가하거나 동작을 바꿀 때 |
+| `docs/decisions.md` | 함께 정한 결정과 이유 | 기능을 넘어서는 결정을 했을 때 |
+| `docs/git-convention.md` | 브랜치, 커밋 컨벤션 | 컨벤션을 바꾸기로 했을 때 |
+| `README.md` | 설치, 실행, 브랜치, 배포 방법 | 실행 방법이나 배포 설정이 바뀔 때 |
+| `CLAUDE.md` | Claude 작업 규칙 | 작업 규칙이나 아키텍처 규칙이 바뀔 때 |
+
+## 빌드·배포 구조
+
+| 폴더 | 스택 | 빌드 결과 |
+|---|---|---|
+| `client/` | React 19, TypeScript, Vite, Tailwind CSS, Zustand | `dist/index.html` (단일 파일) |
+| `server/` | TypeScript, Vite (iife 번들) | `dist/Code.js` |
+
+GAS에는 `dist/index.html`, `dist/Code.js`, `appsscript.json`만 올라간다(`.claspignore`).
+
+```
+View → ViewModel → api.get('/x') → google.script.run.serverApi → route → controller → service → repository
+└──────────────── client ────────────────┘                      └──────────────── server ────────────────┘
+```
+
+## 아키텍처
+
+DDD를 따른다. 구체적인 폴더 구조와 파일 이름 규칙은 아직 정하지 않았고 개발하면서 사용자와 함께 정한다. 새 구조가 필요하면 임의로 정하지 말고 제안한 뒤 확인을 받고, 정해진 것은 `docs/decisions.md`에 기록한다.
+
+### server: controller - service - repository
+
+- 의존 방향은 `route → controller → service → repository` 한 방향이다. 역방향이나 계층 건너뛰기(controller → repository)를 하지 않는다.
+- **controller**: `ApiRequest`를 받아 `params`/`data`를 검증하고 service를 호출한 뒤 `ApiResponse`를 만든다. 비즈니스 로직을 두지 않는다.
+- **service**: 도메인 데이터만 반환한다. `status` 같은 HTTP 개념을 모른다. 다른 도메인이 필요하면 그 도메인의 service를 호출하고, 다른 도메인의 repository를 직접 쓰지 않는다.
+- **repository**: `SpreadsheetApp`, `DriveApp`, `PropertiesService` 등 GAS 저장소 API는 repository에서만 쓴다. 저장 형식(시트 행 등)을 엔티티로 변환해 반환한다.
+- **entity**: 도메인 규칙과 불변식은 엔티티에 둔다. GAS API에 의존하지 않는 순수 TypeScript로 작성한다.
+- route는 `routes/index.ts`에 등록한다. **빠뜨리면 빌드는 성공하지만 404가 난다.**
+
+### client: MVVM
+
+- **View**: 렌더링과 이벤트 연결만 한다. `api`나 Model을 직접 호출하지 않고, 비즈니스 로직을 두지 않는다.
+- **ViewModel**: View에 필요한 상태와 동작을 제공한다. 한 화면에서만 쓰는 상태는 커스텀 훅 안의 `useState`, 여러 화면이 공유하는 상태는 Zustand store에 둔다. store 값은 selector로 하나씩 꺼낸다(`useXxxStore((s) => s.value)`).
+- **Model**: 도메인 타입과 서버 통신을 담당한다. React에 의존하지 않는다.
+- 의존 방향은 `View → ViewModel → Model → api` 한 방향이다.
+- 스타일은 Tailwind 클래스를 `className`에 쓴다.
+
+## 데이터 저장소: Google Sheets
+
+Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **정제 데이터** 두 종류로 나눈다.
+
+| 구분 | 역할 | 앱(코드)의 쓰기 |
+|---|---|---|
+| RAW 데이터 | 원본. 외부(로컬 PC, NAS 등)의 Python 수집 프로그램이 정해진 시간에 Sheets로 올린다 | **절대 하지 않는다** (읽기만) |
+| 정제 데이터 | RAW 데이터를 앱에서 쓰기 좋게 정리한 것 | 한다 |
+
+- RAW 데이터 수집·업로드는 이 프로젝트 범위 밖이라 바꿀 수 없다. 이 프로젝트는 **Sheets와 GAS만으로** 해결한다.
+
+### 공통 열
+
+- 각 탭에는 `CreatedAt`, `UpdatedAt`, `DeletedAt` 열이 있다.
+- **소프트 삭제의 기준은 `DeletedAt`이다.** 값이 비어 있으면 유효한 행, 값이 있으면 삭제된 행이다. 행 자체는 지우지 않는다.
+- 정제 데이터 조회 시 `DeletedAt`이 있는 행은 기본적으로 제외한다.
+- 날짜는 client로 보낼 때 문자열로 바꾼다(GAS 제약 참고).
+
+### RAW → 정제 반영
+
+- RAW 데이터가 바뀌면 감지해 정제 데이터에 반영한다.
+  - RAW에 행이 생기면 정제 데이터에 **추가** (`CreatedAt`, `UpdatedAt` 기록)
+  - RAW의 행이 바뀌면 정제 데이터를 **수정** (`UpdatedAt` 갱신)
+  - RAW에서 행이 사라지면 정제 데이터를 **소프트 삭제** (`DeletedAt` 기록)
+- 변경 감지는 GAS 안에서만 한다. RAW는 사람이 아니라 Python이 API로 올리므로 **편집 트리거·변경 트리거는 실행되지 않는다**(GAS 트리거는 스크립트·API로 바뀐 내용을 감지하지 않음).
+- 반영은 **시간 기반 트리거**(자동)와 **수동 실행**(관리자가 즉시 실행) 두 가지로 한다. 둘 다 같은 반영 로직(service)을 호출하고, 동시에 실행되지 않게 한다.
+- 업로드 도중에 반영하면 RAW가 일부만 올라간 상태를 보고 잘못 소프트 삭제할 수 있다. 업로드가 끝난 뒤에 **어느 정도 지연을 두고** 반영한다.
+- 시트 읽기·쓰기는 repository에서만 한다. RAW 데이터용 repository에는 쓰기 메서드를 만들지 않는다.
+- 반영 로직은 service에 두고, 트리거로 실행되는 함수는 `src/main.ts`와 `gasFunctions`에 등록한다.
+
+### 시트 위치
+
+- 스프레드시트 ID 등 시트 위치는 **GAS 스크립트 속성**(`PropertiesService.getScriptProperties()`)에 두고 코드에 직접 적지 않는다. 스크립트 속성은 repository에서만 읽는다.
+- 개인용 GAS 프로젝트에서 확인하려면 스크립트 속성을 직접 추가해야 한다.
+
+### 아직 정하지 않은 것
+
+변경 감지·반영 방법의 세부 사항, 키, 이름 규칙 등은 아직 정하지 않았다. 목록은 `docs/decisions.md`의 Sheets 항목에 있다. 필요해지면 임의로 정하지 말고 제안한 뒤 기록한다.
+
+## GAS 제약
+
+- server에서 `async/await`, Promise를 쓰지 않는다. `serverApi`는 Promise를 기다리지 않는다.
+- `Date` 객체는 client로 보낼 수 없다. `toISOString()` 등으로 문자열로 바꿔 반환한다.
+- `/projects/1`처럼 경로에 값을 넣을 수 없다. `params`(GET, DELETE, 값은 문자열)나 `data`(POST, PUT)로 전달한다.
+- 트리거처럼 GAS가 직접 호출하는 함수는 `server/src/main.ts`에서 export하고 `server/vite.config.ts`의 `gasFunctions`에도 이름을 추가한다.
+- `ApiRequest`/`ApiResponse` 타입은 `client/src/api/types.ts`와 `server/src/types.ts`에 각각 있다. 바꿀 때 둘 다 수정한다.
+- 로컬 개발 서버(`npm run dev --prefix client`)에는 GAS가 없어서 API 호출은 `GAS 환경이 아닙니다` 에러가 난다. API 동작은 GAS에 올려서 확인한다.
