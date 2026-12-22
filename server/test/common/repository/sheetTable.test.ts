@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellToString, nextNum, parseSheetTable, toCellGroups } from '../../../src/common/repository/sheetTable.ts'
+import { cellToString, nextNum, parseSheetTable, toCellGroups, toNum } from '../../../src/common/repository/sheetTable.ts'
 
 describe('parseSheetTable', () => {
     it('헤더 이름으로 값을 읽고, 시트 행 번호를 함께 준다', () => {
@@ -33,6 +33,15 @@ describe('parseSheetTable', () => {
         expect(() => parseSheetTable('accounts', [], ['account_num'])).toThrow('account_num')
     })
 
+    it('헤더와 값의 앞뒤 공백을 지우고, 헤더보다 짧은 행의 나머지 값은 빈 문자열이다', () => {
+        const table = parseSheetTable('accounts', [
+            [' account_num ', 'email ', 'sub'],
+            [1, ' a@example.com '],
+        ], ['account_num', 'email', 'sub'])
+
+        expect(table.rows[0].record).toEqual({ account_num: '1', email: 'a@example.com', sub: '' })
+    })
+
     it('모든 값이 빈 행은 건너뛴다', () => {
         const table = parseSheetTable('accounts', [
             ['account_num', 'email'],
@@ -64,6 +73,13 @@ describe('cellToString', () => {
         expect(cellToString(null)).toBe('')
         expect(cellToString(12)).toBe('12')
         expect(cellToString(new Date('2026-12-22T01:00:00Z'))).toBe('2026-12-22T10:00:00+09:00')
+    })
+})
+
+describe('toNum', () => {
+    // Number('')는 0이라, 빈 번호가 0번으로 읽히지 않는지 확인한다
+    it.each(['', 'abc', '1.5'])("정수가 아닌 값 '%s'은 열 이름을 담아 에러를 낸다", (value) => {
+        expect(() => toNum(value, 'account_num')).toThrow('account_num 값이 숫자가 아닙니다')
     })
 })
 

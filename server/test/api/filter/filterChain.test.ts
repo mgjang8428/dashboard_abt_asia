@@ -71,6 +71,18 @@ describe('runFilterChain', () => {
         expect(runFilterChain(request, config).status).toBe(401)
     })
 
+    it('같은 경로라도 메서드가 다르면 다른 API라, anonymous로 열리지 않는다', () => {
+        const config = createConfig({
+            secureFilters: [() => ({ status: 401, data: null })],
+            anonymousRoutes: ['GET /items'],
+            routes: { 'GET /items': ok, 'POST /items': ok },
+        })
+
+        expect(runFilterChain(request, config).status).toBe(200)
+        expect(runFilterChain({ method: 'POST', url: '/items' }, config).status).toBe(401)
+        expect(runFilterChain({ method: 'DELETE', url: '/items' }, config).status).toBe(404)
+    })
+
     it.each(['필터', 'controller'])('%s에서 난 에러를 에러 응답으로 바꾼다', (place) => {
         const fail = () => {
             throw new ForbiddenError('안 됩니다')

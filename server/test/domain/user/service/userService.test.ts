@@ -4,7 +4,9 @@ import type { AccountService } from '../../../../src/domain/account/service/acco
 import { DomainError } from '../../../../src/common/errors.ts'
 import type { User, UserProfile } from '../../../../src/domain/user/entity/user.ts'
 import type { UserService } from '../../../../src/domain/user/service/userService.ts'
-import { createTestContainer } from '../../../support/fakes.ts'
+import type { DataSheet } from '../../../../src/common/repository/dataSheet.ts'
+import type { Lock } from '../../../../src/common/repository/scriptLock.ts'
+import { createTestContainer, watchLock } from '../../../support/fakes.ts'
 
 function profile(overrides: Partial<UserProfile> = {}): UserProfile {
     return {
@@ -29,6 +31,8 @@ describe('userService', () => {
     let rows: () => User[]
     let service: UserService
     let accountService: AccountService
+    let sheet: DataSheet
+    let lock: Lock
 
     beforeEach(() => {
         const container = createTestContainer()
@@ -38,6 +42,8 @@ describe('userService', () => {
             accountSheet.insert('account_num', accountMapper.toRecord(Account.create(`${num}@example.com`, '')))
         }
         accountService = container.cradle.accountService
+        sheet = userSheet
+        lock = container.cradle.lock
         rows = () => userSheet.read().rows.map((row) => userMapper.toEntity(row.record))
         service = container.cradle.userService
     })
@@ -128,6 +134,69 @@ describe('userService', () => {
         })
     })
 
+    describe('account_num 고유성', () => {
+        it('다른 사용자에 연결된 account_num으로는 바꿀 수 없고 시트가 바뀌지 않는다', () => {
+            service.create(profile({ account_num: 1 }))
+            const other = service.create(profile({ account_num: 2, name: '다른 사람' }))
+
+            expect(() => service.update(other.user_num!, { account_num: 1 }))
+                .toThrow('이미 다른 사용자에 연결된 account_num입니다: 1')
+            expect(rows()[1]).toEqual(other)
+        })
+
+        it('같은 account_num의 다른 사용자가 살아 있으면 복구할 수 없고 시트가 바뀌지 않는다', () => {
+            const old = service.create(profile({ account_num: 1 }))
+            service.softDelete(old.user_num!)
+            service.create(profile({ account_num: 1, name: '다른 사람' }))
+            const before = rows()
+
+            expect(() => service.restore(old.user_num!)).toThrow('이미 다른 사용자에 연결된 account_num입니다: 1')
+            expect(rows()).toEqual(before)
+        })
+    })
+
+    it.each<Partial<UserProfile>>([
+        { account_num: 2 },
+        { employee_no: '26510' },
+        { name: '새 이름' },
+        { english_name: 'Gil' },
+        { corporation: '새 법인' },
+        { work_location: '역삼' },
+        { team: '새 팀' },
+        { part: '새 파트' },
+        { position: '팀장' },
+        { job: '개발' },
+        { employment_type: '계약직' },
+        { group_joined_on: '2005-03-02' },
+    ])('값 하나만 바꿔도 저장한다: %o', (changes) => {
+        const user = service.create(profile({ account_num: 1 }))
+
+        service.update(user.user_num!, changes)
+
+        expect(rows()[0]).toMatchObject({ ...changes, updated_at: '2026-12-22T10:01:00+09:00' })
+    })
+
+    it('수정할 수 없는 값을 함께 넘겨도 번호, 생성 시각, 삭제 시각은 바뀌지 않는다', () => {
+        const user = service.create(profile())
+        const changes = { team: '새 팀', user_num: 99, created_at: '바뀐 값', deleted_at: '바뀐 값' }
+
+        service.update(user.user_num!, changes)
+
+        expect(rows()[0]).toMatchObject({ user_num: 1, created_at: user.created_at, deleted_at: '', team: '새 팀' })
+    })
+
+    it('시트를 읽고 쓰는 일은 모두 잠금 안에서 한다', () => {
+        const calls = watchLock(sheet, lock)
+
+        const { user_num } = service.create(profile({ account_num: 1 }))
+        service.update(user_num!, { team: '새 팀' })
+        service.softDelete(user_num!)
+        service.restore(user_num!)
+
+        expect(calls).not.toHaveLength(0)
+        expect(calls.filter((call) => !call.locked)).toEqual([])
+    })
+
     describe('연결된 계정 확인', () => {
         it('없거나 삭제된 계정으로는 만들 수 없고, 계정 없이는 만들 수 있다', () => {
             accountService.softDelete(2)
@@ -142,6 +211,9 @@ describe('userService', () => {
             const user = service.create(profile({ account_num: 1 }))
 
             expect(() => service.update(user.user_num!, { account_num: 99 })).toThrow(DomainError)
+            expect(rows()[0]).toEqual(user)
+            accountService.softDelete(3)
+            expect(() => service.update(user.user_num!, { account_num: 3 })).toThrow('연결할 계정이 없습니다: 3')
             expect(rows()[0]).toEqual(user)
             expect(service.update(user.user_num!, { account_num: 2 }).account_num).toBe(2)
             expect(service.update(user.user_num!, { account_num: null }).account_num).toBeNull()
@@ -189,6 +261,19 @@ describe('userService', () => {
 
             expect(result.deleted_at).toBe('')
             expect(result.updated_at).toBe('2026-12-22T10:02:00+09:00')
+        })
+
+        it('이미 삭제된 사용자를 삭제하거나, 삭제되지 않은 사용자를 복구하면 에러가 나고 시트가 바뀌지 않는다', () => {
+            const user = service.create(profile())
+
+            expect(() => service.restore(user.user_num!)).toThrow('삭제되지 않은 사용자입니다: 1')
+            expect(rows()).toEqual([user])
+
+            service.softDelete(user.user_num!)
+            const deleted = rows()
+
+            expect(() => service.softDelete(user.user_num!)).toThrow('삭제된 사용자입니다: 1')
+            expect(rows()).toEqual(deleted)
         })
 
         it('같은 employee_no의 다른 사용자가 살아 있으면 복구할 수 없다', () => {

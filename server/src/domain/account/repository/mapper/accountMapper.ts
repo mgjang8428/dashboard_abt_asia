@@ -15,7 +15,8 @@ export class AccountMapper {
     toEntity(record: SheetRecord): Account {
         return new Account({
             account_num: toNum(record.account_num, 'account_num'),
-            email: record.email,
+            // 시트에 직접 입력한 메일은 대문자가 섞여 있을 수 있다
+            email: record.email.toLowerCase(),
             sub: record.sub,
             created_at: record.created_at,
             updated_at: record.updated_at,

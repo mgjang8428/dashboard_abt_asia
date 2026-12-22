@@ -2,17 +2,20 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Account } from '../../../../src/domain/account/entity/account.ts'
 import { DomainError } from '../../../../src/common/errors.ts'
 import type { AccountService } from '../../../../src/domain/account/service/accountService.ts'
-import { createTestContainer, type fakeLock } from '../../../support/fakes.ts'
+import type { DataSheet } from '../../../../src/common/repository/dataSheet.ts'
+import { createTestContainer, watchLock, type fakeLock } from '../../../support/fakes.ts'
 
 describe('accountService', () => {
     /** 삭제된 행을 포함한 시트의 모든 행. */
     let rows: () => Account[]
     let lock: ReturnType<typeof fakeLock>
     let service: AccountService
+    let sheet: DataSheet
 
     beforeEach(() => {
         const container = createTestContainer()
         const { accountSheet, accountMapper } = container.cradle
+        sheet = accountSheet
         rows = () => accountSheet.read().rows.map((row) => accountMapper.toEntity(row.record))
         lock = container.cradle.lock as ReturnType<typeof fakeLock>
         service = container.cradle.accountService
@@ -86,6 +89,36 @@ describe('accountService', () => {
         })
     })
 
+    // 관리자 화면이 생기기 전에는 계정을 시트에 직접 추가한다(docs/specs/login.md)
+    describe('시트에 대문자가 섞인 메일이 직접 입력된 계정', () => {
+        beforeEach(() => {
+            sheet.insert('account_num', {
+                account_num: '', email: 'Fred@Example.com', sub: '', created_at: '', updated_at: '', deleted_at: '',
+            })
+        })
+
+        it('메일로 찾을 수 있다', () => {
+            expect(service.findByEmail('fred@example.com')?.account_num).toBe(1)
+        })
+
+        it('같은 메일의 계정을 또 만들 수 없다', () => {
+            expect(() => service.create('fred@example.com')).toThrow(DomainError)
+            expect(rows()).toHaveLength(1)
+        })
+    })
+
+    it('시트를 읽고 쓰는 일은 모두 잠금 안에서 한다', () => {
+        const calls = watchLock(sheet, lock)
+
+        const { account_num } = service.create('fred@example.com')
+        service.saveSub(account_num!, 'google-sub-1')
+        service.softDelete(account_num!)
+        service.restore(account_num!)
+
+        expect(calls).not.toHaveLength(0)
+        expect(calls.filter((call) => !call.locked)).toEqual([])
+    })
+
     describe('saveSub', () => {
         it('빈 sub에 값을 저장하면 sub와 updated_at이 기록된다', () => {
             const account = service.create('fred@example.com')
@@ -126,6 +159,7 @@ describe('accountService', () => {
             service.saveSub(a.account_num!, 'google-sub-1')
 
             expect(() => service.saveSub(b.account_num!, 'google-sub-1')).toThrow(DomainError)
+            expect(rows()[1]).toEqual(b)
         })
 
         it('삭제된 계정에는 저장할 수 없다', () => {
@@ -170,6 +204,18 @@ describe('accountService', () => {
             service.create('fred@example.com')
 
             expect(() => service.restore(old.account_num!)).toThrow(DomainError)
+        })
+
+        it('삭제된 계정의 sub를 다른 계정이 쓰고 있으면 복구할 수 없고 시트가 바뀌지 않는다', () => {
+            const old = service.create('a@example.com')
+            service.saveSub(old.account_num!, 'google-sub-1')
+            service.softDelete(old.account_num!)
+            const other = service.create('b@example.com')
+            service.saveSub(other.account_num!, 'google-sub-1')
+            const before = rows()
+
+            expect(() => service.restore(old.account_num!)).toThrow('이미 다른 계정에 연결된 sub입니다')
+            expect(rows()).toEqual(before)
         })
 
         it('없는 번호면 에러가 난다', () => {

@@ -1,4 +1,5 @@
 import { asValue } from 'awilix/browser'
+import { vi } from 'vitest'
 import { ACCOUNT_HEADERS } from '../../src/domain/account/repository/mapper/accountMapper.ts'
 import type { DataSheet } from '../../src/common/repository/dataSheet.ts'
 import type { Lock } from '../../src/common/repository/scriptLock.ts'
@@ -42,6 +43,37 @@ export function fakeLock(): Lock & { count: number } {
         },
     }
     return lock
+}
+
+/** 이후의 시트 접근마다 잠금 안이었는지 기록한다. */
+export function watchLock(sheet: DataSheet, lock: Lock) {
+    const calls: { method: keyof DataSheet, locked: boolean }[] = []
+    let depth = 0
+    const run = lock.run.bind(lock)
+    vi.spyOn(lock, 'run').mockImplementation(<T>(task: () => T): T => run(() => {
+        depth += 1
+        try {
+            return task()
+        } finally {
+            depth -= 1
+        }
+    }))
+
+    const { insert, read, update } = sheet
+    const record = (method: keyof DataSheet) => calls.push({ method, locked: depth > 0 })
+    vi.spyOn(sheet, 'insert').mockImplementation((numColumn, row) => {
+        record('insert')
+        return insert(numColumn, row)
+    })
+    vi.spyOn(sheet, 'read').mockImplementation(() => {
+        record('read')
+        return read()
+    })
+    vi.spyOn(sheet, 'update').mockImplementation((keyColumn, row) => {
+        record('update')
+        update(keyColumn, row)
+    })
+    return calls
 }
 
 /** 호출할 때마다 1분씩 흐르는 시계. 2026-12-22T10:00:00+09:00부터 시작한다. */
