@@ -101,6 +101,7 @@ server/src/
   domain/
     account/  entity/ repository/(mapper/) service/
     user/     entity/ repository/(mapper/) service/
+    auth/     entity/ repository/(mapper/) service/
   common/   sheet/(시트 접근) lock/(잠금) + 날짜, 에러, 동기화 로그   ← 여러 도메인이 함께 쓰는 것 (공통 열을 다루는 함수는 도메인마다 직접 적는다)
 ```
 
@@ -120,7 +121,7 @@ server/src/
 - **mapper**: `repository/mapper/`에 둔다. 시트 행과 엔티티 사이의 형식 변환과 헤더 목록만 맡는다. GAS API를 쓰지 않고, repository에서만 호출한다. 메서드 이름은 `toEntity`, `toRecord`로 맞춘다.
 - **의존성 연결**: Awilix 컨테이너(`src/config/container.ts`)에서만 한다. mapper, repository, service는 컨테이너에 등록하고, 의존성이 있으면 생성자에서 `{ 의존성 }`으로 받는다. 새로 만들면 `Cradle` 타입과 `register`에 추가한다. 의존성 이름은 등록한 이름과 같아야 한다. 컨테이너는 진입 계층(controller, trigger)에서만 꺼내 쓴다. import는 GAS에서 돌아가는 `awilix/browser`에서 한다(`awilix`는 Node용).
   - 컨테이너에 등록한 클래스는 `container.ts` 밖에서 `new`로 직접 만들지 않는다. 진입 계층은 `container.cradle`에서 꺼내고, 그 외 계층은 생성자로 주입받는다. entity는 등록하지 않으므로 해당하지 않는다. 테스트에서는 `createTestContainer()`에서 꺼내 쓰고, 의존성이 없는 클래스의 단위 테스트에서만 직접 만들어도 된다.
-- **클래스**: entity, mapper, repository, service, 시트·잠금 접근은 모두 클래스로 만든다. 날짜 형식이나 시트 값 변환처럼 `common/`에서 함께 쓰는 순수 함수는 함수로 둔다. 보조 메서드는 `private`으로 둔다. 테스트에서 가짜로 바꾸는 `SheetClient`, `Lock`만 인터페이스를 따로 둔다.
+- **클래스**: entity, mapper, repository, service, 시트·잠금 접근은 모두 클래스로 만든다. 날짜 형식이나 시트 값 변환처럼 `common/`에서 함께 쓰는 순수 함수는 함수로 둔다. 보조 메서드는 `private`으로 둔다. GAS API를 직접 불러서 테스트에서 가짜로 바꾸는 것(`SheetClient`, `Lock`, `GoogleOAuthRepository`, `AccessTokenRepository`, `TokenGenerator`)만 인터페이스를 따로 둔다.
 - **함수 순서**: 생성 → 조회 → 수정 → 삭제(CRUD) 순서로 두고, 복구나 보조 함수처럼 그 외의 함수는 그 아래에 둔다. 인터페이스와 구현의 순서를 맞춘다.
 - **entity**: 엔티티 하나만 보고 판단할 수 있는 도메인 규칙과 불변식은 엔티티에 둔다. 고유성처럼 다른 행과 비교해야 하는 규칙은 service에 둔다. GAS API에 의존하지 않는 순수 TypeScript로 작성한다. 새로 만들 때는 `static create`, 상태를 바꿀 때는 엔티티의 메서드를 쓴다. 번호는 저장하기 전에 `null`이다. `{ ...entity }`로 복사하면 메서드가 사라지므로 복사해서 쓰지 않는다.
 
@@ -173,7 +174,7 @@ Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **�
 - 정제 데이터의 각 탭에는 `created_at`, `updated_at`, `deleted_at` 열이 있다. RAW 데이터에는 없다.
 - `*_at`은 언제 바뀌었는지 기록한다. 누가 바꿨는지는 기록하지 않는다.
 - `updated_at`은 백엔드에서 **값이 실제로 바뀐 경우에만** 갱신한다. 동기화했지만 값이 같으면 갱신하지 않는다.
-- **소프트 삭제의 기준은 `deleted_at`이다.** 값이 비어 있으면 유효한 행, 값이 있으면 삭제된 행이다. 행 자체는 지우지 않는다.
+- **소프트 삭제의 기준은 `deleted_at`이다.** 값이 비어 있으면 유효한 행, 값이 있으면 삭제된 행이다. 행 자체는 지우지 않는다. 로그인 세션인 `sessions` 탭만 예외로, 공통 열 없이 행을 실제로 지운다.
 - 정제 데이터 조회 시 `deleted_at`이 있는 행은 기본적으로 제외한다.
 - 날짜는 client로 보낼 때 문자열로 바꾼다(GAS 제약 참고).
 
