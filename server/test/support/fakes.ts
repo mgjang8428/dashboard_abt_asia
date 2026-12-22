@@ -5,6 +5,10 @@ import type { SheetClient } from '../../src/common/sheet/sheetClient.ts'
 import type { Lock } from '../../src/common/lock/scriptLock.ts'
 import { nextNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
 import { createAppContainer } from '../../src/config/container.ts'
+import { UnauthenticatedError } from '../../src/common/errors.ts'
+import type { IdToken } from '../../src/domain/auth/entity/idToken.ts'
+import type { GoogleOAuthRepository } from '../../src/domain/auth/repository/googleOAuthRepository.ts'
+import type { SessionRepository } from '../../src/domain/auth/repository/sessionRepository.ts'
 import { USER_HEADERS } from '../../src/domain/user/repository/mapper/userMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
@@ -86,12 +90,50 @@ export function fakeClock(): () => Date {
     }
 }
 
-/** 실제 컨테이너에서 시트, 잠금, 시계만 가짜로 바꾼 것. */
+/** code마다 정해 둔 ID 토큰을 돌려주는 가짜 Google. 정해 두지 않은 code는 교환에 실패한다. */
+export function fakeGoogleOAuth(): GoogleOAuthRepository & { idTokens: Map<string, IdToken> } {
+    const idTokens = new Map<string, IdToken>()
+    return {
+        idTokens,
+        getClientId: () => 'client-id',
+        getAuthUrl: (state) => `https://google.example.com/auth?state=${state}`,
+        exchangeCode(code) {
+            const idToken = idTokens.get(code)
+            if (!idToken) {
+                throw new UnauthenticatedError()
+            }
+            return idToken
+        },
+    }
+}
+
+/** 메모리에 두는 가짜 세션 저장소. */
+export function fakeSessionRepository(): SessionRepository & { sessions: Map<string, number> } {
+    const sessions = new Map<string, number>()
+    let count = 0
+    return {
+        sessions,
+        insert(accountNum) {
+            count += 1
+            const token = `token-${count}`
+            sessions.set(token, accountNum)
+            return token
+        },
+        findAccountNum: (token) => sessions.get(token) ?? null,
+        delete(token) {
+            sessions.delete(token)
+        },
+    }
+}
+
+/** 실제 컨테이너에서 시트, 잠금, 시계, Google, 세션 저장소만 가짜로 바꾼 것. */
 export function createTestContainer() {
     return createAppContainer().register({
         now: asValue(fakeClock()),
         lock: asValue(fakeLock()),
         accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS)),
         userSheet: asValue(fakeSheetClient(USER_HEADERS)),
+        googleOAuthRepository: asValue(fakeGoogleOAuth()),
+        sessionRepository: asValue(fakeSessionRepository()),
     })
 }

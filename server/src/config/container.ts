@@ -5,6 +5,9 @@ import { AccountService } from '../domain/account/service/accountService.ts'
 import { GoogleSheetClient, type SheetClient } from '../common/sheet/sheetClient.ts'
 import { ScriptLock, type Lock } from '../common/lock/scriptLock.ts'
 import { SyncLogger } from '../common/syncLogger.ts'
+import { HttpGoogleOAuthRepository, type GoogleOAuthRepository } from '../domain/auth/repository/googleOAuthRepository.ts'
+import { CacheSessionRepository, type SessionRepository } from '../domain/auth/repository/sessionRepository.ts'
+import { AuthService } from '../domain/auth/service/authService.ts'
 import { USER_HEADERS, UserMapper } from '../domain/user/repository/mapper/userMapper.ts'
 import { UserRepository } from '../domain/user/repository/userRepository.ts'
 import { UserService } from '../domain/user/service/userService.ts'
@@ -22,6 +25,9 @@ export interface Cradle {
     userMapper: UserMapper
     userRepository: UserRepository
     userService: UserService
+    googleOAuthRepository: GoogleOAuthRepository
+    sessionRepository: SessionRepository
+    authService: AuthService
 }
 
 /** 의존성을 모두 등록한 컨테이너를 만든다. 꺼낼 때 필요한 것을 만들어 연결하고, 한 번 만든 것은 다시 쓴다. */
@@ -38,6 +44,9 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         userMapper: asClass(UserMapper).singleton(),
         userRepository: asClass(UserRepository).singleton(),
         userService: asClass(UserService).singleton(),
+        googleOAuthRepository: asClass(HttpGoogleOAuthRepository).singleton(),
+        sessionRepository: asClass(CacheSessionRepository).singleton(),
+        authService: asClass(AuthService).singleton(),
     })
 }
 
