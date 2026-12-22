@@ -119,7 +119,7 @@ server/src/
 - **service**: 도메인 데이터만 반환한다. `status` 같은 HTTP 개념을 모른다. 다른 도메인이 필요하면 그 도메인의 service를 호출하고, 다른 도메인의 repository를 직접 쓰지 않는다.
 - **repository**: `SpreadsheetApp`, `DriveApp`, `PropertiesService`, `LockService` 등 GAS API는 repository와, repository·service가 쓰는 도구인 `common/sheet/`, `common/lock/`에서만 쓴다. 번호·메일로 찾기, 삭제된 행 제외 같은 조회도 repository가 맡는다. 저장 형식(시트 행 등)을 mapper로 엔티티로 변환해 반환한다.
 - **mapper**: `repository/mapper/`에 둔다. 시트 행과 엔티티 사이의 형식 변환과 헤더 목록만 맡는다. GAS API를 쓰지 않고, repository에서만 호출한다. 메서드 이름은 `toEntity`, `toRecord`로 맞춘다.
-- **의존성 연결**: Awilix 컨테이너(`src/config/container.ts`)에서만 한다. mapper, repository, service는 컨테이너에 등록하고, 의존성이 있으면 생성자에서 `{ 의존성 }`으로 받는다. 새로 만들면 `Cradle` 타입과 `register`에 추가한다. 의존성 이름은 등록한 이름과 같아야 한다. 컨테이너는 진입 계층(controller, trigger)에서만 꺼내 쓴다. import는 GAS에서 돌아가는 `awilix/browser`에서 한다(`awilix`는 Node용).
+- **의존성 연결**: Awilix 컨테이너(`src/config/container.ts`)에서만 한다. mapper, repository, service는 컨테이너에 등록하고, 의존성이 있으면 생성자에서 `{ 의존성 }`으로 받는다. 새로 만들면 `Cradle` 타입과 `register`에 추가한다. 의존성 이름은 등록한 이름과 같아야 한다. 컨테이너는 진입 계층(controller, filter, trigger)에서만 꺼내 쓴다. import는 GAS에서 돌아가는 `awilix/browser`에서 한다(`awilix`는 Node용).
   - 컨테이너에 등록한 클래스는 `container.ts` 밖에서 `new`로 직접 만들지 않는다. 진입 계층은 `container.cradle`에서 꺼내고, 그 외 계층은 생성자로 주입받는다. entity는 등록하지 않으므로 해당하지 않는다. 테스트에서는 `createTestContainer()`에서 꺼내 쓰고, 의존성이 없는 클래스의 단위 테스트에서만 직접 만들어도 된다.
 - **클래스**: entity, mapper, repository, service, 시트·잠금 접근은 모두 클래스로 만든다. 날짜 형식이나 시트 값 변환처럼 `common/`에서 함께 쓰는 순수 함수는 함수로 둔다. 보조 메서드는 `private`으로 둔다. GAS API를 직접 불러서 테스트에서 가짜로 바꾸는 것(`SheetClient`, `Lock`, `GoogleOAuthRepository`, `AccessTokenRepository`, `TokenGenerator`)만 인터페이스를 따로 둔다.
 - **함수 순서**: 생성 → 조회 → 수정 → 삭제(CRUD) 순서로 두고, 복구나 보조 함수처럼 그 외의 함수는 그 아래에 둔다. 인터페이스와 구현의 순서를 맞춘다.
@@ -146,7 +146,7 @@ serverApi(request)
 - 라우트를 등록하지 않으면 빌드는 성공하지만 404가 난다.
 - 필터는 `src/api/filter/` 아래 역할별 폴더(`auth/` 등)에, 필터를 실행하는 `filterChain.ts`는 `src/api/filter/` 바로 아래에 둔다. 모든 API에 적용할 필터는 `src/config/filterConfig.ts`에, 로그인이 필요한 API에 적용할 필터는 `src/config/securityConfig.ts`에 둔다.
 - 에러 응답은 `src/api/advice/errorAdvice.ts`에서만 만든다(Spring의 `@RestControllerAdvice` 역할). 필터와 controller는 에러를 던지기만 한다. `DomainError` 400, `UnauthenticatedError` 401, `ForbiddenError` 403, `NotFoundError` 404, 그 외 500. 응답은 `{ status, data: { code, message } }`이고, 500의 내용은 로그에만 남긴다.
-- 인증 필터는 아직 모든 secure API를 401로 막는다. 토큰 확인은 로그인 명세 4단계에서 구현한다.
+- 인증 필터는 AccessToken의 계정을 `context.account`에 담는다. secure API의 controller는 이 값을 쓰고, client가 보낸 메일이나 번호로 로그인한 사람을 판단하지 않는다.
 
 ### client: MVVM
 
