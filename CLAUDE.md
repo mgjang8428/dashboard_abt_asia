@@ -4,6 +4,7 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 
 ## 작업 규칙
 
+- **세션을 시작하면 `docs/progress.md`를 먼저 읽는다.** 지금 하던 작업, 사용자 확인을 기다리는 것, 다음 할 일이 있다. 작업 단위가 끝나거나 상태가 바뀌면 이 파일을 갱신한다.
 - **새 라이브러리는 임의로 추가하지 않는다.** `npm install`로 의존성(dependencies, devDependencies 모두)을 추가하거나 버전을 바꾸기 전에 무엇을, 왜 추가하는지 사용자에게 설명하고 확인을 받는다. 기존 라이브러리나 표준 API로 해결할 수 있으면 그쪽을 먼저 쓴다.
 - **작업량이 많으면 한 번에 다 하지 않는다.** 먼저 작업을 단계로 나눠 무엇을 어떤 순서로 할지 사용자에게 알리고, 한 단계씩 진행한다. 각 단계가 끝나면 결과를 공유하고 다음 단계로 넘어간다.
 - **push는 곧 배포다.** 원격 저장소로 push하면 GitHub Actions가 빌드해서 GAS에 자동 배포한다. 사용자가 요청하지 않으면 push하지 않는다.
@@ -20,7 +21,7 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
   npm test --prefix server
   ```
 
-- server 테스트는 Spring처럼 `server/test/`에 `server/src/`와 같은 폴더 구조로 둔다. (예: `src/services/accountService.ts` → `test/services/accountService.test.ts`)
+- server 테스트는 Spring처럼 `server/test/`에 `server/src/`와 같은 폴더 구조로 둔다. (예: `src/account/service/accountService.ts` → `test/account/service/accountService.test.ts`)
 - Node 버전은 Volta로 고정되어 있다(루트 `package.json`). `volta pin`을 실행하지 않는다.
 - 들여쓰기: client는 2칸, server는 4칸. 세미콜론은 쓰지 않는다.
 
@@ -64,6 +65,7 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 |---|---|---|
 | `docs/specs/<기능>.md` | 기능 명세 | 기능을 추가하거나 동작을 바꿀 때 |
 | `docs/decisions.md` | 함께 정한 결정과 이유 | 기능을 넘어서는 결정을 했을 때 |
+| `docs/progress.md` | 작업 현황, 확인 대기, 다음 할 일 | 작업 단위가 끝나거나 상태가 바뀔 때 |
 | `docs/git-convention.md` | 브랜치, 커밋 컨벤션 | 컨벤션을 바꾸기로 했을 때 |
 | `README.md` | 설치, 실행, 브랜치, 배포 방법 | 실행 방법이나 배포 설정이 바뀔 때 |
 | `CLAUDE.md` | Claude 작업 규칙 | 작업 규칙이나 아키텍처 규칙이 바뀔 때 |
@@ -84,9 +86,21 @@ View → ViewModel → api.get('/x') → google.script.run.serverApi → 필터 
 
 ## 아키텍처
 
-DDD를 따른다. 구체적인 폴더 구조와 파일 이름 규칙은 아직 정하지 않았고 개발하면서 사용자와 함께 정한다. 새 구조가 필요하면 임의로 정하지 말고 제안한 뒤 확인을 받고, 정해진 것은 `docs/decisions.md`에 기록한다.
+DDD를 따른다. server의 폴더 구조는 아래와 같고, client의 폴더 구조는 아직 정하지 않았다. 새 구조가 필요하면 임의로 정하지 말고 제안한 뒤 확인을 받고, 정해진 것은 `docs/decisions.md`에 기록한다.
 
 ### server: controller - service - repository
+
+폴더는 도메인별로 나누고, 이름은 단수로 쓴다. 진입 계층(`controller`, `trigger`, `route`)은 도메인 폴더가 아니라 `src/` 바로 아래에 둔다.
+
+```
+server/src/
+  main.ts, types.ts
+  config/   container.ts
+  route/  controller/  trigger/
+  account/  entity/ repository/(mapper/) service/
+  user/     entity/ repository/(mapper/) service/
+  common/   repository/ + 날짜, 에러, 동기화 로그   ← 여러 도메인이 함께 쓰는 것 (공통 열을 다루는 함수는 도메인마다 직접 적는다)
+```
 
 진입점은 두 갈래이고, 둘 다 같은 service를 쓴다.
 
@@ -97,11 +111,16 @@ DDD를 따른다. 구체적인 폴더 구조와 파일 이름 규칙은 아직 �
 ```
 
 - 의존 방향은 위 화살표 한 방향이다. 역방향이나 계층 건너뛰기(controller → repository)를 하지 않는다. controller와 trigger는 서로 호출하지 않는다.
-- **controller**: `ApiRequest`를 받아 `params`/`data`를 검증하고 service를 호출한 뒤 `ApiResponse`를 만든다. 비즈니스 로직을 두지 않는다.
-- **trigger**: 시간 트리거나 GAS 편집기에서 실행되는 진입점. 실행자 기록(`*_by` = `system`), 시작·결과 로그, 에러 처리를 맡고 service를 호출한다. API가 아니므로 필터 체인을 거치지 않는다. 트리거 함수는 `main.ts`에서 export하고 `gasFunctions`에 등록한다.
+- **controller**: `ApiRequest`를 받아 `params`/`data`를 검증하고 service를 호출한 뒤 `ApiResponse`를 만든다. 엔티티는 그대로 보내지 않고 필요한 값만 담은 일반 객체로 바꾼다. 비즈니스 로직을 두지 않는다.
+- **trigger**: 시간 트리거나 GAS 편집기에서 실행되는 진입점. 시작·결과 로그, 에러 처리를 맡고 service를 호출한다. API가 아니므로 필터 체인을 거치지 않는다. 트리거 함수는 `main.ts`에서 export하고 `gasFunctions`에 등록한다.
 - **service**: 도메인 데이터만 반환한다. `status` 같은 HTTP 개념을 모른다. 다른 도메인이 필요하면 그 도메인의 service를 호출하고, 다른 도메인의 repository를 직접 쓰지 않는다.
-- **repository**: `SpreadsheetApp`, `DriveApp`, `PropertiesService`, `LockService` 등 GAS API는 repository에서만 쓴다. 저장 형식(시트 행 등)을 엔티티로 변환해 반환한다.
-- **entity**: 도메인 규칙과 불변식은 엔티티에 둔다. GAS API에 의존하지 않는 순수 TypeScript로 작성한다.
+- **repository**: `SpreadsheetApp`, `DriveApp`, `PropertiesService`, `LockService` 등 GAS API는 repository에서만 쓴다. 번호·메일로 찾기, 삭제된 행 제외 같은 조회도 repository가 맡는다. 저장 형식(시트 행 등)을 mapper로 엔티티로 변환해 반환한다.
+- **mapper**: `repository/mapper/`에 둔다. 시트 행과 엔티티 사이의 형식 변환과 헤더 목록만 맡는다. GAS API를 쓰지 않고, repository에서만 호출한다. 메서드 이름은 `toEntity`, `toRecord`로 맞춘다.
+- **의존성 연결**: Awilix 컨테이너(`src/config/container.ts`)에서만 한다. mapper, repository, service는 컨테이너에 등록하고, 의존성이 있으면 생성자에서 `{ 의존성 }`으로 받는다. 새로 만들면 `Cradle` 타입과 `register`에 추가한다. 의존성 이름은 등록한 이름과 같아야 한다. 컨테이너는 진입 계층(controller, trigger)에서만 꺼내 쓴다. import는 GAS에서 돌아가는 `awilix/browser`에서 한다(`awilix`는 Node용).
+  - 컨테이너에 등록한 클래스는 `container.ts` 밖에서 `new`로 직접 만들지 않는다. 진입 계층은 `container.cradle`에서 꺼내고, 그 외 계층은 생성자로 주입받는다. entity는 등록하지 않으므로 해당하지 않는다. 테스트에서는 `createTestContainer()`에서 꺼내 쓰고, 의존성이 없는 클래스의 단위 테스트에서만 직접 만들어도 된다.
+- **클래스**: entity, mapper, repository, service, 시트·잠금 접근은 모두 클래스로 만든다. 날짜 형식이나 시트 값 변환처럼 `common/`에서 함께 쓰는 순수 함수는 함수로 둔다. 보조 메서드는 `private`으로 둔다. 테스트에서 가짜로 바꾸는 `DataSheet`, `Lock`만 인터페이스를 따로 둔다.
+- **함수 순서**: 생성 → 조회 → 수정 → 삭제(CRUD) 순서로 두고, 복구나 보조 함수처럼 그 외의 함수는 그 아래에 둔다. 인터페이스와 구현의 순서를 맞춘다.
+- **entity**: 엔티티 하나만 보고 판단할 수 있는 도메인 규칙과 불변식은 엔티티에 둔다. 고유성처럼 다른 행과 비교해야 하는 규칙은 service에 둔다. GAS API에 의존하지 않는 순수 TypeScript로 작성한다. 새로 만들 때는 `static create`, 상태를 바꿀 때는 엔티티의 메서드를 쓴다. 번호는 저장하기 전에 `null`이다. `{ ...entity }`로 복사하면 메서드가 사라지므로 복사해서 쓰지 않는다.
 
 #### API 필터 체인과 접근 구분
 
@@ -121,7 +140,7 @@ serverApi(request)
 - 라우트는 **anonymous**(인증 없이 허용)와 **secure**(인증 필요)로 나눠 등록한다. 새 API는 기본적으로 secure에 둔다.
 - 필터 목록과 순서는 한 곳에서 관리하고, 필터를 추가해도 `main.ts`는 고치지 않는다.
 - 라우트를 등록하지 않으면 빌드는 성공하지만 404가 난다.
-- 아직 구현하지 않았다. 로그인 명세에서 구현하며, 그 전까지는 기존 `routes/index.ts` 방식을 쓴다.
+- 아직 구현하지 않았다. 로그인 명세에서 구현하며, 그 전까지는 기존 `route/index.ts` 방식을 쓴다.
 
 ### client: MVVM
 
@@ -146,9 +165,9 @@ Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **�
 
 ### 공통 열
 
-- 정제 데이터의 각 탭에는 `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` 열이 있다. RAW 데이터에는 없다.
-- `*_at`은 언제, `*_by`는 누가 바꿨는지 기록한다. 값은 `system`(동기화), `admin`(관리자), `user`(사용자 본인) 중 하나다.
-- `updated_at`, `updated_by`는 백엔드에서 **값이 실제로 바뀐 경우에만** 갱신한다. 동기화했지만 값이 같으면 갱신하지 않는다.
+- 정제 데이터의 각 탭에는 `created_at`, `updated_at`, `deleted_at` 열이 있다. RAW 데이터에는 없다.
+- `*_at`은 언제 바뀌었는지 기록한다. 누가 바꿨는지는 기록하지 않는다.
+- `updated_at`은 백엔드에서 **값이 실제로 바뀐 경우에만** 갱신한다. 동기화했지만 값이 같으면 갱신하지 않는다.
 - **소프트 삭제의 기준은 `deleted_at`이다.** 값이 비어 있으면 유효한 행, 값이 있으면 삭제된 행이다. 행 자체는 지우지 않는다.
 - 정제 데이터 조회 시 `deleted_at`이 있는 행은 기본적으로 제외한다.
 - 날짜는 client로 보낼 때 문자열로 바꾼다(GAS 제약 참고).
@@ -156,10 +175,10 @@ Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **�
 ### RAW → 정제 반영
 
 - RAW 데이터가 바뀌면 감지해 정제 데이터에 반영한다.
-  - RAW에 행이 생기면 정제 데이터에 **추가** (`created_*` 기록)
-  - RAW의 행이 바뀌면 정제 데이터를 **수정** (`updated_*` 갱신)
-  - RAW에서 행이 사라지면 정제 데이터를 **소프트 삭제** (`deleted_*` 기록)
-  - 소프트 삭제된 행이 RAW에 다시 나타나면(재입사 등) 새 행을 만들지 않고 **복구**한다 (`deleted_*` 비움)
+  - RAW에 행이 생기면 정제 데이터에 **추가** (`created_at` 기록)
+  - RAW의 행이 바뀌면 정제 데이터를 **수정** (`updated_at` 갱신)
+  - RAW에서 행이 사라지면 정제 데이터를 **소프트 삭제** (`deleted_at` 기록)
+  - 소프트 삭제된 행이 RAW에 다시 나타나면(재입사 등) 새 행을 만들지 않고 **복구**한다 (`deleted_at` 비움)
 - 반영 결과는 로그로 남긴다. 반영하지 못한 불완전한 행(키 없음 등)도 로그에 데이터를 남긴다.
 - 변경 감지는 GAS 안에서만 한다. RAW는 사람이 아니라 Python이 API로 올리므로 **편집 트리거·변경 트리거는 실행되지 않는다**(GAS 트리거는 스크립트·API로 바뀐 내용을 감지하지 않음).
 - 반영은 **시간 기반 트리거**(자동)와 **수동 실행**(관리자가 즉시 실행) 두 가지로 한다. 둘 다 같은 반영 로직(service)을 호출하고, 동시에 실행되지 않게 한다.
@@ -170,7 +189,7 @@ Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **�
 ### 시트 위치
 
 - RAW와 정제 데이터는 **서로 다른 스프레드시트**에 있다.
-- 스프레드시트 ID 등 시트 위치는 **GAS 스크립트 속성**(`PropertiesService.getScriptProperties()`)에 두고 코드에 직접 적지 않는다. 스크립트 속성은 repository에서만 읽는다.
+- 스프레드시트 ID 등 시트 위치는 **GAS 스크립트 속성**(`PropertiesService.getScriptProperties()`)에 두고 코드에 직접 적지 않는다. 속성 이름은 정제 데이터 `CLEANED_DATA_SHEETS`, RAW 데이터 `RAW_DATA_SHEETS`이다. 스크립트 속성은 repository에서만 읽는다.
 - 개인용 GAS 프로젝트에서 확인하려면 스크립트 속성을 직접 추가해야 한다.
 
 ### 아직 정하지 않은 것
