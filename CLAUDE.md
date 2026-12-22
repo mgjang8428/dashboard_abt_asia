@@ -87,7 +87,7 @@ View → ViewModel → api.get('/x') → google.script.run.serverApi → 필터 
 
 ## 아키텍처
 
-DDD를 따른다. server의 폴더 구조는 아래와 같고, client의 폴더 구조는 아직 정하지 않았다. 새 구조가 필요하면 임의로 정하지 말고 제안한 뒤 확인을 받고, 정해진 것은 `docs/decisions.md`에 기록한다.
+DDD를 따른다. server의 폴더 구조는 아래와 같고, client의 폴더 구조는 "client: MVVM"에 있다. 새 구조가 필요하면 임의로 정하지 말고 제안한 뒤 확인을 받고, 정해진 것은 `docs/decisions.md`에 기록한다.
 
 ### server: controller - service - repository
 
@@ -159,7 +159,8 @@ serverApi(request)
 - **ViewModel**: View에 필요한 상태와 동작을 제공한다. 한 화면에서만 쓰는 상태는 커스텀 훅 안의 `useState`, 여러 화면이 공유하는 상태는 Zustand store에 둔다. store 값은 selector로 하나씩 꺼낸다(`useXxxStore((s) => s.value)`).
 - **Model**: 도메인 타입과 서버 통신을 담당한다. React에 의존하지 않는다.
 - 의존 방향은 `View → ViewModel → Model → api` 한 방향이다.
-- 로그인 토큰은 `client/src/api/`에서만 다룬다. `api`가 토큰을 담고, 401이면 갱신해 한 번 다시 보낸다. 로그인 없이 부르는 API에만 `{ anonymous: true }`를 넘긴다.
+- 폴더는 기능별로 나누고 그 안에 `model/`, `viewmodel/`, `view/`를 둔다. (예: `client/src/auth/view/LoginPage.tsx`)
+- 로그인 토큰은 `client/src/api/`와 `client/src/auth/model/`에서만 다룬다. `api`가 토큰을 담고, 401이면 갱신해 한 번 다시 보낸다. 로그인 없이 부르는 API에만 `{ anonymous: true }`를 넘긴다.
 - 스타일은 Tailwind 클래스를 `className`에 쓴다.
 
 ## 데이터 저장소: Google Sheets
