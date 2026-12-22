@@ -4,6 +4,7 @@ import { ACCOUNT_HEADERS, AccountMapper } from '../account/repository/mapper/acc
 import { AccountService } from '../account/service/accountService.ts'
 import { SpreadsheetDataSheet, type DataSheet } from '../common/repository/dataSheet.ts'
 import { ScriptLock, type Lock } from '../common/repository/scriptLock.ts'
+import { SyncLogger } from '../common/syncLogger.ts'
 import { USER_HEADERS, UserMapper } from '../user/repository/mapper/userMapper.ts'
 import { UserRepository } from '../user/repository/userRepository.ts'
 import { UserService } from '../user/service/userService.ts'
@@ -12,6 +13,7 @@ import { UserService } from '../user/service/userService.ts'
 export interface Cradle {
     now: () => Date
     lock: Lock
+    syncLogger: SyncLogger
     accountSheet: DataSheet
     accountMapper: AccountMapper
     accountRepository: AccountRepository
@@ -27,6 +29,7 @@ export function createAppContainer(): AwilixContainer<Cradle> {
     return createContainer<Cradle>({ strict: true }).register({
         now: asValue(() => new Date()),
         lock: asClass(ScriptLock).singleton(),
+        syncLogger: asClass(SyncLogger).singleton(),
         accountSheet: asFunction(() => new SpreadsheetDataSheet('accounts', ACCOUNT_HEADERS)).singleton(),
         accountMapper: asClass(AccountMapper).singleton(),
         accountRepository: asClass(AccountRepository).singleton(),
