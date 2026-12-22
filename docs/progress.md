@@ -9,7 +9,7 @@
 **계정·사용자 테이블** (`docs/specs/account.md`, 상태 `구현 완료`)
 
 - 1~6단계 구현 완료, commit함(push 안 함). 테스트 59개, lint, 빌드 통과.
-- server 폴더를 도메인별(`account`, `user`)로 재구성함. `*_by` 열과 `Actor`는 없앰. 번호는 repository가 저장할 때 매김. 의존성은 Awilix 컨테이너(`src/config/container.ts`)로 연결. entity, mapper, repository, service는 모두 클래스. 자세한 내용은 `docs/decisions.md` 참고.
+- server 폴더를 도메인별(`account`, `user`)로 재구성하고, 이후 `api/`와 `domain/`으로 묶음. `*_by` 열과 `Actor`는 없앰. 번호는 repository가 저장할 때 매김. 의존성은 Awilix 컨테이너(`src/config/container.ts`)로 연결. entity, mapper, repository, service는 모두 클래스. 자세한 내용은 `docs/decisions.md` 참고.
 - 2026-12-23 완료 기준 12개 충족을 확인하고 명세를 `구현 완료`로 바꿈. 실제 GAS와 시트에서는 확인하지 않음(명세 범위 밖).
 - 나중에 정리할 것: 아직 부르는 곳이 없는 함수(사용자 `findByNum`, `softDelete`, `restore`, 사용자 `update`)는 일단 두고, 기능을 만든 뒤에도 쓰지 않으면 명세와 함께 지운다.
 

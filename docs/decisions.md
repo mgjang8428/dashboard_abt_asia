@@ -16,6 +16,13 @@
 
 ---
 
+### 2026-12-23 server 폴더를 api와 domain으로 묶음
+
+- 상태: 결정
+- 결정: `server/src/` 바로 아래에는 `config`, `api`, `trigger`, `domain`, `common`만 둔다. `route`, `controller`, `filter`, `advice`와 API 타입은 `api/`에, `account`, `user` 같은 도메인은 `domain/`에 둔다. 테스트도 같은 구조로 둔다.
+- 이유: 도메인, API 처리, 공용 폴더가 한 줄에 섞여 늘어나 관리하기 어려웠다. `api`와 `trigger`가 `domain`을 부른다는 방향도 폴더로 드러난다.
+- 대안: 도메인만 `domain/`으로 묶기(API 처리 폴더가 그대로 남음), controller와 route를 도메인 폴더에 넣기(controller를 도메인 밖에 두기로 한 결정과 다름).
+
 ### 2026-12-23 에러 처리는 advice, 접근 설정은 securityConfig
 
 - 상태: 결정
@@ -86,7 +93,7 @@
 - 상태: 결정
 - 결정:
     - `server/src/` 아래를 도메인(`account`, `user`)으로 나누고, 각 도메인 안에 `entity/`, `repository/`, `service/`를 둔다. `repository/mapper/`는 시트 행과 엔티티 사이의 변환만 맡아 시트 없이 테스트할 수 있게 한다.
-    - `controller/`, `trigger/`, `route/`는 도메인 폴더가 아니라 `src/` 바로 아래에 둔다. `controller/`, `trigger/`는 첫 파일이 생길 때 만든다.
+    - `controller/`, `trigger/`, `route/`는 도메인 폴더가 아니라 `src/` 바로 아래에 둔다. `controller/`, `trigger/`는 첫 파일이 생길 때 만든다. (위치 변경됨: 2026-12-23 `api/`와 `domain/`으로 묶음)
     - Awilix 컨테이너 같은 설정은 `config/`에 둔다.
     - 폴더 이름은 단수로 쓴다.
     - 여러 도메인이 함께 쓰는 것(시트 접근, 잠금, 날짜, 에러)은 `common/`에 둔다.

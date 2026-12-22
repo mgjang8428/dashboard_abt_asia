@@ -135,11 +135,11 @@ serverApi → 공통 필터 → 라우트 찾기(404) → 인증 필터(secure�
 server/src/
   config/filterConfig.ts      공통 필터 목록과 순서
   config/securityConfig.ts    anonymous API 목록, secure 필터 목록
-  advice/                     에러를 응답으로 변환
-  filter/                     filterChain.ts, auth/ 인증 필터
-  controller/, route/         auth, me
-  auth/service/               로그인, 로그아웃, 토큰으로 계정 찾기
-  auth/repository/            Google 토큰 교환(UrlFetchApp), 세션 저장(CacheService)
+  api/advice/                 에러를 응답으로 변환
+  api/filter/                 filterChain.ts, auth/ 인증 필터
+  api/controller/, api/route/ auth, me
+  domain/auth/service/        로그인, 로그아웃, 토큰으로 계정 찾기
+  domain/auth/repository/     Google 토큰 교환(UrlFetchApp), 세션 저장(CacheService)
 ```
 
 Google 토큰 교환과 세션 저장은 인터페이스를 두고 테스트에서 가짜로 바꾼다.
@@ -204,3 +204,4 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
 | 날짜 | 변경 내용 | 이유 |
 |---|---|---|
 | 2026-12-23 | 에러 처리를 에러 필터에서 `advice/`로 옮김. secure 설정을 `config/securityConfig.ts`에 두고 기본을 secure로 함. API 동작은 같음 | 에러 처리는 요청을 거르는 일과 역할이 다르고, 열려 있는 API를 한 곳에서 확인하기 위해 |
+| 2026-12-23 | server 폴더를 `api/`, `domain/`으로 묶음에 따라 경로 수정 | `docs/decisions.md`의 폴더 결정 |

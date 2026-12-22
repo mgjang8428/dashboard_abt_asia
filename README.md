@@ -170,7 +170,7 @@ npm run build   # 타입 검사 + 빌드
 npm test        # 테스트 (Vitest)
 ```
 
-테스트는 `test/` 폴더에 `src/`와 같은 폴더 구조로 둡니다. (예: `src/account/service/accountService.ts` → `test/account/service/accountService.test.ts`)
+테스트는 `test/` 폴더에 `src/`와 같은 폴더 구조로 둡니다. (예: `src/domain/account/service/accountService.ts` → `test/domain/account/service/accountService.test.ts`)
 
 > `dev`와 `preview` 스크립트는 나중에 로컬 mock을 만들 때를 위해 남겨둔 것으로, 지금은 사용하지 않습니다. 동작은 [GAS에 올려서](#로컬에서-gas로-직접-올리기) 확인합니다.
 
@@ -180,15 +180,15 @@ npm test        # 테스트 (Vitest)
 | `src/config/container.ts` | Awilix 컨테이너. mapper, repository, service를 등록하고 연결 |
 | `src/config/filterConfig.ts` | 모든 API에 적용할 필터 목록과 순서 |
 | `src/config/securityConfig.ts` | 로그인 없이 열어 둘 API 목록, 로그인이 필요한 API에 적용할 필터 |
-| `src/filter/` | API 요청의 앞단·뒷단 공통 처리. `filterChain.ts`가 필터를 순서대로 실행하고, 필터는 역할별 폴더에 둠 (`auth/` 인증) |
-| `src/advice/` | 필터와 controller에서 난 에러를 응답으로 변환 |
-| `src/route/` | 경로와 controller 연결 |
-| `src/controller/` | 요청 값 확인, `{ status, data }` 응답 생성 |
+| `src/api/filter/` | API 요청의 앞단·뒷단 공통 처리. `filterChain.ts`가 필터를 순서대로 실행하고, 필터는 역할별 폴더에 둠 (`auth/` 인증) |
+| `src/api/advice/` | 필터와 controller에서 난 에러를 응답으로 변환 |
+| `src/api/route/` | 경로와 controller 연결 |
+| `src/api/controller/` | 요청 값 확인, `{ status, data }` 응답 생성 |
 | `src/trigger/` | 시간 트리거 등 API가 아닌 진입점 (아직 없음) |
-| `src/<도메인>/service/` | 실제 동작. 데이터만 반환. 도메인은 `account`, `user` |
-| `src/<도메인>/repository/` | 시트 읽기·쓰기. `SpreadsheetApp` 등 GAS API는 repository에서만 사용 |
-| `src/<도메인>/repository/mapper/` | 시트 행과 엔티티 사이의 변환, 헤더 목록. repository에서만 사용 |
-| `src/<도메인>/entity/` | 도메인 모델과 규칙을 담은 클래스 |
+| `src/domain/<도메인>/service/` | 실제 동작. 데이터만 반환. 도메인은 `account`, `user` |
+| `src/domain/<도메인>/repository/` | 시트 읽기·쓰기. `SpreadsheetApp` 등 GAS API는 repository에서만 사용 |
+| `src/domain/<도메인>/repository/mapper/` | 시트 행과 엔티티 사이의 변환, 헤더 목록. repository에서만 사용 |
+| `src/domain/<도메인>/entity/` | 도메인 모델과 규칙을 담은 클래스 |
 | `src/common/` | 여러 도메인이 함께 쓰는 것 (시트 접근, 잠금, 날짜 형식, 에러, 동기화 로그) |
 | `test/` | 테스트. `src/`와 같은 폴더 구조. 가짜 시트와 잠금은 `test/support/` |
 
@@ -196,7 +196,7 @@ npm test        # 테스트 (Vitest)
 
 `GET /projects`를 추가하는 예시입니다.
 
-1. `project/service/projectService.ts`
+1. `domain/project/service/projectService.ts`
 
    ```ts
    export class ProjectService {
@@ -220,10 +220,10 @@ npm test        # 테스트 (Vitest)
    projectService: asClass(ProjectService).singleton(),
    ```
 
-3. `controller/projectController.ts`
+3. `api/controller/projectController.ts`
 
    ```ts
-   import { container } from '../config/container.ts'
+   import { container } from '../../config/container.ts'
    import type { Handler } from '../types.ts'
 
    export const list: Handler = () => {
@@ -231,7 +231,7 @@ npm test        # 테스트 (Vitest)
    }
    ```
 
-4. `route/projectRoute.ts`
+4. `api/route/projectRoute.ts`
 
    ```ts
    import * as projectController from '../controller/projectController.ts'
@@ -242,7 +242,7 @@ npm test        # 테스트 (Vitest)
    }
    ```
 
-5. `route/index.ts`에 등록 (**빠뜨리면 빌드는 성공하지만 404가 납니다**)
+5. `api/route/index.ts`에 등록 (**빠뜨리면 빌드는 성공하지만 404가 납니다**)
 
    ```ts
    export const routes: Routes = {
@@ -297,7 +297,7 @@ server는 정제 데이터 스프레드시트를 읽고 씁니다. 탭과 헤더
 - `Date` 객체는 client로 보낼 수 없습니다. `toISOString()` 등으로 문자열로 바꿔 반환합니다.
 - `async/await`를 쓰지 않습니다. `serverApi`는 Promise를 기다리지 않습니다.
 - `/projects/1`처럼 주소에 값을 넣을 수 없습니다. `params`나 `data`로 전달합니다.
-- `ApiRequest`, `ApiResponse`는 `client/src/api/types.ts`와 `server/src/types.ts`에 각각 있으므로 바꿀 때 함께 수정합니다.
+- `ApiRequest`, `ApiResponse`는 `client/src/api/types.ts`와 `server/src/api/types.ts`에 각각 있으므로 바꿀 때 함께 수정합니다.
 
 ## 로컬에서 GAS로 직접 올리기
 
@@ -326,7 +326,7 @@ npx clasp push --force
 | 증상 | 확인할 것 |
 |---|---|
 | `doGet` 함수를 찾을 수 없음 | `dist/Code.js`가 있는지 확인하고 client, server 순서로 다시 빌드 |
-| `404: Not Found: GET /xxx` | `route/index.ts`에 등록했는지, 경로가 같은지 확인 |
+| `404`, `없는 API입니다: GET /xxx` | `server/src/api/route/index.ts`에 등록했는지, 경로가 같은지 확인 |
 | 수정한 내용이 보이지 않음 | 빌드 후 `clasp push`를 했는지, `/dev` 주소인지 확인 |
 | `clasp push` 권한 오류 | Apps Script API를 켰는지, 로그인한 계정이 스크립트 소유자인지 확인 |
 
