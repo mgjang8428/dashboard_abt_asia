@@ -20,5 +20,8 @@
   },
   "volta": {
     "extends": "../package.json"
+  },
+  "dependencies": {
+    "awilix": "^14.0.2"
   }
 }
