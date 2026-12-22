@@ -6,6 +6,8 @@ const gasFunctions = ['doGet', 'serverApi']
 export default defineConfig({
   publicDir: false,
   build: {
+    // GAS는 클래스 필드 선언(ES2022)을 읽지 못한다. 더 높이면 clasp push에서 문법 에러가 난다
+    target: 'es2021',
     outDir: '../dist',
     emptyOutDir: false,
     minify: false,
