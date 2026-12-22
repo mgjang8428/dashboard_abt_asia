@@ -1,10 +1,10 @@
 import { asValue } from 'awilix/browser'
-import { ACCOUNT_HEADERS } from '../../src/account/repository/mapper/accountMapper.ts'
+import { ACCOUNT_HEADERS } from '../../src/domain/account/repository/mapper/accountMapper.ts'
 import type { DataSheet } from '../../src/common/repository/dataSheet.ts'
 import type { Lock } from '../../src/common/repository/scriptLock.ts'
 import { nextNum, type SheetRecord, type SheetTable } from '../../src/common/repository/sheetTable.ts'
 import { createAppContainer } from '../../src/config/container.ts'
-import { USER_HEADERS } from '../../src/user/repository/mapper/userMapper.ts'
+import { USER_HEADERS } from '../../src/domain/user/repository/mapper/userMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
 export function fakeDataSheet(headers: readonly string[]): DataSheet {

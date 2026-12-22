@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from 'vitest'
+import { Account } from '../../../src/domain/account/entity/account.ts'
+import { ForbiddenError } from '../../../src/common/errors.ts'
+import { runFilterChain, type FilterConfig } from '../../../src/api/filter/filterChain.ts'
+import type { ApiRequest, Filter, Handler } from '../../../src/api/types.ts'
+
+const request: ApiRequest = { method: 'GET', url: '/items' }
+const ok: Handler = () => ({ status: 200, data: 'ok' })
+
+function createConfig(config: Partial<FilterConfig>): FilterConfig {
+    return { commonFilters: [], secureFilters: [], anonymousRoutes: [], routes: {}, ...config }
+}
+
+/** 앞단과 뒷단에서 이름을 남기는 필터. */
+function recordFilter(name: string, calls: string[]): Filter {
+    return (_request, _context, next) => {
+        calls.push(`${name} 앞`)
+        const response = next()
+        calls.push(`${name} 뒤`)
+        return response
+    }
+}
+
+describe('runFilterChain', () => {
+    it('필터를 순서대로 실행하고 응답은 역순으로 거친다', () => {
+        const calls: string[] = []
+        const config = createConfig({
+            commonFilters: [recordFilter('공통1', calls), recordFilter('공통2', calls)],
+            secureFilters: [recordFilter('secure', calls)],
+            routes: {
+                'GET /items': () => {
+                    calls.push('controller')
+                    return { status: 200, data: null }
+                },
+            },
+        })
+
+        runFilterChain(request, config)
+
+        expect(calls).toEqual([
+            '공통1 앞', '공통2 앞', 'secure 앞', 'controller', 'secure 뒤', '공통2 뒤', '공통1 뒤',
+        ])
+    })
+
+    it('anonymous API에는 secure 필터를 적용하지 않는다', () => {
+        const secureFilter = vi.fn<Filter>()
+        const config = createConfig({ secureFilters: [secureFilter], anonymousRoutes: ['GET /items'], routes: { 'GET /items': ok } })
+
+        expect(runFilterChain(request, config)).toEqual({ status: 200, data: 'ok' })
+        expect(secureFilter).not.toHaveBeenCalled()
+    })
+
+    it('필터가 next를 부르지 않으면 controller를 실행하지 않는다', () => {
+        const controller = vi.fn(ok)
+        const config = createConfig({
+            secureFilters: [() => ({ status: 401, data: null })],
+            routes: { 'GET /items': controller },
+        })
+
+        expect(runFilterChain(request, config).status).toBe(401)
+        expect(controller).not.toHaveBeenCalled()
+    })
+
+    it('anonymous 목록에 잘못 적은 API는 열리지 않는다', () => {
+        const config = createConfig({
+            secureFilters: [() => ({ status: 401, data: null })],
+            anonymousRoutes: ['GET /item'],
+            routes: { 'GET /items': ok },
+        })
+
+        expect(runFilterChain(request, config).status).toBe(401)
+    })
+
+    it.each(['필터', 'controller'])('%s에서 난 에러를 에러 응답으로 바꾼다', (place) => {
+        const fail = () => {
+            throw new ForbiddenError('안 됩니다')
+        }
+        const config = createConfig({
+            commonFilters: place === '필터' ? [fail] : [],
+            routes: { 'GET /items': place === 'controller' ? fail : ok },
+        })
+
+        expect(runFilterChain(request, config)).toEqual({
+            status: 403,
+            data: { code: 'FORBIDDEN', message: '안 됩니다' },
+        })
+    })
+
+    it('없는 라우트는 404이고 공통 필터는 실행된다', () => {
+        const calls: string[] = []
+        const config = createConfig({ commonFilters: [recordFilter('공통', calls)] })
+
+        expect(runFilterChain(request, config)).toEqual({
+            status: 404,
+            data: { code: 'NOT_FOUND', message: '없는 API입니다: GET /items' },
+        })
+        expect(calls).toEqual(['공통 앞'])
+    })
+
+    it('필터가 context에 담은 계정을 controller가 받고, 다음 요청에는 남지 않는다', () => {
+        const account = Account.create('a@example.com', '2026-12-23T10:00:00+09:00')
+        const received: unknown[] = []
+        const read: Handler = (_request, context) => {
+            received.push(context.account)
+            return { status: 200, data: null }
+        }
+        const config = createConfig({
+            secureFilters: [(_request, context, next) => {
+                context.account = account
+                return next()
+            }],
+            anonymousRoutes: ['GET /public'],
+            routes: { 'GET /public': read, 'GET /items': read },
+        })
+
+        runFilterChain(request, config)
+        runFilterChain({ method: 'GET', url: '/public' }, config)
+
+        expect(received).toEqual([account, null])
+    })
+})

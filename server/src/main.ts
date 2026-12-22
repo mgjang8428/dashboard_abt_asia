@@ -1,6 +1,6 @@
 import { filterConfig } from './config/filterConfig.ts'
-import { runFilterChain } from './filter/filterChain.ts'
-import type { ApiRequest, ApiResponse } from './types.ts'
+import { runFilterChain } from './api/filter/filterChain.ts'
+import type { ApiRequest, ApiResponse } from './api/types.ts'
 
 /** 웹앱에 접속하면 화면(index.html)을 돌려준다. */
 export function doGet(): GoogleAppsScript.HTML.HtmlOutput {

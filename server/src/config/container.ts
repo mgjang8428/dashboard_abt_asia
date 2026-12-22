@@ -1,13 +1,13 @@
 import { asClass, asFunction, asValue, createContainer, type AwilixContainer } from 'awilix/browser'
-import { AccountRepository } from '../account/repository/accountRepository.ts'
-import { ACCOUNT_HEADERS, AccountMapper } from '../account/repository/mapper/accountMapper.ts'
-import { AccountService } from '../account/service/accountService.ts'
+import { AccountRepository } from '../domain/account/repository/accountRepository.ts'
+import { ACCOUNT_HEADERS, AccountMapper } from '../domain/account/repository/mapper/accountMapper.ts'
+import { AccountService } from '../domain/account/service/accountService.ts'
 import { SpreadsheetDataSheet, type DataSheet } from '../common/repository/dataSheet.ts'
 import { ScriptLock, type Lock } from '../common/repository/scriptLock.ts'
 import { SyncLogger } from '../common/syncLogger.ts'
-import { USER_HEADERS, UserMapper } from '../user/repository/mapper/userMapper.ts'
-import { UserRepository } from '../user/repository/userRepository.ts'
-import { UserService } from '../user/service/userService.ts'
+import { USER_HEADERS, UserMapper } from '../domain/user/repository/mapper/userMapper.ts'
+import { UserRepository } from '../domain/user/repository/userRepository.ts'
+import { UserService } from '../domain/user/service/userService.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {

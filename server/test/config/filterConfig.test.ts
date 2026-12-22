@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { filterConfig } from '../../src/config/filterConfig.ts'
-import { runFilterChain } from '../../src/filter/filterChain.ts'
-import type { Handler } from '../../src/types.ts'
+import { runFilterChain } from '../../src/api/filter/filterChain.ts'
+import type { Handler } from '../../src/api/types.ts'
 
 describe('filterConfig', () => {
     it('라우트만 등록한 API는 로그인하지 않으면 401이고 controller를 실행하지 않는다', () => {
