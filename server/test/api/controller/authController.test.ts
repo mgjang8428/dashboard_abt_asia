@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import * as authController from '../../../src/api/controller/authController.ts'
 import type { ApiRequest } from '../../../src/api/types.ts'
 import { container } from '../../../src/config/container.ts'
 import { IdToken } from '../../../src/domain/auth/entity/idToken.ts'
@@ -73,14 +72,13 @@ describe('authController', () => {
         expect(serverApi(request).status).toBe(400)
     })
 
-    // 인증 필터가 아직 모든 요청을 막으므로 controller를 직접 부른다
-    it('로그아웃하면 그 토큰으로 계정을 찾을 수 없다', () => {
-        const { authService, sessionService } = container.cradle
-        const { accessToken } = authService.login('fred')
+    it('로그아웃하면 두 토큰을 모두 쓸 수 없다', () => {
+        const { accessToken, refreshToken } = container.cradle.authService.login('fred')
+        const logout: ApiRequest = { method: 'POST', url: '/auth/logout', token: accessToken }
 
-        expect(authController.logout({ method: 'POST', url: '/auth/logout', token: accessToken }, { account: null }))
-            .toEqual({ status: 200, data: null })
-        expect(sessionService.findAccount(accessToken)).toBeNull()
+        expect(serverApi(logout)).toEqual({ status: 200, data: null })
+        expect(serverApi(logout).status).toBe(401)
+        expect(serverApi({ method: 'POST', url: '/auth/refresh', data: { refreshToken } }).status).toBe(401)
     })
 
     it('로그인하지 않으면 로그아웃은 401이다', () => {
