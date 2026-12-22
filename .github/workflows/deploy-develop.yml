@@ -1,4 +1,4 @@
-name: Deploy to Apps Script (TEST)
+name: Deploy to Apps Script (Develop)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: test
+    environment: develop
     defaults:
       run:
         shell: bash
@@ -43,4 +43,4 @@ jobs:
       - name: Update deployment
         env:
           CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
-        run: npx clasp create-deployment --deploymentId "$CLASP_DEPLOYMENT_ID" --description "test ${{ github.sha }}"
+        run: npx clasp create-deployment --deploymentId "$CLASP_DEPLOYMENT_ID" --description "develop ${{ github.sha }}"
