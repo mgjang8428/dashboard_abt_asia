@@ -131,13 +131,16 @@ npm run build   # 타입 검사 + 빌드
 npm test        # 테스트 (Vitest)
 ```
 
-> 개발 서버에는 GAS가 없어서 API를 호출하면 `GAS 환경이 아닙니다` 에러가 납니다. API까지 확인하려면 [GAS에 올려야](#로컬에서-gas로-직접-올리기) 합니다.
+> 개발 서버에는 GAS가 없어서 API를 호출하면 `GAS 환경이 아닙니다` 에러가 나서 "불러오지 못했습니다" 화면이 보입니다. API까지 확인하려면 [GAS에 올려야](#로컬에서-gas로-직접-올리기) 합니다.
 
 | 위치 | 역할 |
 |---|---|
-| `src/api/` | 서버 호출. `google.script.run`은 여기서만 사용 |
+| `src/App.tsx` | 로그인 상태에 따라 보여줄 화면을 고름 |
+| `src/<기능>/view/` | 화면. 기능은 `auth`(로그인), `main`(로그인 후 화면) |
+| `src/<기능>/viewmodel/` | 화면에 필요한 상태와 동작 |
+| `src/<기능>/model/` | 타입과 서버 통신. React를 쓰지 않음 |
+| `src/api/` | 서버 호출. `google.script`는 `gas.ts`를 통해서만 사용 |
 | `src/api/tokenStore.ts` | 로그인 토큰 보관. View와 ViewModel에서 직접 쓰지 않음 |
-| `src/stores/` | 여러 컴포넌트가 함께 쓰는 상태 (Zustand) |
 | `src/index.css` | 태그 기본 스타일. `className`의 Tailwind 클래스가 우선 |
 | `test/` | 테스트. `src/`와 같은 폴더 구조 |
 
@@ -159,7 +162,7 @@ await api.delete('/projects', { id: '1' })
 
 ### 상태 관리
 
-한 컴포넌트에서만 쓰는 값은 `useState`, 여러 컴포넌트가 함께 쓰는 값은 `stores/xxxStore.ts`에 둡니다.
+한 컴포넌트에서만 쓰는 값은 `useState`, 여러 화면이 함께 쓰는 값은 `<기능>/viewmodel/xxxStore.ts`에 둡니다.
 
 store의 값은 하나씩 꺼내 씁니다.
 
