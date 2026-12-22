@@ -16,6 +16,12 @@
 
 ---
 
+### 2026-12-23 client 테스트도 Vitest로
+
+- 상태: 결정
+- 결정: client에도 server와 같은 버전의 Vitest를 개발용으로 추가한다. 테스트는 `client/test/`에 `src/`와 같은 구조로 둔다. Model, ViewModel, 통신 코드를 대상으로 하고, 화면 렌더링 테스트 도구는 추가하지 않는다.
+- 이유: 토큰 자동 갱신처럼 실수하기 쉬운 로직을 반복해서 확인하기 위해서. 사용자가 확인함.
+
 ### 2026-12-23 로그인 토큰은 AccessToken과 RefreshToken으로
 
 - 상태: 결정 (세부 사항은 `docs/specs/login.md`)

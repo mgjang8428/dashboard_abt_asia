@@ -109,6 +109,7 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
    npm run lint --prefix client
    npm run build --prefix client
    npm run build --prefix server
+   npm test --prefix client
    npm test --prefix server
    ```
 
@@ -127,6 +128,7 @@ cd client
 npm run dev     # 개발 서버
 npm run lint    # 코드 검사
 npm run build   # 타입 검사 + 빌드
+npm test        # 테스트 (Vitest)
 ```
 
 > 개발 서버에는 GAS가 없어서 API를 호출하면 `GAS 환경이 아닙니다` 에러가 납니다. API까지 확인하려면 [GAS에 올려야](#로컬에서-gas로-직접-올리기) 합니다.
@@ -134,8 +136,10 @@ npm run build   # 타입 검사 + 빌드
 | 위치 | 역할 |
 |---|---|
 | `src/api/` | 서버 호출. `google.script.run`은 여기서만 사용 |
+| `src/api/tokenStore.ts` | 로그인 토큰 보관. View와 ViewModel에서 직접 쓰지 않음 |
 | `src/stores/` | 여러 컴포넌트가 함께 쓰는 상태 (Zustand) |
 | `src/index.css` | 태그 기본 스타일. `className`의 Tailwind 클래스가 우선 |
+| `test/` | 테스트. `src/`와 같은 폴더 구조 |
 
 ### API 호출
 
@@ -150,7 +154,8 @@ await api.delete('/projects', { id: '1' })
 
 - `<Project>`는 응답 `data`의 타입입니다.
 - `get`, `delete`의 두 번째 인자는 `params`(값은 모두 문자열), `post`, `put`은 `data`로 전달됩니다.
-- `status`가 200번대가 아니면 에러가 발생하므로 `try/catch`나 `.catch()`로 처리합니다.
+- `status`가 200번대가 아니면 `ApiError`가 발생하므로 `try/catch`나 `.catch()`로 처리합니다. `error.status`와 `error.code`로 종류를 구분하고, 화면에는 `error.message`를 보여줍니다.
+- 로그인 토큰은 자동으로 담기고, 만료되면 갱신한 뒤 다시 보냅니다. 로그인 없이 부르는 API는 마지막 인자로 `{ anonymous: true }`를 넘깁니다.
 
 ### 상태 관리
 
