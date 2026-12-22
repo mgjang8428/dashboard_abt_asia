@@ -21,7 +21,7 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
   npm test --prefix server
   ```
 
-- server 테스트는 Spring처럼 `server/test/`에 `server/src/`와 같은 폴더 구조로 둔다. (예: `src/account/service/accountService.ts` → `test/account/service/accountService.test.ts`)
+- server 테스트는 Spring처럼 `server/test/`에 `server/src/`와 같은 폴더 구조로 둔다. (예: `src/domain/account/service/accountService.ts` → `test/domain/account/service/accountService.test.ts`)
 - Node 버전은 Volta로 고정되어 있다(루트 `package.json`). `volta pin`을 실행하지 않는다.
 - 들여쓰기: client는 2칸, server는 4칸. 세미콜론은 쓰지 않는다.
 
@@ -90,17 +90,17 @@ DDD를 따른다. server의 폴더 구조는 아래와 같고, client의 폴더 
 
 ### server: controller - service - repository
 
-폴더는 도메인별로 나누고, 이름은 단수로 쓴다. 진입 계층(`controller`, `trigger`, `route`)은 도메인 폴더가 아니라 `src/` 바로 아래에 둔다.
+`src/` 바로 아래에는 `config`, `api`, `trigger`, `domain`, `common`만 둔다. API 요청 처리는 `api/`, 업무 규칙과 데이터는 `domain/<도메인>/`에 두고, 폴더 이름은 단수로 쓴다. `api`와 `trigger`가 `domain`을 부르고, 반대로는 부르지 않는다.
 
 ```
 server/src/
-  main.ts, types.ts
+  main.ts
   config/   container.ts, filterConfig.ts, securityConfig.ts
-  filter/   filterChain.ts, auth/
-  advice/   errorAdvice.ts
-  route/  controller/  trigger/
-  account/  entity/ repository/(mapper/) service/
-  user/     entity/ repository/(mapper/) service/
+  api/      types.ts, route/ controller/ filter/(filterChain.ts, auth/) advice/
+  trigger/
+  domain/
+    account/  entity/ repository/(mapper/) service/
+    user/     entity/ repository/(mapper/) service/
   common/   repository/ + 날짜, 에러, 동기화 로그   ← 여러 도메인이 함께 쓰는 것 (공통 열을 다루는 함수는 도메인마다 직접 적는다)
 ```
 
@@ -140,11 +140,11 @@ serverApi(request)
 
 - 필터는 `(request, context, next) => ApiResponse` 형태의 동기 함수다. `next()` 앞은 앞단 작업, `next()`가 돌려준 응답을 다루는 것은 뒷단 작업이다. 막아야 하면 `next()`를 부르지 않고 에러를 던진다.
 - `context`는 요청 하나 동안만 쓰는 객체다. 인증된 사용자처럼 필터가 만든 값을 controller에 넘길 때 쓴다(GAS는 요청마다 새로 실행되고 세션이 없다).
-- 라우트는 모두 `src/route/index.ts`에 등록하고, 기본은 **secure**(인증 필요)다. **anonymous**(인증 없이 허용)로 열 API만 `src/config/securityConfig.ts`의 `anonymousRoutes`에 적는다.
+- 라우트는 모두 `src/api/route/index.ts`에 등록하고, 기본은 **secure**(인증 필요)다. **anonymous**(인증 없이 허용)로 열 API만 `src/config/securityConfig.ts`의 `anonymousRoutes`에 적는다.
 - 필터 목록과 순서는 한 곳에서 관리하고, 필터를 추가해도 `main.ts`는 고치지 않는다.
 - 라우트를 등록하지 않으면 빌드는 성공하지만 404가 난다.
-- 필터는 `src/filter/` 아래 역할별 폴더(`auth/` 등)에, 필터를 실행하는 `filterChain.ts`는 `src/filter/` 바로 아래에 둔다. 모든 API에 적용할 필터는 `src/config/filterConfig.ts`에, 로그인이 필요한 API에 적용할 필터는 `src/config/securityConfig.ts`에 둔다.
-- 에러 응답은 `src/advice/errorAdvice.ts`에서만 만든다(Spring의 `@RestControllerAdvice` 역할). 필터와 controller는 에러를 던지기만 한다. `DomainError` 400, `UnauthenticatedError` 401, `ForbiddenError` 403, `NotFoundError` 404, 그 외 500. 응답은 `{ status, data: { code, message } }`이고, 500의 내용은 로그에만 남긴다.
+- 필터는 `src/api/filter/` 아래 역할별 폴더(`auth/` 등)에, 필터를 실행하는 `filterChain.ts`는 `src/api/filter/` 바로 아래에 둔다. 모든 API에 적용할 필터는 `src/config/filterConfig.ts`에, 로그인이 필요한 API에 적용할 필터는 `src/config/securityConfig.ts`에 둔다.
+- 에러 응답은 `src/api/advice/errorAdvice.ts`에서만 만든다(Spring의 `@RestControllerAdvice` 역할). 필터와 controller는 에러를 던지기만 한다. `DomainError` 400, `UnauthenticatedError` 401, `ForbiddenError` 403, `NotFoundError` 404, 그 외 500. 응답은 `{ status, data: { code, message } }`이고, 500의 내용은 로그에만 남긴다.
 - 인증 필터는 아직 모든 secure API를 401로 막는다. 토큰 확인은 로그인 명세 4단계에서 구현한다.
 
 ### client: MVVM
@@ -207,5 +207,5 @@ Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **�
 - `Date` 객체는 client로 보낼 수 없다. `toISOString()` 등으로 문자열로 바꿔 반환한다.
 - `/projects/1`처럼 경로에 값을 넣을 수 없다. `params`(GET, DELETE, 값은 문자열)나 `data`(POST, PUT)로 전달한다.
 - 트리거처럼 GAS가 직접 호출하는 함수는 `server/src/main.ts`에서 export하고 `server/vite.config.ts`의 `gasFunctions`에도 이름을 추가한다.
-- `ApiRequest`/`ApiResponse` 타입은 `client/src/api/types.ts`와 `server/src/types.ts`에 각각 있다. 바꿀 때 둘 다 수정한다.
+- `ApiRequest`/`ApiResponse` 타입은 `client/src/api/types.ts`와 `server/src/api/types.ts`에 각각 있다. 바꿀 때 둘 다 수정한다.
 - 로컬 개발 서버(`npm run dev --prefix client`)에는 GAS가 없어서 API 호출은 `GAS 환경이 아닙니다` 에러가 난다. API 동작은 GAS에 올려서 확인한다.
