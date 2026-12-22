@@ -16,6 +16,13 @@
 
 ---
 
+### 2026-12-23 로그인 토큰은 AccessToken과 RefreshToken으로
+
+- 상태: 결정 (세부 사항은 `docs/specs/login.md`)
+- 결정: AccessToken은 캐시에 30분, RefreshToken은 정제 스프레드시트의 `sessions` 탭에 12시간 둔다. 둘 다 임의의 값이고 해시만 저장한다. RefreshToken은 갱신할 때마다 바꾼다. client는 Zustand `persist`로 `sessionStorage`에 보관한다. `sessions` 탭은 소프트 삭제하지 않고 행을 지운다.
+- 이유: 사용자 결정. GAS 캐시는 저장 시간을 보장하지 않아 캐시만 쓰면 일찍 로그아웃될 수 있다.
+- 대안: 세션 토큰 하나를 Sheets에 보관(더 단순함), AccessToken을 JWT로 하기(로그아웃해도 만료 전까지 유효함).
+
 ### 2026-12-23 시트와 잠금 도구는 common/sheet, common/lock에
 
 - 상태: 결정

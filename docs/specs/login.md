@@ -22,7 +22,8 @@
 - [ ] "Google로 로그인" 버튼으로 로그인한다. 도메인과 상관없이 Google 계정이면 된다.
 - [ ] `accounts`에 등록된 계정만 로그인할 수 있다. 등록되지 않은 계정은 거부하고 아무것도 저장하지 않는다.
 - [ ] 첫 로그인 때 `sub`를 저장하고, 그 뒤에는 `sub`로 계정을 찾는다.
-- [ ] 로그인하면 세션 토큰을 발급하고, secure API는 요청마다 토큰과 계정을 확인한다.
+- [ ] 로그인하면 AccessToken과 RefreshToken을 발급하고, secure API는 요청마다 AccessToken과 계정을 확인한다.
+- [ ] AccessToken이 만료되면 RefreshToken으로 사용자 모르게 갱신한다.
 - [ ] 로그아웃할 수 있다.
 - [ ] 모든 API에 필터 체인을 적용하고, 라우트를 anonymous와 secure로 나눈다.
 - [ ] 에러 응답의 형식을 하나로 맞춘다.
@@ -37,7 +38,7 @@
 
 ## 3. 도메인 모델
 
-시트 변경은 없다. `docs/specs/account.md`의 `Account`, `User`를 쓴다.
+`docs/specs/account.md`의 `Account`, `User`를 쓰고, 로그인 세션을 저장하는 `Session`을 추가한다.
 
 ### 로그인 흐름
 
@@ -47,8 +48,9 @@
 3. 버튼 클릭 → Google에서 계정 선택 → 웹앱 주소로 돌아옴 (?code=...&state=...)
 4. client: state가 저장한 값과 같은지 확인하고, 주소창에서 code와 state를 지움
 5. POST /auth/login { code } → server가 Google에서 code를 ID 토큰으로 교환
-6. 계정 확인 → 세션 토큰 발급 → client가 sessionStorage에 저장
-7. 이후 모든 요청에 세션 토큰을 함께 보냄
+6. 계정 확인 → 두 토큰 발급 → client가 보관
+7. 이후 모든 요청에 AccessToken을 함께 보냄
+8. 401을 받으면 POST /auth/refresh로 두 토큰을 새로 받고 원래 요청을 다시 보냄
 ```
 
 - 요청하는 권한은 `openid email`뿐이다. `prompt=select_account`로 항상 계정을 고르게 한다.
@@ -67,14 +69,56 @@ ID 토큰에서 `sub`, `email`, `email_verified`를 얻는다. client가 보낸 
 
 - 삭제된 계정은 없는 것으로 본다. 연결된 `users` 행이 없어도 로그인할 수 있다.
 
-### 세션 규칙
+### 토큰 규칙
 
-- 토큰은 추측할 수 없는 임의의 값이다. server는 `CacheService`에 **토큰의 SHA-256 해시 → `account_num`** 만 저장한다.
-- 로그인한 뒤 6시간이 지나면 만료된다(`CacheService`의 최대 시간). 만료되면 다시 로그인한다.
-- client는 `sessionStorage`에 보관한다. 새로고침하면 유지되고, 탭을 닫으면 로그아웃된다.
-- 요청마다 `accounts`에서 계정을 다시 찾는다. 계정을 삭제하면 다음 요청부터 거부된다.
-- 로그아웃하면 server의 세션도 지운다.
+| | AccessToken | RefreshToken |
+|---|---|---|
+| 쓰는 곳 | 모든 secure API 요청 | `POST /auth/refresh`만 |
+| 유지 시간 | 발급 후 30분 | 로그인 후 12시간. 갱신해도 늘어나지 않는다 |
+| server 저장 | `CacheService` | 정제 스프레드시트의 `sessions` 탭 |
+
+- 두 토큰은 추측할 수 없는 임의의 값이고, server에는 **SHA-256 해시만** 저장한다.
+- 캐시는 30분을 보장하지 않는다. AccessToken이 일찍 지워지면 갱신하면 된다.
+- 요청마다, 그리고 갱신할 때도 `accounts`에서 계정을 다시 찾는다. 계정을 삭제하면 다음 요청부터 거부된다.
+- 로그아웃하면 AccessToken과 세션을 모두 지운다.
 - 토큰은 주소에 넣지 않는다. `code`, 토큰, 보안 비밀번호는 로그와 에러 메시지에 남기지 않는다.
+
+### 갱신 규칙
+
+RefreshToken은 `<세션 키>.<비밀 값>` 형태다. 세션 키는 로그인하는 동안 그대로이고, 비밀 값은 갱신할 때마다 바뀐다.
+
+1. 세션 키로 세션을 찾는다. 없거나 12시간이 지났으면 거부한다.
+2. 계정이 삭제됐으면 세션을 지우고 거부한다.
+3. 비밀 값이 지금 값과 같으면 두 토큰을 새로 발급한다.
+4. 바로 전 값이고 교체한 지 1분이 지나지 않았으면 3과 같이 발급한다. 갱신 응답을 받지 못해 다시 시도한 경우다.
+5. 그 외의 값이면 훔친 토큰이 쓰인 것으로 보고 세션을 지우고 거부한다.
+
+- 확인과 저장은 잠금 안에서 한다.
+- 세션을 지워도 이미 발급된 AccessToken은 최대 30분 동안 남을 수 있다(로그아웃에 쓴 토큰은 바로 지운다).
+- 탭을 복제하면 두 탭이 같은 토큰을 써서 5번으로 끊길 수 있다. 다시 로그인하면 되므로 허용한다.
+
+### 저장소: `sessions` 탭
+
+| 열 | 설명 |
+|---|---|
+| `session_num` | PK. `sequences`에 `sessions` 행이 필요하다 |
+| `account_num` | FK → `accounts.account_num` |
+| `session_key` | 세션 키의 해시 |
+| `token_hash` | 지금 비밀 값의 해시 |
+| `previous_hash` | 바로 전 비밀 값의 해시. 갱신한 적이 없으면 빈 값 |
+| `rotated_at` | 마지막 교체 시각. 갱신한 적이 없으면 빈 값 |
+| `created_at` | 로그인 시각 |
+| `expires_at` | 만료 시각 |
+
+- 업무 데이터가 아니므로 `updated_at`, `deleted_at`을 두지 않고, **행을 실제로 지운다**(소프트 삭제의 예외).
+- 만료된 세션은 누군가 로그인할 때 함께 지운다.
+
+### client 보관
+
+- 두 토큰은 Zustand의 `persist`로 `sessionStorage`에 보관한다(`client/src/api/tokenStore.ts`, React에 의존하지 않는 `createStore`). 새로고침하면 유지되고, 탭을 닫으면 로그아웃된다.
+- 내 정보와 로그인 상태는 토큰과 나눠 `auth/viewmodel/`의 store에 둔다. View는 토큰을 쓰지 않는다.
+- 401을 받으면 갱신하고 원래 요청을 한 번만 다시 보낸다. 여러 요청이 동시에 401을 받아도 갱신은 한 번만 한다. 갱신도 401이면 토큰을 지우고 로그인 화면으로 간다.
+- 화면의 스크립트는 토큰을 읽을 수 있다. 사용자가 입력한 HTML을 그대로 화면에 넣지 않는다.
 
 ### 설정
 
@@ -94,11 +138,12 @@ ID 토큰에서 `sub`, `email`, `email_verified`를 얻는다. client가 보낸 
 | Method | URL | 구분 | 요청 | 응답 `data` | 에러 |
 |---|---|---|---|---|---|
 | GET | `/auth/url` | anonymous | `params: { state }` | `{ url }` | 400 |
-| POST | `/auth/login` | anonymous | `data: { code }` | `{ token }` | 400, 401, 403 |
+| POST | `/auth/login` | anonymous | `data: { code }` | `{ accessToken, refreshToken }` | 400, 401, 403 |
+| POST | `/auth/refresh` | anonymous | `data: { refreshToken }` | `{ accessToken, refreshToken }` | 400, 401 |
 | POST | `/auth/logout` | secure | 없음 | `null` | 401 |
 | GET | `/me` | secure | 없음 | `{ email, user }` | 401 |
 
-- `ApiRequest`에 `token?: string`을 추가한다. client와 server의 타입을 함께 고친다.
+- `ApiRequest`에 AccessToken을 담는 `token?: string`을 추가한다. client와 server의 타입을 함께 고친다.
 - `user`는 연결된 사용자가 없으면 `null`이고, 있으면 `{ name, english_name, corporation, team, part, position }`이다. 번호와 `sub`는 보내지 않는다.
 
 ### 필터 체인
@@ -121,7 +166,7 @@ serverApi → 공통 필터 → 라우트 찾기(404) → 인증 필터(secure�
 | status | code | 언제 | message |
 |---|---|---|---|
 | 400 | `INVALID` | 요청 값이 잘못됨, `DomainError` | 에러 메시지 그대로 |
-| 401 | `UNAUTHENTICATED` | 토큰 없음·만료, 삭제된 계정의 토큰, `code` 교환 실패 | 다시 로그인해 주세요 |
+| 401 | `UNAUTHENTICATED` | 토큰 없음·만료, 삭제된 계정의 토큰, `code` 교환 실패, 갱신 거부 | 다시 로그인해 주세요 |
 | 403 | `FORBIDDEN` | 계정 확인 규칙에서 거부됨 | 등록되지 않은 계정입니다: (메일) |
 | 404 | `NOT_FOUND` | 없는 라우트 | 없는 API입니다: (method url) |
 | 500 | `INTERNAL` | 그 외 모든 에러 | 서버 오류가 발생했습니다 |
@@ -138,11 +183,11 @@ server/src/
   api/advice/                 에러를 응답으로 변환
   api/filter/                 filterChain.ts, auth/ 인증 필터
   api/controller/, api/route/ auth, me
-  domain/auth/service/        로그인, 로그아웃, 토큰으로 계정 찾기
-  domain/auth/repository/     Google 토큰 교환(UrlFetchApp), 세션 저장(CacheService)
+  domain/auth/service/        로그인, 갱신, 로그아웃, 토큰으로 계정 찾기
+  domain/auth/repository/     Google 토큰 교환(UrlFetchApp), AccessToken(CacheService), 세션(Sheets)
 ```
 
-Google 토큰 교환과 세션 저장은 인터페이스를 두고 테스트에서 가짜로 바꾼다.
+Google 토큰 교환과 AccessToken 저장은 인터페이스를 두고 테스트에서 가짜로 바꾼다.
 
 ## 5. 화면
 
@@ -154,7 +199,7 @@ Google 토큰 교환과 세션 저장은 인터페이스를 두고 테스트에�
 | 로그인 전 | 로그인 화면 |
 | 로그인됨 | 메인 화면. 위쪽에 이름(없으면 메일), 메일, 로그아웃 버튼. 내용은 비워 둔다 |
 | 403 | 로그인 화면에 에러 메시지와 "담당자에게 문의 바랍니다". 버튼을 눌러 다른 계정으로 다시 시도할 수 있다 |
-| 401 | 토큰을 지우고 로그인 화면으로 이동. "다시 로그인해 주세요" |
+| 401 (갱신도 실패) | 토큰을 지우고 로그인 화면으로 이동. "다시 로그인해 주세요" |
 | Google에서 취소, `state` 불일치 | 로그인 화면에 "로그인하지 못했습니다. 다시 시도해 주세요" |
 | 그 외 에러 | "불러오지 못했습니다"와 다시 시도 버튼 |
 
@@ -169,7 +214,11 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
 - [ ] 등록되지 않은 계정, 삭제된 계정, 같은 메일에 다른 `sub`가 저장된 계정은 403이고 시트가 바뀌지 않는다.
 - [ ] `aud`나 `iss`가 다르거나, 만료됐거나, `email_verified`가 거짓인 토큰은 거부된다.
 - [ ] 토큰이 없거나 틀리면 secure API는 401이고 controller가 실행되지 않는다. 로그아웃한 토큰과 삭제된 계정의 토큰도 401이다.
-- [ ] 세션 저장소에 토큰 원문이 저장되지 않는다.
+- [ ] 캐시와 `sessions` 탭에 토큰 원문이 저장되지 않는다.
+- [ ] 갱신하면 두 토큰이 새로 나오고, 만료 시각(`expires_at`)은 그대로다.
+- [ ] 바로 전 RefreshToken은 교체 후 1분 안에는 쓸 수 있고, 그 뒤에 쓰면 401이며 세션이 지워져 최신 RefreshToken도 쓸 수 없다.
+- [ ] 로그인 후 12시간이 지났거나, 로그아웃했거나, 계정이 삭제됐으면 갱신은 401이다.
+- [ ] 로그인할 때 만료된 세션 행만 지워진다.
 - [ ] `GET /me`에 메일과 사용자 정보가 나오고 번호와 `sub`는 없다. 연결된 사용자가 없으면 `user`가 `null`이다.
 - [ ] 없는 라우트는 404, `DomainError`는 400, 그 외 에러는 500이고, 500 응답에 원래 에러 내용이 없다.
 
@@ -178,7 +227,8 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
 - [ ] client lint, client·server 빌드가 성공하고, 저장소와 `dist/`에 보안 비밀번호가 없다.
 - [ ] 회사 계정과 개인 Gmail 계정(둘 다 등록됨)으로 각각 로그인된다.
 - [ ] 등록되지 않은 계정으로 로그인하면 안내와 메일이 보인다.
-- [ ] 로그인 후 주소창에 `code`가 남지 않고, 새로고침해도 로그인이 유지된다.
+- [ ] 로그인 후 주소창에 `code`가 남지 않고, 새로고침해도 로그인이 유지된다. 탭을 닫으면 로그아웃된다.
+- [ ] AccessToken이 만료된 뒤에도 다시 로그인하지 않고 계속 쓸 수 있다.
 - [ ] 로그아웃하면 로그인 화면이 나오고, 새로고침해도 다시 로그인되지 않는다.
 
 ## 7. 작업 단계
@@ -190,12 +240,13 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
    - Google에 다녀온 뒤에도 `sessionStorage`의 `state`가 남아 있는가
 2. server: 에러 응답 형식, 필터 체인, anonymous·secure 라우트 — 테스트
 3. server: Google 토큰 교환, 계정 확인 규칙, 세션, `/auth/*` — 테스트
+   - 3-1. 두 토큰 구조로 변경: `sessions` 탭, AccessToken·세션 저장, `/auth/refresh` — 테스트
 4. server: 인증 필터, `GET /me` — 테스트
-5. client: `ApiError`, 토큰 전달, 로그인 화면과 상태별 화면
+5. client: `ApiError`, 토큰 보관·전달·갱신, 로그인 화면과 상태별 화면
 6. README에 OAuth 클라이언트 만들기, 스크립트 속성, 권한 승인, 계정 등록 방법 추가
 7. feature 웹앱에서 직접 확인
 
-사람이 준비할 것: OAuth 클라이언트 생성, 스크립트 속성 3개 입력, 배포 계정의 GAS 권한 승인, 테스트 사용자와 `accounts` 등록.
+사람이 준비할 것: OAuth 클라이언트 생성, 스크립트 속성 3개 입력, 배포 계정의 GAS 권한 승인, 테스트 사용자와 `accounts` 등록, 정제 스프레드시트에 `sessions` 탭과 `sequences`의 `sessions` 행 추가.
 
 ## 8. 변경 이력
 
@@ -205,3 +256,4 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
 |---|---|---|
 | 2026-12-23 | 에러 처리를 에러 필터에서 `advice/`로 옮김. secure 설정을 `config/securityConfig.ts`에 두고 기본을 secure로 함. API 동작은 같음 | 에러 처리는 요청을 거르는 일과 역할이 다르고, 열려 있는 API를 한 곳에서 확인하기 위해 |
 | 2026-12-23 | server 폴더를 `api/`, `domain/`으로 묶음에 따라 경로 수정 | `docs/decisions.md`의 폴더 결정 |
+| 2026-12-23 | 세션 토큰 하나를 AccessToken(캐시, 30분)과 RefreshToken(Sheets, 12시간)으로 나눔. 갱신 API와 `sessions` 탭 추가. client는 Zustand로 보관 | 캐시가 일찍 지워져 로그아웃될 수 있는 문제를 해결하고, 일반적인 두 토큰 구조를 쓰기로 한 사용자 결정 |
