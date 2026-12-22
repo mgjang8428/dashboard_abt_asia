@@ -1,10 +1,10 @@
-import { asValue } from 'awilix/browser'
+import { asValue, type AwilixContainer } from 'awilix/browser'
 import { vi } from 'vitest'
 import { ACCOUNT_HEADERS } from '../../src/domain/account/repository/mapper/accountMapper.ts'
 import type { SheetClient } from '../../src/common/sheet/sheetClient.ts'
 import type { Lock } from '../../src/common/lock/scriptLock.ts'
 import { nextNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
-import { createAppContainer } from '../../src/config/container.ts'
+import { createAppContainer, type Cradle } from '../../src/config/container.ts'
 import { UnauthenticatedError } from '../../src/common/errors.ts'
 import type { IdToken } from '../../src/domain/auth/entity/idToken.ts'
 import type { GoogleOAuthRepository } from '../../src/domain/auth/repository/googleOAuthRepository.ts'
@@ -128,7 +128,13 @@ export function fakeSessionRepository(): SessionRepository & { sessions: Map<str
 
 /** 실제 컨테이너에서 시트, 잠금, 시계, Google, 세션 저장소만 가짜로 바꾼 것. */
 export function createTestContainer() {
-    return createAppContainer().register({
+    return registerFakes(createAppContainer())
+}
+
+/** 이미 만들어진 컨테이너를 가짜로 바꾼다. controller처럼 앱의 컨테이너를 직접 쓰는 코드를 테스트할 때 쓴다. */
+export function registerFakes(container: AwilixContainer<Cradle>): AwilixContainer<Cradle> {
+    container.cache.clear()
+    return container.register({
         now: asValue(fakeClock()),
         lock: asValue(fakeLock()),
         accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS)),

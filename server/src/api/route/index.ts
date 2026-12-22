@@ -1,4 +1,7 @@
 import type { Routes } from '../types.ts'
+import { authRoutes } from './authRoute.ts'
 
 /** 모든 API의 경로와 controller. 로그인 없이 열어 둘 API는 config/securityConfig.ts에도 적는다. */
-export const routes: Routes = {}
+export const routes: Routes = {
+    ...authRoutes,
+}
