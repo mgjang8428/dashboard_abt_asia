@@ -63,12 +63,12 @@
 feat: 프로젝트 목록 조회 API 추가
 
 - 프로젝트 엔티티 추가
-    - server/src/project/entity/project.ts
+    - server/src/domain/project/entity/project.ts
 - 시트에서 프로젝트 목록 읽기
-    - server/src/project/repository/projectRepository.ts
+    - server/src/domain/project/repository/projectRepository.ts
 - GET /projects 라우트 등록
-    - server/src/route/projectRoute.ts
-    - server/src/route/index.ts
+    - server/src/api/route/projectRoute.ts
+    - server/src/api/route/index.ts
 ```
 
 > 폴더 구조는 `docs/decisions.md`에서 정한 것을 따른다.
