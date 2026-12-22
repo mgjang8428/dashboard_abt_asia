@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForbiddenError, UnauthenticatedError } from '../../../../src/common/errors.ts'
-import type { Account } from '../../../../src/domain/account/entity/account.ts'
+import type { AccountResult } from '../../../../src/domain/account/dto/accountDto.ts'
 import type { AccountService } from '../../../../src/domain/account/service/accountService.ts'
 import { IdToken } from '../../../../src/domain/auth/entity/idToken.ts'
 import type { AuthService } from '../../../../src/domain/auth/service/authService.ts'
-import type { SessionService, Tokens } from '../../../../src/domain/auth/service/sessionService.ts'
+import type { TokenResult } from '../../../../src/domain/auth/dto/authDto.ts'
+import type { SessionService } from '../../../../src/domain/auth/service/sessionService.ts'
 import { createTestContainer, type fakeGoogleOAuth } from '../../../support/fakes.ts'
 
 describe('authService', () => {
@@ -14,7 +15,7 @@ describe('authService', () => {
     let sessionService: SessionService
     let sessions: () => unknown[]
     let idTokens: Map<string, IdToken>
-    let account: Account
+    let account: AccountResult
 
     beforeEach(() => {
         const { cradle } = createTestContainer()
@@ -30,7 +31,7 @@ describe('authService', () => {
     afterEach(() => vi.restoreAllMocks())
 
     /** Google에서 이 내용의 ID 토큰을 받아 로그인한다. */
-    function login(fields: Partial<IdToken> = {}): Tokens {
+    function login(fields: Partial<IdToken> = {}): TokenResult {
         idTokens.set('code', new IdToken({
             iss: 'https://accounts.google.com',
             aud: 'client-id',
@@ -99,7 +100,7 @@ describe('authService', () => {
 
         it('삭제된 계정은 sub가 저장돼 있어도 거부한다', () => {
             login()
-            accountService.softDelete(account.account_num!)
+            accountService.softDelete(account.account_num)
 
             expectRejected()
         })

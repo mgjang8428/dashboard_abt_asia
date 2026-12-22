@@ -2,7 +2,8 @@ import type { AccountService } from '../../account/service/accountService.ts'
 import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
-import { User, type UserProfile } from '../entity/user.ts'
+import { toUserResult, type CreateUserCommand, type UpdateUserCommand, type UserResult } from '../dto/userDto.ts'
+import { User } from '../entity/user.ts'
 import type { UserRepository } from '../repository/userRepository.ts'
 
 export interface UserServiceDeps {
@@ -26,61 +27,61 @@ export class UserService {
     }
 
     /** 새 사용자를 만든다. 이름이 없거나, 없는 계정이거나, 계정 번호·사번이 중복이면 에러를 낸다. */
-    create(profile: UserProfile): User {
+    create(command: CreateUserCommand): UserResult {
         return this.lock.run(() => {
-            const user = User.create(profile, this.timestamp())
+            const user = User.create(command, this.timestamp())
             this.assertAccountExists(user)
             this.assertProfileUnique(user)
-            return this.userRepository.insert(user)
+            return toUserResult(this.userRepository.insert(user))
         })
     }
 
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
-    findByNum(userNum: number): User | null {
-        return this.userRepository.findByNum(userNum)
+    findByNum(userNum: number): UserResult | null {
+        return this.toResult(this.userRepository.findByNum(userNum))
     }
 
     /** 연결된 계정 번호로 찾는다. 없거나 삭제됐으면 null. */
-    findByAccountNum(accountNum: number): User | null {
-        return this.userRepository.findByAccountNum(accountNum)
+    findByAccountNum(accountNum: number): UserResult | null {
+        return this.toResult(this.userRepository.findByAccountNum(accountNum))
     }
 
     /** 넘긴 값만 수정한다. 바뀐 값이 없으면 저장하지 않는다. 계정은 바꿀 때만 있는지 확인한다. */
-    update(userNum: number, changes: Partial<UserProfile>): User {
+    update(userNum: number, command: UpdateUserCommand): UserResult {
         return this.lock.run(() => {
             const user = this.getActive(userNum)
             const previousAccountNum = user.account_num
-            if (!user.update(changes, this.timestamp())) {
-                return user
+            if (!user.update(command, this.timestamp())) {
+                return toUserResult(user)
             }
             if (user.account_num !== previousAccountNum) {
                 this.assertAccountExists(user)
             }
             this.assertProfileUnique(user)
             this.userRepository.update(user)
-            return user
+            return toUserResult(user)
         })
     }
 
     /** 행은 남기고 삭제 상태로 바꾼다. */
-    softDelete(userNum: number): User {
+    softDelete(userNum: number): UserResult {
         return this.lock.run(() => {
             const user = this.getActive(userNum)
             user.softDelete(this.timestamp())
             this.userRepository.update(user)
-            return user
+            return toUserResult(user)
         })
     }
 
     /** 삭제된 사용자를 되살린다. 그 사이 계정이 삭제됐거나 중복이 생겼으면 에러를 낸다. */
-    restore(userNum: number): User {
+    restore(userNum: number): UserResult {
         return this.lock.run(() => {
             const user = this.getWithDeleted(userNum)
             user.restore(this.timestamp())
             this.assertAccountExists(user)
             this.assertProfileUnique(user)
             this.userRepository.update(user)
-            return user
+            return toUserResult(user)
         })
     }
 
@@ -119,6 +120,10 @@ export class UserService {
         if (sameEmployee && sameEmployee.user_num !== user.user_num) {
             throw new DomainError(`이미 사용 중인 employee_no입니다: ${user.employee_no}`)
         }
+    }
+
+    private toResult(user: User | null): UserResult | null {
+        return user && toUserResult(user)
     }
 
     /** 현재 시각 문자열. */

@@ -1,9 +1,10 @@
 import { ForbiddenError } from '../../../common/errors.ts'
-import type { Account } from '../../account/entity/account.ts'
+import type { AccountResult } from '../../account/dto/accountDto.ts'
 import type { AccountService } from '../../account/service/accountService.ts'
+import type { TokenResult } from '../dto/authDto.ts'
 import type { IdToken } from '../entity/idToken.ts'
 import type { GoogleOAuthRepository } from '../repository/googleOAuthRepository.ts'
-import type { SessionService, Tokens } from './sessionService.ts'
+import type { SessionService } from './sessionService.ts'
 
 export interface AuthServiceDeps {
     googleOAuthRepository: GoogleOAuthRepository
@@ -31,10 +32,10 @@ export class AuthService {
     }
 
     /** Google에서 받은 code로 로그인하고 두 토큰을 반환한다. 등록된 계정이 아니면 에러를 낸다. */
-    login(code: string): Tokens {
+    login(code: string): TokenResult {
         const idToken = this.googleOAuthRepository.exchangeCode(code)
         this.assertTrusted(idToken)
-        return this.sessionService.create(this.findOrLinkAccount(idToken).account_num!)
+        return this.sessionService.create(this.findOrLinkAccount(idToken).account_num)
     }
 
     /** 믿을 수 없는 ID 토큰이면 에러를 낸다. 이유는 항목 이름만 로그에 남긴다. */
@@ -50,7 +51,7 @@ export class AuthService {
      * sub로 계정을 찾는다. 없으면 메일로 찾아 sub를 저장한다(첫 로그인).
      * 메일이 같아도 다른 sub가 저장돼 있으면 메일을 다시 받은 다른 사람이므로 거부한다.
      */
-    private findOrLinkAccount(idToken: IdToken): Account {
+    private findOrLinkAccount(idToken: IdToken): AccountResult {
         const linked = this.accountService.findBySub(idToken.sub)
         if (linked) {
             return linked
@@ -59,7 +60,7 @@ export class AuthService {
         if (!account || account.sub !== '') {
             throw this.notRegistered(idToken)
         }
-        return this.accountService.saveSub(account.account_num!, idToken.sub)
+        return this.accountService.saveSub(account.account_num, idToken.sub)
     }
 
     private notRegistered(idToken: IdToken): ForbiddenError {

@@ -27,7 +27,7 @@ describe('sessionService', () => {
         sheet = cradle.sessionSheet
         lock = cradle.lock
         accessTokens = cradle.accessTokenRepository as ReturnType<typeof fakeAccessTokenRepository>
-        accountNum = accountService.create('fred@example.com').account_num!
+        accountNum = accountService.create('fred@example.com').account_num
     })
 
     const records = () => sheet.read().rows.map((row) => row.record)

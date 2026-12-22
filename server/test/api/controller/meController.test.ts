@@ -9,7 +9,7 @@ describe('meController', () => {
 
     beforeEach(() => {
         const { accountService, sessionService } = registerFakes(container).cradle
-        accountNum = accountService.create('fred@example.com').account_num!
+        accountNum = accountService.create('fred@example.com').account_num
         token = sessionService.create(accountNum).accessToken
     })
 
@@ -32,7 +32,7 @@ describe('meController', () => {
     }
 
     it('메일과 화면에 필요한 사용자 정보만 돌려준다', () => {
-        createUser(container.cradle.accountService.create('jane@example.com').account_num!, '제인')
+        createUser(container.cradle.accountService.create('jane@example.com').account_num, '제인')
         createUser(accountNum, '프레드')
 
         // 번호, sub, 사번 등 다른 값이 섞이면 실패한다
@@ -56,7 +56,7 @@ describe('meController', () => {
         const expected = { status: 200, data: { email: 'fred@example.com', user: null } }
         expect(serverApi({ method: 'GET', url: '/me', token })).toEqual(expected)
 
-        container.cradle.userService.softDelete(createUser(accountNum, '프레드').user_num!)
+        container.cradle.userService.softDelete(createUser(accountNum, '프레드').user_num)
         expect(serverApi({ method: 'GET', url: '/me', token })).toEqual(expected)
     })
 

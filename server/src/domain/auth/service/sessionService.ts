@@ -1,18 +1,12 @@
 import { UnauthenticatedError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
-import type { Account } from '../../account/entity/account.ts'
+import type { AccountResult } from '../../account/dto/accountDto.ts'
 import type { AccountService } from '../../account/service/accountService.ts'
+import type { TokenResult } from '../dto/authDto.ts'
 import { Session } from '../entity/session.ts'
 import type { AccessTokenRepository } from '../repository/accessTokenRepository.ts'
 import type { SessionRepository } from '../repository/sessionRepository.ts'
 import type { TokenGenerator } from '../repository/tokenGenerator.ts'
-
-export interface Tokens {
-    /** 모든 secure API에 쓰는 토큰. 30분 동안 쓸 수 있다. */
-    accessToken: string
-    /** 두 토큰을 새로 받을 때만 쓰는 토큰. 갱신할 때마다 바뀐다. */
-    refreshToken: string
-}
 
 export interface SessionServiceDeps {
     sessionRepository: SessionRepository
@@ -41,7 +35,7 @@ export class SessionService {
     }
 
     /** 세션을 만들고 두 토큰을 발급한다. 만료된 세션은 이때 함께 지운다. */
-    create(accountNum: number): Tokens {
+    create(accountNum: number): TokenResult {
         const key = this.tokenGenerator.random()
         const secret = this.tokenGenerator.random()
         const session = this.lock.run(() => {
@@ -55,13 +49,13 @@ export class SessionService {
     }
 
     /** AccessToken의 계정을 찾는다. 토큰이 없거나 만료됐거나 계정이 삭제됐으면 null. */
-    findAccount(accessToken: string): Account | null {
+    findAccount(accessToken: string): AccountResult | null {
         const owner = this.accessTokenRepository.find(this.tokenGenerator.hash(accessToken))
         return owner && this.accountService.findByNum(owner.accountNum)
     }
 
     /** RefreshToken으로 두 토큰을 새로 발급한다. 쓸 수 없는 토큰이면 에러를 낸다. */
-    refresh(refreshToken: string): Tokens {
+    refresh(refreshToken: string): TokenResult {
         const [key, secret = ''] = refreshToken.split('.')
         const newSecret = this.tokenGenerator.random()
         // 에러를 잠금 안에서 던지면 지운 세션이 시트에 바로 반영되지 않으므로, 결과를 받아 밖에서 던진다
@@ -102,7 +96,7 @@ export class SessionService {
     }
 
     /** 새 AccessToken을 저장하고 두 토큰을 돌려준다. */
-    private issueTokens(session: Session, key: string, secret: string): Tokens {
+    private issueTokens(session: Session, key: string, secret: string): TokenResult {
         const accessToken = this.tokenGenerator.random()
         this.accessTokenRepository.insert(this.tokenGenerator.hash(accessToken), {
             sessionNum: session.session_num!,

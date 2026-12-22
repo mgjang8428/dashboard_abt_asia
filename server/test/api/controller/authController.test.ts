@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { ApiRequest } from '../../../src/api/types.ts'
 import { container } from '../../../src/config/container.ts'
 import { IdToken } from '../../../src/domain/auth/entity/idToken.ts'
-import type { Tokens } from '../../../src/domain/auth/service/sessionService.ts'
+import type { TokenResult } from '../../../src/domain/auth/dto/authDto.ts'
 import { serverApi } from '../../../src/main.ts'
 import { registerFakes, type fakeGoogleOAuth } from '../../support/fakes.ts'
 
@@ -37,7 +37,7 @@ describe('authController', () => {
             status: 200,
             data: { accessToken: expect.any(String), refreshToken: expect.any(String) },
         })
-        const { accessToken } = response.data as Tokens
+        const { accessToken } = response.data as TokenResult
         expect(container.cradle.sessionService.findAccount(accessToken)?.email).toBe('fred@example.com')
     })
 
@@ -47,7 +47,7 @@ describe('authController', () => {
         const response = serverApi({ method: 'POST', url: '/auth/refresh', data: { refreshToken } })
 
         expect(response.status).toBe(200)
-        const { accessToken } = response.data as Tokens
+        const { accessToken } = response.data as TokenResult
         expect(container.cradle.sessionService.findAccount(accessToken)?.email).toBe('fred@example.com')
         expect(serverApi({ method: 'POST', url: '/auth/refresh', data: { refreshToken: 'wrong' } }).status).toBe(401)
     })

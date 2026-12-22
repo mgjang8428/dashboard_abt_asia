@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Account } from '../../../src/domain/account/entity/account.ts'
+import type { AccountResult } from '../../../src/domain/account/dto/accountDto.ts'
 import { ForbiddenError } from '../../../src/common/errors.ts'
 import { runFilterChain, type FilterConfig } from '../../../src/api/filter/filterChain.ts'
 import type { ApiRequest, Filter, Handler } from '../../../src/api/types.ts'
@@ -110,7 +110,9 @@ describe('runFilterChain', () => {
     })
 
     it('필터가 context에 담은 계정을 controller가 받고, 다음 요청에는 남지 않는다', () => {
-        const account = Account.create('a@example.com', '2026-12-23T10:00:00+09:00')
+        const account: AccountResult = {
+            account_num: 1, email: 'a@example.com', sub: '', created_at: '', updated_at: '', deleted_at: '',
+        }
         const received: unknown[] = []
         const read: Handler = (_request, context) => {
             received.push(context.account)

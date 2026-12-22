@@ -1,25 +1,7 @@
 import { DomainError } from '../../../common/errors.ts'
 import type { Fields } from '../../../common/fields.ts'
 
-/** 사용자 정보 중 생성·수정할 수 있는 값. */
-export interface UserProfile {
-    /** 연결된 계정 번호. 계정이 없으면 null. */
-    account_num: number | null
-    /** 사번. 직원이 아니면 빈 문자열. */
-    employee_no: string
-    name: string
-    english_name: string
-    corporation: string
-    work_location: string
-    team: string
-    part: string
-    position: string
-    job: string
-    employment_type: string
-    /** 그룹입사일 `YYYY-MM-DD`. 없으면 빈 문자열. */
-    group_joined_on: string
-}
-
+/** 생성·수정할 수 있는 값의 이름. */
 const USER_PROFILE_FIELDS = [
     'account_num',
     'employee_no',
@@ -33,9 +15,12 @@ const USER_PROFILE_FIELDS = [
     'job',
     'employment_type',
     'group_joined_on',
-] as const satisfies readonly (keyof UserProfile)[]
+] as const satisfies readonly (keyof User)[]
 
-export class User implements UserProfile {
+/** 사용자 정보 중 생성·수정할 수 있는 값. */
+type UserProfile = Pick<User, (typeof USER_PROFILE_FIELDS)[number]>
+
+export class User {
     /** 저장하기 전에는 null. 번호는 저장할 때 repository가 매긴다. */
     readonly user_num: number | null
     /** 연결된 계정 번호. 계정이 없으면 null. */

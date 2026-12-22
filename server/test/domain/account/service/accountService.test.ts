@@ -40,7 +40,7 @@ describe('accountService', () => {
         it('번호는 삭제된 행을 포함한 최대값 + 1이다', () => {
             service.create('a@example.com')
             const second = service.create('b@example.com')
-            service.softDelete(second.account_num!)
+            service.softDelete(second.account_num)
 
             expect(service.create('c@example.com').account_num).toBe(3)
         })
@@ -54,7 +54,7 @@ describe('accountService', () => {
 
         it('삭제된 계정의 메일로는 새 계정을 만들 수 있다', () => {
             const old = service.create('fred@example.com')
-            service.softDelete(old.account_num!)
+            service.softDelete(old.account_num)
 
             expect(service.create('fred@example.com').account_num).toBe(2)
         })
@@ -68,17 +68,17 @@ describe('accountService', () => {
     describe('조회', () => {
         it('메일(대소문자 무시), sub, 번호로 찾고, 삭제된 계정은 나오지 않는다', () => {
             const account = service.create('fred@example.com')
-            const withSub = service.saveSub(account.account_num!, 'google-sub-1')
+            const withSub = service.saveSub(account.account_num, 'google-sub-1')
 
             expect(service.findByEmail('Fred@example.com')).toEqual(withSub)
             expect(service.findBySub('google-sub-1')).toEqual(withSub)
-            expect(service.findByNum(account.account_num!)).toEqual(withSub)
+            expect(service.findByNum(account.account_num)).toEqual(withSub)
 
-            service.softDelete(account.account_num!)
+            service.softDelete(account.account_num)
 
             expect(service.findByEmail('fred@example.com')).toBeNull()
             expect(service.findBySub('google-sub-1')).toBeNull()
-            expect(service.findByNum(account.account_num!)).toBeNull()
+            expect(service.findByNum(account.account_num)).toBeNull()
         })
 
         it('빈 메일이나 빈 sub로는 찾지 않는다', () => {
@@ -111,9 +111,9 @@ describe('accountService', () => {
         const calls = watchLock(sheet, lock)
 
         const { account_num } = service.create('fred@example.com')
-        service.saveSub(account_num!, 'google-sub-1')
-        service.softDelete(account_num!)
-        service.restore(account_num!)
+        service.saveSub(account_num, 'google-sub-1')
+        service.softDelete(account_num)
+        service.restore(account_num)
 
         expect(calls).not.toHaveLength(0)
         expect(calls.filter((call) => !call.locked)).toEqual([])
@@ -122,7 +122,7 @@ describe('accountService', () => {
     describe('saveSub', () => {
         it('빈 sub에 값을 저장하면 sub와 updated_at이 기록된다', () => {
             const account = service.create('fred@example.com')
-            const updated = service.saveSub(account.account_num!, 'google-sub-1')
+            const updated = service.saveSub(account.account_num, 'google-sub-1')
 
             expect(updated.sub).toBe('google-sub-1')
             expect(updated.updated_at).toBe('2026-12-22T10:01:00+09:00')
@@ -132,48 +132,48 @@ describe('accountService', () => {
 
         it('이미 sub가 있으면 에러가 난다', () => {
             const account = service.create('fred@example.com')
-            service.saveSub(account.account_num!, 'google-sub-1')
+            service.saveSub(account.account_num, 'google-sub-1')
 
-            expect(() => service.saveSub(account.account_num!, 'google-sub-2')).toThrow(DomainError)
+            expect(() => service.saveSub(account.account_num, 'google-sub-2')).toThrow(DomainError)
             expect(rows()[0].sub).toBe('google-sub-1')
         })
 
         it('빈 sub는 저장할 수 없다', () => {
             const account = service.create('fred@example.com')
 
-            expect(() => service.saveSub(account.account_num!, '  ')).toThrow('sub는 필수입니다')
+            expect(() => service.saveSub(account.account_num, '  ')).toThrow('sub는 필수입니다')
             expect(rows()[0]).toEqual(account)
         })
 
         it('삭제하고 복구해도 sub는 그대로다', () => {
             const account = service.create('fred@example.com')
-            service.saveSub(account.account_num!, 'google-sub-1')
+            service.saveSub(account.account_num, 'google-sub-1')
 
-            expect(service.softDelete(account.account_num!).sub).toBe('google-sub-1')
-            expect(service.restore(account.account_num!).sub).toBe('google-sub-1')
+            expect(service.softDelete(account.account_num).sub).toBe('google-sub-1')
+            expect(service.restore(account.account_num).sub).toBe('google-sub-1')
         })
 
         it('다른 계정이 쓰는 sub면 에러가 난다', () => {
             const a = service.create('a@example.com')
             const b = service.create('b@example.com')
-            service.saveSub(a.account_num!, 'google-sub-1')
+            service.saveSub(a.account_num, 'google-sub-1')
 
-            expect(() => service.saveSub(b.account_num!, 'google-sub-1')).toThrow(DomainError)
+            expect(() => service.saveSub(b.account_num, 'google-sub-1')).toThrow(DomainError)
             expect(rows()[1]).toEqual(b)
         })
 
         it('삭제된 계정에는 저장할 수 없다', () => {
             const account = service.create('fred@example.com')
-            service.softDelete(account.account_num!)
+            service.softDelete(account.account_num)
 
-            expect(() => service.saveSub(account.account_num!, 'google-sub-1')).toThrow(DomainError)
+            expect(() => service.saveSub(account.account_num, 'google-sub-1')).toThrow(DomainError)
         })
     })
 
     describe('softDelete, restore', () => {
         it('소프트 삭제하면 행은 남고 deleted_at이 기록된다', () => {
             const account = service.create('fred@example.com')
-            const deleted = service.softDelete(account.account_num!)
+            const deleted = service.softDelete(account.account_num)
 
             expect(rows()).toHaveLength(1)
             expect(deleted.deleted_at).toBe('2026-12-22T10:01:00+09:00')
@@ -182,8 +182,8 @@ describe('accountService', () => {
 
         it('복구하면 deleted_at이 비고 updated_at이 갱신된다', () => {
             const account = service.create('fred@example.com')
-            service.softDelete(account.account_num!)
-            const result = service.restore(account.account_num!)
+            service.softDelete(account.account_num)
+            const result = service.restore(account.account_num)
 
             expect(result.deleted_at).toBe('')
             expect(result.updated_at).toBe('2026-12-22T10:02:00+09:00')
@@ -193,28 +193,28 @@ describe('accountService', () => {
         it('이미 삭제된 계정을 삭제하거나, 삭제되지 않은 계정을 복구하면 에러가 난다', () => {
             const account = service.create('fred@example.com')
 
-            expect(() => service.restore(account.account_num!)).toThrow(DomainError)
-            service.softDelete(account.account_num!)
-            expect(() => service.softDelete(account.account_num!)).toThrow(DomainError)
+            expect(() => service.restore(account.account_num)).toThrow(DomainError)
+            service.softDelete(account.account_num)
+            expect(() => service.softDelete(account.account_num)).toThrow(DomainError)
         })
 
         it('같은 메일의 다른 계정이 살아 있으면 복구할 수 없다', () => {
             const old = service.create('fred@example.com')
-            service.softDelete(old.account_num!)
+            service.softDelete(old.account_num)
             service.create('fred@example.com')
 
-            expect(() => service.restore(old.account_num!)).toThrow(DomainError)
+            expect(() => service.restore(old.account_num)).toThrow(DomainError)
         })
 
         it('삭제된 계정의 sub를 다른 계정이 쓰고 있으면 복구할 수 없고 시트가 바뀌지 않는다', () => {
             const old = service.create('a@example.com')
-            service.saveSub(old.account_num!, 'google-sub-1')
-            service.softDelete(old.account_num!)
+            service.saveSub(old.account_num, 'google-sub-1')
+            service.softDelete(old.account_num)
             const other = service.create('b@example.com')
-            service.saveSub(other.account_num!, 'google-sub-1')
+            service.saveSub(other.account_num, 'google-sub-1')
             const before = rows()
 
-            expect(() => service.restore(old.account_num!)).toThrow('이미 다른 계정에 연결된 sub입니다')
+            expect(() => service.restore(old.account_num)).toThrow('이미 다른 계정에 연결된 sub입니다')
             expect(rows()).toEqual(before)
         })
 

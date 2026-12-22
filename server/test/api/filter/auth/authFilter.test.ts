@@ -3,19 +3,19 @@ import { authFilter } from '../../../../src/api/filter/auth/authFilter.ts'
 import type { ApiResponse, RequestContext } from '../../../../src/api/types.ts'
 import { UnauthenticatedError } from '../../../../src/common/errors.ts'
 import { container } from '../../../../src/config/container.ts'
-import type { Tokens } from '../../../../src/domain/auth/service/sessionService.ts'
+import type { TokenResult } from '../../../../src/domain/auth/dto/authDto.ts'
 import { registerFakes } from '../../../support/fakes.ts'
 
 describe('authFilter', () => {
     const next = vi.fn((): ApiResponse => ({ status: 200, data: 'ok' }))
     let context: RequestContext
-    let tokens: Tokens
+    let tokens: TokenResult
     let accountNum: number
 
     beforeEach(() => {
         next.mockClear()
         const { accountService, sessionService } = registerFakes(container).cradle
-        accountNum = accountService.create('fred@example.com').account_num!
+        accountNum = accountService.create('fred@example.com').account_num
         tokens = sessionService.create(accountNum)
         context = { account: null }
     })
