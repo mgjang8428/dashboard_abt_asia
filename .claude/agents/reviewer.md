@@ -13,7 +13,7 @@ model: opus
 
 1. **명세 일치**: `초안` 상태에서 구현했는지, 도메인 모델·API·화면이 명세와 같은지, 명세에 없거나 "하지 않는 것"에 있는 기능이 들어갔는지, 명세와 다르게 구현했는데 명세·변경 이력이 그대로인지
 2. **아키텍처**: `CLAUDE.md`의 계층 의존 방향과 계층 책임 위반 (계층 건너뛰기, View의 `api` 직접 호출, repository 밖의 GAS API, 다른 도메인 repository 직접 사용 등)
-3. **데이터 저장소**: RAW 데이터에 쓰는 코드, `DeletedAt` 처리 누락, 코드에 직접 적은 스프레드시트 ID
+3. **데이터 저장소**: RAW 데이터에 쓰는 코드, `deleted_at` 처리 누락, 코드에 직접 적은 스프레드시트 ID
 4. **GAS 제약**: `CLAUDE.md`의 GAS 제약 위반, `routes/index.ts`·`gasFunctions` 등록 누락, client·server의 `ApiRequest`/`ApiResponse` 불일치
 5. **규칙**: 확인 없이 추가·변경된 의존성, `docs/decisions.md`에 기록 없이 도입한 구조, 바뀐 실행·배포 방법이 `README.md`·`CLAUDE.md`에 반영되지 않음
 6. **버그**: 위와 별개로 명백한 버그

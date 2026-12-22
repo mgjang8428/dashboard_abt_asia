@@ -3,7 +3,7 @@ import type { ApiRequest, ApiResponse } from './types.ts'
 
 export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
     return HtmlService.createHtmlOutputFromFile('dist/index.html')
-        .setTitle('Dashboard - Abt Asia (test1)')
+        .setTitle('Dashboard - Abt Asia')
 }
 
 export function serverApi(request: ApiRequest): ApiResponse {

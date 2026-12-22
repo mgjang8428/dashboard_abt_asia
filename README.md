@@ -10,7 +10,7 @@ React 화면과 TypeScript 서버 코드를 빌드해 Google Apps Script(GAS) �
 GAS에는 `dist/index.html`, `dist/Code.js`, `appsscript.json`만 올라갑니다.
 
 ```
-화면 → store → api.get('/health') → google.script.run → serverApi → route → controller → service
+화면 → store → api.get('/xxx') → google.script.run → serverApi → route → controller → service
 └──────────── client ───────────┘                      └─────────────── server ───────────────┘
 ```
 
@@ -61,7 +61,7 @@ npm ci --prefix server
 npm run dev --prefix client
 ```
 
-터미널에 나온 주소를 열어 화면이 보이면 정상입니다. 로컬에는 GAS가 없어서 **서버 호출** 버튼을 누르면 `실패: GAS 환경이 아닙니다`라고 나옵니다.
+터미널에 나온 주소를 열어 화면이 보이면 정상입니다. 로컬에는 GAS가 없어서 API를 호출하면 `GAS 환경이 아닙니다` 에러가 납니다.
 
 ### 6. 개인용 GAS 프로젝트 연결
 
@@ -109,6 +109,7 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
    npm run lint --prefix client
    npm run build --prefix client
    npm run build --prefix server
+   npm test --prefix server
    ```
 
 3. 브랜치를 push합니다.
@@ -153,12 +154,12 @@ await api.delete('/projects', { id: '1' })
 
 ### 상태 관리
 
-한 컴포넌트에서만 쓰는 값은 `useState`, 여러 컴포넌트가 함께 쓰는 값은 `stores/xxxStore.ts`에 둡니다. 예시는 `stores/healthStore.ts`를 참고하세요.
+한 컴포넌트에서만 쓰는 값은 `useState`, 여러 컴포넌트가 함께 쓰는 값은 `stores/xxxStore.ts`에 둡니다.
 
 store의 값은 하나씩 꺼내 씁니다.
 
 ```ts
-const message = useHealthStore((state) => state.message)
+const message = useXxxStore((state) => state.message)
 ```
 
 ## server 작업
@@ -166,7 +167,10 @@ const message = useHealthStore((state) => state.message)
 ```bash
 cd server
 npm run build   # 타입 검사 + 빌드
+npm test        # 테스트 (Vitest)
 ```
+
+테스트는 `test/` 폴더에 `src/`와 같은 폴더 구조로 둡니다. (예: `src/services/accountService.ts` → `test/services/accountService.test.ts`)
 
 > `dev`와 `preview` 스크립트는 나중에 로컬 mock을 만들 때를 위해 남겨둔 것으로, 지금은 사용하지 않습니다. 동작은 [GAS에 올려서](#로컬에서-gas로-직접-올리기) 확인합니다.
 
@@ -179,7 +183,7 @@ npm run build   # 타입 검사 + 빌드
 
 ### API 추가 순서
 
-`GET /projects`를 추가하는 예시입니다. 실제 코드는 `health` 관련 파일을 참고하세요.
+`GET /projects`를 추가하는 예시입니다.
 
 1. `services/projectService.ts`
 
@@ -215,7 +219,6 @@ npm run build   # 타입 검사 + 빌드
 
    ```ts
    export const routes: Routes = {
-       ...healthRoutes,
        ...projectRoutes,
    }
    ```
@@ -246,7 +249,7 @@ npx clasp push --force
 
 1. `npx clasp open-script`로 GAS 편집기를 엽니다.
 2. **배포 > 테스트 배포**에서 웹 앱 URL(`/dev`로 끝남)을 엽니다.
-3. **서버 호출** 버튼을 눌러 `200: OK`가 나오면 정상입니다.
+3. 화면이 보이면 정상입니다.
 
 `/dev` 주소는 항상 마지막으로 올린 코드를 보여주므로, 이후에는 다시 올리고 새로고침만 하면 됩니다.
 

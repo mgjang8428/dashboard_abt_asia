@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Google Apps Script(GAS) 웹앱으로 배포하는 프로젝트다. 사람이 읽는 설치·작업 안내는 `README.md`, 기능 명세와 결정 기록은 `docs/`에 있다.
+React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Google Apps Script(GAS) 웹앱으로 배포하는 프로젝트다. 에이비티아시아뿐 아니라 **모든 계열 법인**의 직원이 대상이고, 관리자가 접근을 허용한 사람도 쓸 수 있다. 사람이 읽는 설치·작업 안내는 `README.md`, 기능 명세와 결정 기록은 `docs/`에 있다.
 
 ## 작업 규칙
 
@@ -17,8 +17,10 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
   npm run lint --prefix client
   npm run build --prefix client
   npm run build --prefix server
+  npm test --prefix server
   ```
 
+- server 테스트는 Spring처럼 `server/test/`에 `server/src/`와 같은 폴더 구조로 둔다. (예: `src/services/accountService.ts` → `test/services/accountService.test.ts`)
 - Node 버전은 Volta로 고정되어 있다(루트 `package.json`). `volta pin`을 실행하지 않는다.
 - 들여쓰기: client는 2칸, server는 4칸. 세미콜론은 쓰지 않는다.
 
@@ -76,7 +78,7 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 GAS에는 `dist/index.html`, `dist/Code.js`, `appsscript.json`만 올라간다(`.claspignore`).
 
 ```
-View → ViewModel → api.get('/x') → google.script.run.serverApi → route → controller → service → repository
+View → ViewModel → api.get('/x') → google.script.run.serverApi → 필터 체인 → controller → service → repository
 └──────────────── client ────────────────┘                      └──────────────── server ────────────────┘
 ```
 
@@ -86,12 +88,40 @@ DDD를 따른다. 구체적인 폴더 구조와 파일 이름 규칙은 아직 �
 
 ### server: controller - service - repository
 
-- 의존 방향은 `route → controller → service → repository` 한 방향이다. 역방향이나 계층 건너뛰기(controller → repository)를 하지 않는다.
+진입점은 두 갈래이고, 둘 다 같은 service를 쓴다.
+
+```
+[API]     serverApi → 필터 체인 → route → controller ─┐
+                                                      ├→ service → repository
+[트리거]  main.ts의 트리거 함수 → trigger ────────────┘
+```
+
+- 의존 방향은 위 화살표 한 방향이다. 역방향이나 계층 건너뛰기(controller → repository)를 하지 않는다. controller와 trigger는 서로 호출하지 않는다.
 - **controller**: `ApiRequest`를 받아 `params`/`data`를 검증하고 service를 호출한 뒤 `ApiResponse`를 만든다. 비즈니스 로직을 두지 않는다.
+- **trigger**: 시간 트리거나 GAS 편집기에서 실행되는 진입점. 실행자 기록(`*_by` = `system`), 시작·결과 로그, 에러 처리를 맡고 service를 호출한다. API가 아니므로 필터 체인을 거치지 않는다. 트리거 함수는 `main.ts`에서 export하고 `gasFunctions`에 등록한다.
 - **service**: 도메인 데이터만 반환한다. `status` 같은 HTTP 개념을 모른다. 다른 도메인이 필요하면 그 도메인의 service를 호출하고, 다른 도메인의 repository를 직접 쓰지 않는다.
-- **repository**: `SpreadsheetApp`, `DriveApp`, `PropertiesService` 등 GAS 저장소 API는 repository에서만 쓴다. 저장 형식(시트 행 등)을 엔티티로 변환해 반환한다.
+- **repository**: `SpreadsheetApp`, `DriveApp`, `PropertiesService`, `LockService` 등 GAS API는 repository에서만 쓴다. 저장 형식(시트 행 등)을 엔티티로 변환해 반환한다.
 - **entity**: 도메인 규칙과 불변식은 엔티티에 둔다. GAS API에 의존하지 않는 순수 TypeScript로 작성한다.
-- route는 `routes/index.ts`에 등록한다. **빠뜨리면 빌드는 성공하지만 404가 난다.**
+
+#### API 필터 체인과 접근 구분
+
+Spring Security의 필터 구조처럼 요청 앞단·뒷단에 작업을 끼워 넣는다.
+
+```
+serverApi(request)
+  → 공통 필터 (에러 처리, 요청 로그 등)   ← 모든 API
+  → 라우트 찾기 (없으면 404)
+  → secure 필터 (인증 401, 권한 403 등)  ← secure API만
+  → controller
+  ← 필터들이 역순으로 응답을 받아 후처리
+```
+
+- 필터는 `(request, context, next) => ApiResponse` 형태의 동기 함수다. `next()` 앞은 앞단 작업, `next()`가 돌려준 응답을 다루는 것은 뒷단 작업이다. 막아야 하면 `next()`를 부르지 않고 바로 응답을 돌려준다.
+- `context`는 요청 하나 동안만 쓰는 객체다. 인증된 사용자처럼 필터가 만든 값을 controller에 넘길 때 쓴다(GAS는 요청마다 새로 실행되고 세션이 없다).
+- 라우트는 **anonymous**(인증 없이 허용)와 **secure**(인증 필요)로 나눠 등록한다. 새 API는 기본적으로 secure에 둔다.
+- 필터 목록과 순서는 한 곳에서 관리하고, 필터를 추가해도 `main.ts`는 고치지 않는다.
+- 라우트를 등록하지 않으면 빌드는 성공하지만 404가 난다.
+- 아직 구현하지 않았다. 로그인 명세에서 구현하며, 그 전까지는 기존 `routes/index.ts` 방식을 쓴다.
 
 ### client: MVVM
 
@@ -111,28 +141,35 @@ Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **�
 | 정제 데이터 | RAW 데이터를 앱에서 쓰기 좋게 정리한 것 | 한다 |
 
 - RAW 데이터 수집·업로드는 이 프로젝트 범위 밖이라 바꿀 수 없다. 이 프로젝트는 **Sheets와 GAS만으로** 해결한다.
+- **RAW 데이터가 항상 옳다고 본다.** RAW에서 사라진 행은 그대로 소프트 삭제하고, 대량 삭제를 막는 별도 장치는 두지 않는다.
+- RAW의 값은 **탭 이름과 헤더 이름**으로 찾는다. 열 순서에 의존하지 않는다. 필요한 탭이나 헤더가 없으면 반영하지 않고 로그를 남긴다.
 
 ### 공통 열
 
-- 각 탭에는 `CreatedAt`, `UpdatedAt`, `DeletedAt` 열이 있다.
-- **소프트 삭제의 기준은 `DeletedAt`이다.** 값이 비어 있으면 유효한 행, 값이 있으면 삭제된 행이다. 행 자체는 지우지 않는다.
-- 정제 데이터 조회 시 `DeletedAt`이 있는 행은 기본적으로 제외한다.
+- 정제 데이터의 각 탭에는 `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` 열이 있다. RAW 데이터에는 없다.
+- `*_at`은 언제, `*_by`는 누가 바꿨는지 기록한다. 값은 `system`(동기화), `admin`(관리자), `user`(사용자 본인) 중 하나다.
+- `updated_at`, `updated_by`는 백엔드에서 **값이 실제로 바뀐 경우에만** 갱신한다. 동기화했지만 값이 같으면 갱신하지 않는다.
+- **소프트 삭제의 기준은 `deleted_at`이다.** 값이 비어 있으면 유효한 행, 값이 있으면 삭제된 행이다. 행 자체는 지우지 않는다.
+- 정제 데이터 조회 시 `deleted_at`이 있는 행은 기본적으로 제외한다.
 - 날짜는 client로 보낼 때 문자열로 바꾼다(GAS 제약 참고).
 
 ### RAW → 정제 반영
 
 - RAW 데이터가 바뀌면 감지해 정제 데이터에 반영한다.
-  - RAW에 행이 생기면 정제 데이터에 **추가** (`CreatedAt`, `UpdatedAt` 기록)
-  - RAW의 행이 바뀌면 정제 데이터를 **수정** (`UpdatedAt` 갱신)
-  - RAW에서 행이 사라지면 정제 데이터를 **소프트 삭제** (`DeletedAt` 기록)
+  - RAW에 행이 생기면 정제 데이터에 **추가** (`created_*` 기록)
+  - RAW의 행이 바뀌면 정제 데이터를 **수정** (`updated_*` 갱신)
+  - RAW에서 행이 사라지면 정제 데이터를 **소프트 삭제** (`deleted_*` 기록)
+  - 소프트 삭제된 행이 RAW에 다시 나타나면(재입사 등) 새 행을 만들지 않고 **복구**한다 (`deleted_*` 비움)
+- 반영 결과는 로그로 남긴다. 반영하지 못한 불완전한 행(키 없음 등)도 로그에 데이터를 남긴다.
 - 변경 감지는 GAS 안에서만 한다. RAW는 사람이 아니라 Python이 API로 올리므로 **편집 트리거·변경 트리거는 실행되지 않는다**(GAS 트리거는 스크립트·API로 바뀐 내용을 감지하지 않음).
 - 반영은 **시간 기반 트리거**(자동)와 **수동 실행**(관리자가 즉시 실행) 두 가지로 한다. 둘 다 같은 반영 로직(service)을 호출하고, 동시에 실행되지 않게 한다.
-- 업로드 도중에 반영하면 RAW가 일부만 올라간 상태를 보고 잘못 소프트 삭제할 수 있다. 업로드가 끝난 뒤에 **어느 정도 지연을 두고** 반영한다.
+- 업로드 도중에 반영하지 않도록, 업로드가 끝난 뒤 **어느 정도 지연을 두고** 반영한다.
 - 시트 읽기·쓰기는 repository에서만 한다. RAW 데이터용 repository에는 쓰기 메서드를 만들지 않는다.
 - 반영 로직은 service에 두고, 트리거로 실행되는 함수는 `src/main.ts`와 `gasFunctions`에 등록한다.
 
 ### 시트 위치
 
+- RAW와 정제 데이터는 **서로 다른 스프레드시트**에 있다.
 - 스프레드시트 ID 등 시트 위치는 **GAS 스크립트 속성**(`PropertiesService.getScriptProperties()`)에 두고 코드에 직접 적지 않는다. 스크립트 속성은 repository에서만 읽는다.
 - 개인용 GAS 프로젝트에서 확인하려면 스크립트 속성을 직접 추가해야 한다.
 

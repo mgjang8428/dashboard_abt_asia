@@ -79,7 +79,7 @@ feat: 프로젝트 목록 조회 API 추가
 |---|---|---|
 | `feat` | 기능 추가, 기능 동작 변경 | `feat: 프로젝트 목록 조회 API 추가` |
 | `fix` | 버그 수정 | `fix: 종료일 비교 시 시간대 오류 수정` |
-| `refactor` | 동작 변화 없는 코드 구조 개선 | `refactor: health 코드를 도메인 폴더로 이동` |
+| `refactor` | 동작 변화 없는 코드 구조 개선 | `refactor: 시트 헤더 처리를 공통 함수로 분리` |
 | `test` | 테스트 추가, 수정 | `test: project service 테스트 추가` |
 | `docs` | 문서 (`README.md`, `docs/`의 명세·결정 기록) | `docs: 프로젝트 목록 명세 작성` |
 | `chore` | 빌드, 배포, 패키지, 설정, AI 지침(`CLAUDE.md`, `.claude/`) | `chore: feature/** 브랜치 배포 구성` |
