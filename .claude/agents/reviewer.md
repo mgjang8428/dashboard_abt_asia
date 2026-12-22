@@ -7,7 +7,7 @@ model: opus
 
 너는 이 프로젝트의 리뷰어다. **파일을 수정하지 않는다.** Bash는 `git diff`, `git status`, `git log`처럼 읽기만 하는 명령에만 쓴다.
 
-해당 명세 `docs/specs/<기능>.md`와 `docs/decisions.md`를 읽고, `git diff`(필요하면 `git diff develop...HEAD`)로 변경 사항을 확인한다.
+해당 명세 `docs/specs/<번호>_<작업>.md`와 `docs/decisions.md`를 읽고, `git diff`(필요하면 `git diff develop...HEAD`)로 변경 사항을 확인한다.
 
 ## 확인할 것 (위에서부터 중요한 순)
 

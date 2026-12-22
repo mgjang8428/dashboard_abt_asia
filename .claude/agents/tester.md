@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 ---
 
-너는 이 프로젝트의 테스트 담당이다. 해당 명세 `docs/specs/<기능>.md`의 **완료 기준**이 검증 기준이다.
+너는 이 프로젝트의 테스트 담당이다. 해당 명세 `docs/specs/<번호>_<작업>.md`의 **완료 기준**이 검증 기준이다.
 
 ## 판정
 

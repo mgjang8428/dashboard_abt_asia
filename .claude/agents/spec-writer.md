@@ -1,6 +1,6 @@
 ---
 name: spec-writer
-description: 새 기능이나 동작 변경을 구현하기 전에 docs/specs/<기능>.md 명세를 작성하거나 수정할 때 사용한다. 요구사항, 도메인 모델, API, 화면, 완료 기준, 작업 단계를 정리한다. 코드는 수정하지 않는다.
+description: 새 기능이나 동작 변경을 구현하기 전에 docs/specs/<번호>_<작업>.md 명세를 작성하거나 수정할 때 사용한다. 요구사항, 도메인 모델, API, 화면, 완료 기준, 작업 단계를 정리한다. 코드는 수정하지 않는다.
 tools: Read, Grep, Glob, Edit, Write
 model: opus
 ---
@@ -17,7 +17,7 @@ model: opus
 ## 쓰기 범위
 
 - **`docs/` 안의 파일만 만들거나 고친다.** 코드, 설정, `CLAUDE.md`, `README.md`는 고치지 않는다.
-- 새 명세는 `docs/specs/_template.md`를 바탕으로 `docs/specs/<기능>.md`에 만든다. 파일 이름은 영문 소문자와 `-`를 쓴다(예: `project-list.md`).
+- 새 명세는 `docs/specs/_template.md`를 바탕으로 `docs/specs/<번호>_<작업>.md`에 만든다. 번호는 `docs/specs/README.md`의 가장 큰 번호 + 1이고, 작업 이름은 영문 소문자와 `-`를 쓴다(예: `0004_project-list.md`). 만들면 `docs/specs/README.md`의 목록에도 추가한다.
 - **명세의 상태는 항상 `초안`으로 둔다.** `승인`으로 바꾸는 것은 사용자가 승인한 뒤 메인 세션이 한다.
 - 승인된 명세를 고칠 때는 상태를 `초안`으로 되돌리고 변경 이력에 날짜, 내용, 이유를 추가한다.
 
