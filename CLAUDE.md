@@ -18,10 +18,11 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
   npm run lint --prefix client
   npm run build --prefix client
   npm run build --prefix server
+  npm test --prefix client
   npm test --prefix server
   ```
 
-- server 테스트는 Spring처럼 `server/test/`에 `server/src/`와 같은 폴더 구조로 둔다. (예: `src/domain/account/service/accountService.ts` → `test/domain/account/service/accountService.test.ts`)
+- 테스트는 Spring처럼 `server/test/`, `client/test/`에 각각의 `src/`와 같은 폴더 구조로 둔다. (예: `src/domain/account/service/accountService.ts` → `test/domain/account/service/accountService.test.ts`)
 - Node 버전은 Volta로 고정되어 있다(루트 `package.json`). `volta pin`을 실행하지 않는다.
 - 들여쓰기: client는 2칸, server는 4칸. 세미콜론은 쓰지 않는다.
 
@@ -154,6 +155,7 @@ serverApi(request)
 - **ViewModel**: View에 필요한 상태와 동작을 제공한다. 한 화면에서만 쓰는 상태는 커스텀 훅 안의 `useState`, 여러 화면이 공유하는 상태는 Zustand store에 둔다. store 값은 selector로 하나씩 꺼낸다(`useXxxStore((s) => s.value)`).
 - **Model**: 도메인 타입과 서버 통신을 담당한다. React에 의존하지 않는다.
 - 의존 방향은 `View → ViewModel → Model → api` 한 방향이다.
+- 로그인 토큰은 `client/src/api/`에서만 다룬다. `api`가 토큰을 담고, 401이면 갱신해 한 번 다시 보낸다. 로그인 없이 부르는 API에만 `{ anonymous: true }`를 넘긴다.
 - 스타일은 Tailwind 클래스를 `className`에 쓴다.
 
 ## 데이터 저장소: Google Sheets
