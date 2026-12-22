@@ -16,6 +16,12 @@
 
 ---
 
+### 2026-12-23 명세 파일은 작업 순서대로 번호를 붙임
+
+- 상태: 결정
+- 결정: 명세 파일 이름은 `<번호 4자리>_<작업>.md`로 하고, 목록은 `docs/specs/README.md`에서 관리한다. 브랜치 이름에는 번호를 넣지 않는다.
+- 이유: 사용자 결정. 어떤 순서로 작업했고 지금 상태가 어떤지 한눈에 보기 위해서.
+
 ### 2026-12-23 DTO는 controller와 service에 따로 둠
 
 - 상태: 결정
@@ -31,7 +37,7 @@
 
 ### 2026-12-23 로그인 토큰은 AccessToken과 RefreshToken으로
 
-- 상태: 결정 (세부 사항은 `docs/specs/login.md`)
+- 상태: 결정 (세부 사항은 `docs/specs/0002_login.md`)
 - 결정: AccessToken은 캐시에 30분, RefreshToken은 정제 스프레드시트의 `sessions` 탭에 12시간 둔다. 둘 다 임의의 값이고 해시만 저장한다. RefreshToken은 갱신할 때마다 바꾼다. client는 Zustand `persist`로 `sessionStorage`에 보관한다. `sessions` 탭은 소프트 삭제하지 않고 행을 지운다.
 - 이유: 사용자 결정. GAS 캐시는 저장 시간을 보장하지 않아 캐시만 쓰면 일찍 로그아웃될 수 있다.
 - 대안: 세션 토큰 하나를 Sheets에 보관(더 단순함), AccessToken을 JWT로 하기(로그아웃해도 만료 전까지 유효함).
@@ -59,7 +65,7 @@
 
 ### 2026-12-23 로그인은 OAuth 2.0으로
 
-- 상태: 결정 (세부 사항은 `docs/specs/login.md`)
+- 상태: 결정 (세부 사항은 `docs/specs/0002_login.md`)
 - 결정: Google OAuth 2.0으로 로그인하고, 등록된 계정만 허용한다. 개발은 개인 Google 계정의 OAuth 클라이언트로 하고 운영 전에 회사 계정의 클라이언트로 바꾼다.
 - 이유: 회사 도메인이 아닌 외부인도 로그인할 수 있어야 한다.
 - 대안: GAS의 `Session.getActiveUser()`로 메일 확인. 세션을 직접 관리하지 않아 단순하지만, 배포 계정과 도메인이 다른 사람의 메일은 알 수 없어서 고르지 않았다.
@@ -202,7 +208,7 @@
 ### 2026-12-22 SDD(Spec-Driven Development)로 개발
 
 - 상태: 결정
-- 결정: 기능마다 `docs/specs/<기능>.md` 명세를 먼저 작성하고 승인받은 뒤 구현한다. 명세 템플릿은 `docs/specs/_template.md`.
+- 결정: 기능마다 `docs/specs/<번호>_<작업>.md` 명세를 먼저 작성하고 승인받은 뒤 구현한다. 명세 템플릿은 `docs/specs/_template.md`.
 - 이유: 구현 전에 요구사항, 도메인 모델, API, 완료 기준을 합의해 두기 위해서.
 - 대안: GitHub Spec Kit 같은 SDD 도구. 새 도구 도입 없이 마크다운 템플릿으로 먼저 시작한다.
 

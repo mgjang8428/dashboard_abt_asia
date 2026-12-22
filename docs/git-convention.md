@@ -18,7 +18,7 @@
 
 - 형식: `feature/<작업 이름>`
 - 작업 이름은 영문 소문자와 `-`만 쓴다. (예: `feature/account`, `feature/project-list`)
-- 명세가 있는 기능은 명세 파일 이름과 맞춘다. (예: `docs/specs/project-list.md` → `feature/project-list`)
+- 명세가 있는 기능은 명세 파일 이름과 맞춘다. 번호는 뺀다. (예: `docs/specs/0004_project-list.md` → `feature/project-list`)
 - 한 브랜치에서는 한 기능(명세 하나)만 작업한다.
 
 ### 작업 흐름

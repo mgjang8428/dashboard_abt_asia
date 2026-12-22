@@ -89,7 +89,7 @@ describe('accountService', () => {
         })
     })
 
-    // 관리자 화면이 생기기 전에는 계정을 시트에 직접 추가한다(docs/specs/login.md)
+    // 관리자 화면이 생기기 전에는 계정을 시트에 직접 추가한다(docs/specs/0002_login.md)
     describe('시트에 대문자가 섞인 메일이 직접 입력된 계정', () => {
         beforeEach(() => {
             sheet.insert('account_num', {

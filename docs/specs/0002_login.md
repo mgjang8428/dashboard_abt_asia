@@ -38,7 +38,7 @@
 
 ## 3. 도메인 모델
 
-`docs/specs/account.md`의 `Account`, `User`를 쓰고, 로그인 세션을 저장하는 `Session`을 추가한다.
+`docs/specs/0001_account.md`의 `Account`, `User`를 쓰고, 로그인 세션을 저장하는 `Session`을 추가한다.
 
 ### 로그인 흐름
 
