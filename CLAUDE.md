@@ -10,7 +10,11 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 - **push는 곧 배포다.** 원격 저장소로 push하면 GitHub Actions가 빌드해서 GAS에 자동 배포한다. 사용자가 요청하지 않으면 push하지 않는다.
   - `feature/**` 브랜치 push → `feature` environment 웹앱에 배포 (`.github/workflows/deploy-feature.yml`)
   - `develop` 브랜치 push → `develop` environment 웹앱에 배포 (`.github/workflows/deploy-develop.yml`)
-  - `main`, `develop`에는 직접 push하지 않고 PR로 합친다. PR의 base는 `develop`이다.
+- **`develop`에는 PR로만 합친다.** `main`, `develop`에서 직접 커밋하거나 push하지 않는다. GitHub 설정이 허용하더라도 하지 않는다. PR의 base는 `develop`이고, 사용자가 요청할 때만 만들고 합친다.
+- **기능 개발은 브랜치를 만들고 시작한다.** 이름은 `feature/[이름]/[기능명]`이다(예: `feature/jmg/project-list`).
+  - 파일을 고치기 전에 지금 브랜치를 확인한다. 그 기능의 브랜치가 아니면 최신 `develop`에서 새로 만든다.
+  - 브랜치를 만들기 전에 `AskUserQuestion`으로 `[이름]`을 고르게 한다. 선택지는 `jmg`, `kjw`, `pjh`, `yys` 네 개를 이 순서로 보여준다. git 사용자 이름이나 이전 브랜치를 보고 짐작하지 않는다.
+  - `[기능명]`은 명세 파일 이름에서 번호를 뺀 것이다. 명세가 없으면 제안하고 확인을 받는다.
 - 브랜치 이름과 커밋 메시지는 `docs/git-convention.md`를 따른다.
 - push 전에 아래가 모두 성공하는지 확인한다. client 빌드가 `dist/`를 비우므로 **client를 먼저** 빌드한다.
 
