@@ -4,7 +4,7 @@ import type { ApiRequest, ApiResponse, Handler } from '../../../../src/api/types
 import { container } from '../../../../src/config/container.ts'
 import { anonymousRoutes } from '../../../../src/config/securityConfig.ts'
 import { serverApi } from '../../../../src/main.ts'
-import { registerFakes } from '../../../support/fakes.ts'
+import { registerFakes, savedLogs } from '../../../support/fakes.ts'
 
 describe('adminFilter', () => {
     const controller = vi.fn<Handler>(() => ({ status: 200, data: 'ok' }))
@@ -61,5 +61,16 @@ describe('adminFilter', () => {
 
     it('관리자 API는 로그인 없이 쓸 수 있는 목록에 없다', () => {
         expect(anonymousRoutes.filter((route) => route.includes(' /admin/'))).toEqual([])
+    })
+
+    it('관리자가 아닌 호출은 WARN으로, 로그인하지 않은 호출은 남기지 않는다', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+        call('/admin/test')
+        expect(savedLogs(container.cradle)).toEqual([])
+
+        call('/admin/test', login(4))
+        expect(savedLogs(container.cradle)).toEqual([['WARN', '관리자 API 접근 거부']])
+        warn.mockRestore()
     })
 })

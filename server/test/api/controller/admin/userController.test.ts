@@ -3,6 +3,7 @@ import type { UserListResponse, UserResponse } from '../../../../src/api/dto/adm
 import type { ApiResponse } from '../../../../src/api/types.ts'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import { container, type Cradle } from '../../../../src/config/container.ts'
+import { SystemSetting } from '../../../../src/domain/setting/entity/systemSetting.ts'
 import { serverApi } from '../../../../src/main.ts'
 import { beforeNextLock, deleteRole, registerFakes, watchLock, type FakeLock } from '../../../support/fakes.ts'
 
@@ -32,6 +33,8 @@ describe('userController', () => {
     const sheets = () => [cradle.accountSheet.read(), cradle.employeeSheet.read()]
 
     const lockCount = () => (cradle.lock as FakeLock).count
+    /** 로그를 저장할 때 거는 잠금이 잠금 횟수에 섞이지 않게 한다. */
+    const turnOffInfoLog = () => cradle.settingRepository.update(new SystemSetting({ log_debug: false, log_info: false }))
     const watchedSheets = () => [watchLock(cradle.accountSheet, cradle.lock), watchLock(cradle.employeeSheet, cradle.lock)]
 
     describe('GET /admin/users', () => {
@@ -81,6 +84,7 @@ describe('userController', () => {
         const post = (data: unknown) => serverApi({ method: 'POST', url: '/admin/users', data, token })
 
         it('사번이 빈 직원과 활성 계정을 한 잠금 안에서 하나씩 만든다', () => {
+            turnOffInfoLog()
             const calls = watchedSheets()
             const count = lockCount()
             const { status, data } = post({ ...input, employee_no: '05001', status: 'BLOCKED', sub: 'x' })
@@ -191,6 +195,7 @@ describe('userController', () => {
             const { update: updateEmployee } = cradle.employeeSheet
             vi.spyOn(cradle.accountSheet, 'update').mockImplementation((...args) => { order.push('계정'); updateAccount(...args) })
             vi.spyOn(cradle.employeeSheet, 'update').mockImplementation((...args) => { order.push('직원'); updateEmployee(...args) })
+            turnOffInfoLog()
             const count = lockCount()
 
             expect(remove(String(accountId))).toEqual({ status: 200, data: null })

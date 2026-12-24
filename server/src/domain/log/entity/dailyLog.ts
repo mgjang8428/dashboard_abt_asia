@@ -58,6 +58,11 @@ export class DailyLog {
         return toLogCounts((level) => (this.logs ?? []).filter((log) => log.level === level).length)
     }
 
+    /** 레벨과 내용이 같은 로그가 있는지 확인한다. 읽을 수 없는 묶음이면 false. */
+    has({ level, message }: LogEntry): boolean {
+        return this.logs?.some((log) => log.level === level && log.message === message) ?? false
+    }
+
     /** 로그를 덧붙인다. 셀이 넘치거나 읽을 수 없는 묶음이면 그대로 두고 false를 반환한다. */
     add(entry: LogEntry): boolean {
         if (!this.logs) {

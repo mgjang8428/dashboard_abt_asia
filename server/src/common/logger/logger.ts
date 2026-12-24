@@ -10,6 +10,8 @@ export interface LogRecord {
     created_at: string
     level: LogLevel
     message: string
+    /** true면 쓰려는 셀에 같은 내용이 있을 때 시트에 다시 적지 않는다. */
+    once?: boolean
 }
 
 export interface LoggerDeps {
@@ -46,6 +48,12 @@ export class Logger {
         this.add('WARN', message)
     }
 
+    /** 요청마다 다시 생기는 WARN. 시트에는 같은 셀에 한 번만 적는다. */
+    warnOnce(message: string): void {
+        console.warn(message)
+        this.add('WARN', message, true)
+    }
+
     /** 처리하지 못한 문제. detail(stack 등)은 GAS 실행 기록에만 남긴다. */
     error(message: string, detail = message): void {
         console.error(detail)
@@ -59,7 +67,7 @@ export class Logger {
         return records
     }
 
-    private add(level: LogLevel, message: string): void {
-        this.records.push({ created_at: formatDateTime(this.now()), level, message })
+    private add(level: LogLevel, message: string, once?: boolean): void {
+        this.records.push({ created_at: formatDateTime(this.now()), level, message, ...(once && { once }) })
     }
 }

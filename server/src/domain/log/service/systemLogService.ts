@@ -14,6 +14,12 @@ const PAGE_SIZE = 200
 /** 로그를 보관하는 날 수. */
 const KEEP_DAYS = 30
 
+/** 시트에 쓸 로그 하나. once면 쓰려는 셀에 같은 내용이 있을 때 쓰지 않는다. */
+interface PendingLog {
+    entry: LogEntry
+    once: boolean
+}
+
 export interface SystemLogServiceDeps {
     logger: Logger
     dailyLogRepository: DailyLogRepository
@@ -39,11 +45,12 @@ export class SystemLogService {
         const records = this.logger.take()
         try {
             const entriesByDate = this.toEntriesByDate(this.filterBySetting(records), api)
-            if (entriesByDate.size === 0) {
+            // 남길 것이 없거나 이미 적힌 내용뿐이면 잠금을 걸지 않는다
+            if (this.isAllWritten(entriesByDate)) {
                 return
             }
             this.lock.run(() => {
-                const newDates = [...entriesByDate].filter(([date, entries]) => this.append(date, entries)).map(([date]) => date)
+                const newDates = [...entriesByDate].filter(([date, logs]) => this.append(date, logs)).map(([date]) => date)
                 // 새 로그를 잃지 않게 저장을 마친 뒤에 지운다
                 newDates.forEach((date) => this.dailyLogRepository.deleteBefore(this.subtractDays(date, KEEP_DAYS)))
             }, LOCK_WAIT_MS)
@@ -90,24 +97,39 @@ export class SystemLogService {
     }
 
     /** 날짜별로 나눠 셀에 넣을 모양으로 바꾼다. */
-    private toEntriesByDate(records: LogRecord[], api: string): Map<string, LogEntry[]> {
-        const entriesByDate = new Map<string, LogEntry[]>()
-        for (const { created_at, level, message } of records) {
+    private toEntriesByDate(records: LogRecord[], api: string): Map<string, PendingLog[]> {
+        const entriesByDate = new Map<string, PendingLog[]>()
+        for (const { created_at, level, message, once = false } of records) {
             const date = created_at.slice(0, 10)
             const entry = {
                 time: created_at.slice(11, 19), level, api: api.slice(0, MAX_API_LENGTH), message: message.slice(0, MAX_MESSAGE_LENGTH),
             }
-            entriesByDate.set(date, [...entriesByDate.get(date) ?? [], entry])
+            entriesByDate.set(date, [...entriesByDate.get(date) ?? [], { entry, once }])
         }
         return entriesByDate
     }
 
+    /** 모두 한 번만 적는 로그이고 그날의 마지막 묶음에 이미 있는지 확인한다. 쓸 로그가 없어도 true. */
+    private isAllWritten(entriesByDate: Map<string, PendingLog[]>): boolean {
+        return [...entriesByDate].every(([date, logs]) => {
+            if (!logs.every(({ once }) => once)) {
+                return false
+            }
+            const last = this.dailyLogRepository.findLast(date)
+            return logs.every(({ entry }) => last?.has(entry))
+        })
+    }
+
     /** 그날의 마지막 묶음에 덧붙인다. 셀이 넘치거나 읽을 수 없으면 다음 순번으로 새 묶음을 만든다. 그날의 첫 로그였으면 true를 반환한다. */
-    private append(date: string, entries: LogEntry[]): boolean {
+    private append(date: string, logs: PendingLog[]): boolean {
         const last = this.dailyLogRepository.findLast(date)
         let current = last ?? DailyLog.create(date, 1)
         let changed = false
-        for (const entry of entries) {
+        for (const { entry, once } of logs) {
+            // 잠금을 기다리는 동안 다른 요청이 적었을 수 있어 여기서 확인한다
+            if (once && current.has(entry)) {
+                continue
+            }
             if (!current.add(entry)) {
                 if (changed) {
                     this.store(current)
@@ -117,7 +139,9 @@ export class SystemLogService {
             }
             changed = true
         }
-        this.store(current)
+        if (changed) {
+            this.store(current)
+        }
         return last === null
     }
 

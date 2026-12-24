@@ -57,10 +57,12 @@ describe('logController', () => {
 
     it.each([['관리자가 아니면', () => login(4), 403], ['로그인하지 않으면', () => '', 401]])('%s 보거나 지울 수 없다', (_name, getToken, status) => {
         token = getToken()
+        const before = cradle.logSheet.read().rows
         expect(send('GET', '/admin/logs/dates').status).toBe(status)
         expect(send('GET', '/admin/logs', { date }).status).toBe(status)
         expect(send('DELETE', '/admin/logs', { date }).status).toBe(status)
-        expect(cradle.logSheet.read().rows).toHaveLength(1)
+        // 403은 오늘 날짜에 WARN이 생기므로, 지우려던 날짜의 행이 그대로인지 본다
+        expect(cradle.logSheet.read().rows.filter(({ record }) => record.날짜 === date)).toEqual(before)
     })
 
     it('로그를 저장하지 못해도 원래 응답을 돌려준다', () => {

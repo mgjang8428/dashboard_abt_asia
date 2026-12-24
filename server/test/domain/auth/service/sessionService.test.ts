@@ -1,12 +1,12 @@
 import { asValue } from 'awilix/browser'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { UnauthenticatedError } from '../../../../src/common/errors.ts'
 import type { Lock } from '../../../../src/common/lock/scriptLock.ts'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import type { AccountService } from '../../../../src/domain/account/service/accountService.ts'
 import type { SessionService } from '../../../../src/domain/auth/service/sessionService.ts'
 import type { Cradle } from '../../../../src/config/container.ts'
-import { createAccount, createTestContainer, watchLock, writeStatus, type fakeAccessTokenRepository } from '../../../support/fakes.ts'
+import { createAccount, createTestContainer, takeLogs, watchLock, writeStatus, type fakeAccessTokenRepository } from '../../../support/fakes.ts'
 
 const SECOND = 1000
 const HOUR = 60 * 60 * SECOND
@@ -37,6 +37,32 @@ describe('sessionService', () => {
     function expectRefused(refreshToken: string): void {
         expect(() => service.refresh(refreshToken)).toThrow(UnauthenticatedError)
     }
+
+    describe('로그', () => {
+        it('세션이 있어 로그아웃될 때만 INFO를 남긴다', () => {
+            vi.spyOn(console, 'info').mockImplementation(() => {})
+            const { accessToken, refreshToken } = service.create(accountId)
+            const next = service.refresh(refreshToken)
+            service.delete('wrong')
+            // 로그인은 authService가, 토큰 갱신은 아무도 남기지 않는다
+            expect(takeLogs(cradle)).toEqual([])
+
+            service.delete(next.accessToken)
+            expect(takeLogs(cradle)).toEqual([['INFO', '로그아웃']])
+
+            service.delete(next.accessToken)
+            expect(takeLogs(cradle)).toEqual([])
+            expect(accessToken).not.toBe(next.accessToken)
+        })
+
+        it('세션을 지우지 못하면 남기지 않는다', () => {
+            const { accessToken } = service.create(accountId)
+            vi.spyOn(sheet, 'delete').mockImplementation(() => { throw new Error('삭제 실패') })
+
+            expect(() => service.delete(accessToken)).toThrow('삭제 실패')
+            expect(takeLogs(cradle)).toEqual([])
+        })
+    })
 
     describe('create', () => {
         it('12시간 뒤 만료되는 세션을 저장하고 두 토큰을 발급한다', () => {

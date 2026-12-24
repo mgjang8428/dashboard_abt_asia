@@ -1,3 +1,4 @@
+import { ConfigError } from '../errors.ts'
 import { nextNum, parseSheetTable, toCellGroups, toNum, type SheetRecord, type SheetRow, type SheetTable } from './sheetFormat.ts'
 
 const CLEANED_DATA_SHEETS = 'CLEANED_DATA_SHEETS'
@@ -83,7 +84,7 @@ export class GoogleSheetClient implements SheetClient {
         const table = this.readTable(sheet)
         const row = table.rows.find((candidate) => candidate.record[keyColumn] === record[keyColumn])
         if (!row) {
-            throw new Error(`'${this.sheetName}' 탭에 ${keyColumn}=${record[keyColumn]} 행이 없습니다`)
+            throw new ConfigError(`'${this.sheetName}' 탭에 ${keyColumn} 값이 같은 행이 없습니다`)
         }
         this.writeRow(sheet, row.rowNumber, table.headers, record)
     }
@@ -124,7 +125,7 @@ export class GoogleSheetClient implements SheetClient {
         const sequences = parseSheetTable(SEQUENCE_SHEET, sheet.getDataRange().getValues(), SEQUENCE_HEADERS)
         const row = sequences.rows.find((candidate) => candidate.record.table.normalize('NFC') === this.sheetName)
         if (!row) {
-            throw new Error(`'${SEQUENCE_SHEET}' 탭에 table=${this.sheetName} 행이 없습니다`)
+            throw new ConfigError(`'${SEQUENCE_SHEET}' 탭에 table=${this.sheetName} 행이 없습니다`)
         }
         const num = nextNum(table, numColumn, toNum(row.record.last_num, 'last_num'))
         this.writeRow(sheet, row.rowNumber, sequences.headers, { last_num: String(num) })
@@ -135,11 +136,11 @@ export class GoogleSheetClient implements SheetClient {
     private openSheet(sheetName: string): GoogleAppsScript.Spreadsheet.Sheet {
         const spreadsheetId = PropertiesService.getScriptProperties().getProperty(CLEANED_DATA_SHEETS)
         if (!spreadsheetId) {
-            throw new Error(`스크립트 속성 ${CLEANED_DATA_SHEETS}가 없습니다`)
+            throw new ConfigError(`스크립트 속성 ${CLEANED_DATA_SHEETS}가 없습니다`)
         }
         const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(sheetName)
         if (!sheet) {
-            throw new Error(`정제 스프레드시트에 '${sheetName}' 탭이 없습니다`)
+            throw new ConfigError(`정제 스프레드시트에 '${sheetName}' 탭이 없습니다`)
         }
         return sheet
     }

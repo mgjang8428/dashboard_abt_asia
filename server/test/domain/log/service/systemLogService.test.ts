@@ -4,7 +4,7 @@ import type { LogLevel, Logger } from '../../../../src/common/logger/logger.ts'
 import type { Cradle } from '../../../../src/config/container.ts'
 import type { SystemLogService } from '../../../../src/domain/log/service/systemLogService.ts'
 import { SystemSetting } from '../../../../src/domain/setting/entity/systemSetting.ts'
-import { createTestContainer, watchLock, type FakeLock } from '../../../support/fakes.ts'
+import { beforeNextLock, createTestContainer, watchLock, type FakeLock } from '../../../support/fakes.ts'
 
 describe('systemLogService', () => {
     let cradle: Cradle
@@ -231,6 +231,66 @@ describe('systemLogService', () => {
             vi.spyOn(cradle.logSheet, 'deleteRows').mockImplementation(() => { throw new Error('실패') })
             expect(() => write('가')).not.toThrow()
             expect(messages('2026-12-24')).toEqual(['가'])
+        })
+    })
+
+    describe('한 번만 적는 로그', () => {
+        function warnOnce(...messages: string[]): void {
+            messages.forEach((message) => logger.warnOnce(message))
+            service.save('GET /me')
+        }
+        const writes = () => [vi.spyOn(cradle.logSheet, 'append'), vi.spyOn(cradle.logSheet, 'updateRow')]
+
+        it('이미 적혀 있으면 잠금을 걸지 않고 시트에 쓰지 않는다', () => {
+            warnOnce('가', '나')
+            const spies = writes()
+            const count = (cradle.lock as FakeLock).count
+
+            warnOnce('가')
+            warnOnce('나', '가')
+
+            expect(messages('2026-12-24')).toEqual(['나', '가'])
+            expect((cradle.lock as FakeLock).count).toBe(count)
+            spies.forEach((spy) => expect(spy).not.toHaveBeenCalled())
+        })
+
+        it('새 내용과 다른 로그는 적고, 이미 있는 것만 뺀다', () => {
+            warnOnce('가')
+            logger.info('로그인')
+
+            warnOnce('가', '나')
+            write('로그인')
+
+            expect(messages('2026-12-24').reverse()).toEqual(['가', '로그인', '나', '로그인'])
+        })
+
+        it('내용이 같아도 warn은 모두 남긴다', () => {
+            logger.warn('가')
+            service.save('GET /me')
+            logger.warn('가')
+            service.save('GET /me')
+
+            expect(messages('2026-12-24')).toEqual(['가', '가'])
+        })
+
+        it('날짜나 셀이 바뀌면 다시 적는다', () => {
+            warnOnce('가')
+            now = new Date('2026-12-25T05:03:21Z')
+            warnOnce('가')
+            expect(messages('2026-12-25')).toEqual(['가'])
+
+            cradle.logSheet.append({ 날짜: '2026-12-25', 순번: '2', 로그: '[]' })
+            warnOnce('가')
+            expect(messages('2026-12-25')).toEqual(['가', '가'])
+        })
+
+        it('잠금을 기다리는 동안 다른 요청이 적었으면 쓰지 않는다', () => {
+            write('첫 로그')
+            beforeNextLock(cradle.lock, () => warnOnce('가'))
+
+            warnOnce('가')
+
+            expect(messages('2026-12-24')).toEqual(['가', '첫 로그'])
         })
     })
 })

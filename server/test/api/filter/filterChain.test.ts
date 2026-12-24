@@ -115,7 +115,7 @@ describe('runFilterChain', () => {
             status: 404,
             data: { code: 'NOT_FOUND', message: '없는 API입니다: GET /items' },
         })
-        expect(calls).toEqual(['공통 앞'])
+        expect(calls).toEqual(['공통 앞', '공통 뒤'])
     })
 
     it('필터가 context에 담은 계정을 controller가 받고, 다음 요청에는 남지 않는다', () => {
@@ -140,5 +140,39 @@ describe('runFilterChain', () => {
         runFilterChain({ method: 'GET', url: '/public' }, config)
 
         expect(received).toEqual([account, null])
+    })
+
+    it.each([
+        ['controller의 403', { 'GET /items': () => { throw new ForbiddenError('막힘') } }, 403],
+        ['없는 라우트', {}, 404],
+        ['예상하지 못한 에러', { 'GET /items': () => { throw new Error('버그') } }, 500],
+    ])('공통 필터는 에러를 바꾼 최종 응답을 받고, 에러는 한 번만 기록한다 (%s)', (_name, routes, status) => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const received: number[] = []
+        const config = createConfig({
+            commonFilters: [(_request, _context, next) => {
+                const response = next()
+                received.push(response.status)
+                return response
+            }],
+            routes: routes as FilterConfig['routes'],
+        })
+
+        expect(runFilterChain(request, config).status).toBe(status)
+        expect(received).toEqual([status])
+        expect(error).toHaveBeenCalledTimes(status === 500 ? 1 : 0)
+        error.mockRestore()
+    })
+
+    it('공통 필터가 next 뒤에 낸 에러도 에러 응답으로 바꾼다', () => {
+        const config = createConfig({
+            commonFilters: [(_request, _context, next) => {
+                next()
+                throw new ForbiddenError('뒤에서 막힘')
+            }],
+            routes: { 'GET /items': ok },
+        })
+
+        expect(runFilterChain(request, config)).toEqual({ status: 403, data: { code: 'FORBIDDEN', message: '뒤에서 막힘' } })
     })
 })

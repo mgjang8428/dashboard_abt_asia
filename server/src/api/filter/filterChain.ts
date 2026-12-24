@@ -24,8 +24,15 @@ export function runFilterChain(request: ApiRequest, config: FilterConfig): ApiRe
 /** 필터와 controller를 실행하고, 에러가 나면 에러 응답으로 바꾼다. */
 function respond(request: ApiRequest, config: FilterConfig): ApiResponse {
     const context: RequestContext = { account: null }
+    // 공통 필터가 최종 응답을 받도록, 라우트 찾기부터 controller까지의 에러는 안쪽에서 바꾼다
+    const last = () => toResponse(() => dispatch(request, context, config))
+    // 바깥에서는 공통 필터에서 난 에러를 바꾼다
+    return toResponse(() => runFilters(config.commonFilters, request, context, last))
+}
+
+function toResponse(task: () => ApiResponse): ApiResponse {
     try {
-        return runFilters(config.commonFilters, request, context, () => dispatch(request, context, config))
+        return task()
     } catch (error) {
         return handleError(error)
     }

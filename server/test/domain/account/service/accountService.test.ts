@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DomainError } from '../../../../src/common/errors.ts'
 import type { AccountService } from '../../../../src/domain/account/service/accountService.ts'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import { ACCOUNT_COLUMNS } from '../../../../src/domain/account/repository/mapper/accountMapper.ts'
 import { toAccountResult, type AccountResult } from '../../../../src/domain/account/dto/accountDto.ts'
 import type { EmployeeService } from '../../../../src/domain/employee/service/employeeService.ts'
-import { createAccount, createTestContainer, insertEmployee, watchLock, type fakeLock } from '../../../support/fakes.ts'
+import type { Cradle } from '../../../../src/config/container.ts'
+import { createAccount, createTestContainer, insertEmployee, takeLogs, watchLock, type fakeLock } from '../../../support/fakes.ts'
 
 describe('accountService', () => {
     /** 삭제된 행을 포함한 시트의 모든 행. */
@@ -267,6 +268,90 @@ describe('accountService', () => {
 
         it('없는 번호면 에러가 난다', () => {
             expect(() => service.softDelete(99)).toThrow('계정이 없습니다: 99')
+        })
+    })
+
+    describe('로그', () => {
+        let cradle: Cradle
+        let users: AccountService
+        let adminId: number
+        let userId: number
+        const profile = { name: '새사람', email: 'new@example.com', corporation: '새법인', team: '새팀', part: '새파트' }
+
+        beforeEach(() => {
+            for (const method of ['info', 'warn'] as const) {
+                vi.spyOn(console, method).mockImplementation(() => {})
+            }
+            cradle = createTestContainer().cradle
+            users = cradle.accountService
+            adminId = createAccount(cradle, 'admin@example.com', 1).account_id
+            userId = users.createCustomUser({ ...profile, role_id: 4, requester_id: adminId }).account.account_id
+        })
+
+        const update = (change: Partial<typeof profile>) =>
+            users.updateCustomUser({ ...profile, ...change, account_id: userId, requester_id: adminId })
+
+        it('등록은 계정 번호만 적는다', () => {
+            expect(takeLogs(cradle)).toEqual([['INFO', `사용자 등록: 계정 ${userId}번`]])
+        })
+
+        it.each([
+            [{ name: '다른이름', team: '다른팀' }, '성명, 팀'],
+            [{ email: 'other@example.com' }, '메일'],
+            [{ corporation: '다른법인', part: '' }, '법인명, 파트'],
+        ])('수정은 바뀐 항목의 이름만 적는다 (%j)', (change, names) => {
+            cradle.logger.take()
+
+            update(change)
+
+            expect(takeLogs(cradle)).toEqual([['INFO', `사용자 수정: 계정 ${userId}번, ${names}`]])
+        })
+
+        it('상태와 권한은 이전 값과 새 값을 적고, 삭제는 계정 번호만 적는다', () => {
+            cradle.logger.take()
+
+            users.changeStatus({ account_id: userId, status: 'BLOCKED', requester_id: adminId })
+            users.changeStatus({ account_id: userId, status: 'ACTIVE', requester_id: adminId })
+            users.changeRole({ account_id: userId, role_id: 3, requester_id: adminId })
+            users.softDeleteCustomUser({ account_id: userId, requester_id: adminId })
+
+            expect(takeLogs(cradle)).toEqual([
+                ['INFO', `상태 변경: 계정 ${userId}번, 활성 → 차단`],
+                ['INFO', `상태 변경: 계정 ${userId}번, 차단 → 활성`],
+                ['INFO', `권한 변경: 계정 ${userId}번, 일반 → 면접관`],
+                ['INFO', `사용자 삭제: 계정 ${userId}번`],
+            ])
+        })
+
+        it('값이 바뀌지 않으면 남기지 않는다', () => {
+            cradle.logger.take()
+
+            update({ name: ' 새사람 ', email: 'NEW@example.com' })
+            users.changeStatus({ account_id: userId, status: 'ACTIVE', requester_id: adminId })
+            users.changeRole({ account_id: userId, role_id: 4, requester_id: adminId })
+
+            expect(takeLogs(cradle)).toEqual([])
+        })
+
+        it('저장에 실패하면 남기지 않는다', () => {
+            vi.spyOn(cradle.accountSheet, 'update').mockImplementation(() => { throw new Error('저장 실패') })
+            vi.spyOn(cradle.accountSheet, 'insert').mockImplementation(() => { throw new Error('저장 실패') })
+            cradle.logger.take()
+
+            expect(() => users.createCustomUser({ ...profile, email: 'x@example.com', role_id: 4, requester_id: adminId })).toThrow('저장 실패')
+            // 직원 탭은 저장되고 계정 탭 저장만 실패한다
+            expect(() => update({ name: '다른이름', email: 'other@example.com' })).toThrow('저장 실패')
+            expect(() => users.changeStatus({ account_id: userId, status: 'BLOCKED', requester_id: adminId })).toThrow('저장 실패')
+            expect(() => users.changeRole({ account_id: userId, role_id: 3, requester_id: adminId })).toThrow('저장 실패')
+            expect(() => users.softDeleteCustomUser({ account_id: userId, requester_id: adminId })).toThrow('저장 실패')
+            expect(takeLogs(cradle)).toEqual([])
+        })
+
+        it('잠금 안에서 관리자가 아니게 된 요청은 WARN 하나를 남긴다', () => {
+            cradle.logger.take()
+
+            expect(() => users.changeStatus({ account_id: adminId, status: 'BLOCKED', requester_id: userId })).toThrow('관리자만')
+            expect(takeLogs(cradle)).toEqual([['WARN', '관리자 API 접근 거부']])
         })
     })
 })

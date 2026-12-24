@@ -215,6 +215,17 @@ export function writeStatus({ accountSheet }: Cradle, accountId: number, status:
     accountSheet.update(ACCOUNT_COLUMNS.account_id, { ...row.record, [ACCOUNT_COLUMNS.status]: status })
 }
 
+/** 아직 저장하지 않은 로그를 [레벨, 내용]으로 꺼낸다. */
+export function takeLogs({ logger }: Cradle): [string, string][] {
+    return logger.take().map(({ level, message }) => [level, message])
+}
+
+/** 시트에 저장된 로그를 오래된 것부터 [레벨, 내용]으로 읽는다. */
+export function savedLogs({ logSheet }: Cradle): [string, string][] {
+    return logSheet.read().rows.flatMap(({ record }) =>
+        (JSON.parse(record.로그) as { level: string, message: string }[]).map(({ level, message }): [string, string] => [level, message]))
+}
+
 /** 실제 컨테이너에서 시트, 잠금, 시계, Google, 토큰 저장·생성만 가짜로 바꾼 것. */
 export function createTestContainer() {
     return registerFakes(createAppContainer())

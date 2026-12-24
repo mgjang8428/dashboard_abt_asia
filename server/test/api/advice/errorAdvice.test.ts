@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { handleError } from '../../../src/api/advice/errorAdvice.ts'
-import { DomainError, ForbiddenError, NotFoundError, UnauthenticatedError } from '../../../src/common/errors.ts'
+import { ConfigError, DomainError, ForbiddenError, NotFoundError, UnauthenticatedError } from '../../../src/common/errors.ts'
+import { InvalidCellError } from '../../../src/common/sheet/sheetFormat.ts'
+import { container } from '../../../src/config/container.ts'
+import { takeLogs } from '../../support/fakes.ts'
 
 describe('handleError', () => {
     afterEach(() => vi.restoreAllMocks())
@@ -25,6 +28,34 @@ describe('handleError', () => {
             })
             expect(log).toHaveBeenCalledOnce()
             expect(log.mock.calls[0][0]).toContain('abc')
+        },
+    )
+
+    it.each([
+        [new ConfigError("정제 스프레드시트에 '직원' 탭이 없습니다"), "정제 스프레드시트에 '직원' 탭이 없습니다"],
+        [new InvalidCellError('직원_id', 'fred@example.com'), '직원_id 값이 숫자가 아닙니다'],
+        [new Error('Document secret-id is missing'), '예상하지 못한 오류(Error). 자세한 내용은 GAS 실행 기록에 있습니다'],
+        [new SyntaxError('"secret-token" is not valid JSON'), '예상하지 못한 오류(SyntaxError). 자세한 내용은 GAS 실행 기록에 있습니다'],
+        ['fred@example.com', '예상하지 못한 오류(string). 자세한 내용은 GAS 실행 기록에 있습니다'],
+    ])('500은 값이 섞이지 않는 내용으로 ERROR를 남긴다 (%s)', (error, message) => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        container.cradle.logger.take()
+
+        handleError(error)
+
+        expect(takeLogs(container.cradle)).toEqual([['ERROR', message]])
+        // 전체 내용은 GAS 실행 기록에 남는다
+        expect(log).toHaveBeenCalledWith(error instanceof Error ? error.stack : error)
+    })
+
+    it.each([new DomainError('가'), new UnauthenticatedError(), new ForbiddenError('나'), new NotFoundError('다')])(
+        '%s는 로그를 남기지 않는다',
+        (error) => {
+            container.cradle.logger.take()
+
+            handleError(error)
+
+            expect(takeLogs(container.cradle)).toEqual([])
         },
     )
 })
