@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { useAuthStore } from '../../../src/auth/viewmodel/authStore.ts'
-import { getBoard, getPostings, type Board, type PostingListItem } from '../../../src/recruit/model/postingApi.ts'
+import { getBoard, getPostingBody, getPostings, type Board, type PostingListItem } from '../../../src/recruit/model/postingApi.ts'
 import { useRecruitStore } from '../../../src/recruit/viewmodel/recruitStore.ts'
 
 vi.mock('../../../src/recruit/model/postingApi.ts')
@@ -39,6 +39,7 @@ describe('recruitStore', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(getPostings).mockResolvedValue([posting('A'), posting('B'), posting('C', false)])
     vi.mocked(getBoard).mockImplementation(async (postingId) => board(postingId))
+    vi.mocked(getPostingBody).mockImplementation(async (postingId) => `<p>${postingId}</p>`)
     state().reset()
   })
 
@@ -60,7 +61,7 @@ describe('recruitStore', () => {
     expect(state()).toMatchObject({ listState: 'ready', boardState: 'ready', expandedId: 'B', board: board('B') })
   })
 
-  it('볼 수 있는 공고가 없으면 아무것도 펼치지 않는다', async () => {
+  it('볼 수 있는 공고가 없으면 처음에는 모두 접어 둔다', async () => {
     vi.mocked(getPostings).mockResolvedValue([posting('C', false)])
 
     await state().open()
@@ -76,6 +77,90 @@ describe('recruitStore', () => {
 
     expect(getBoard).toHaveBeenCalledTimes(1)
     expect(state()).toMatchObject({ expandedId: 'C', boardState: 'idle', board: null })
+  })
+
+  it('볼 수 없는 공고를 펼치면 보드 없이 본문을 바로 불러오고, 다시 누르면 지운다', async () => {
+    vi.mocked(getPostings).mockResolvedValue([posting('C', false)])
+    await state().open()
+    expect(getPostingBody).not.toHaveBeenCalled()
+
+    await state().togglePosting('C')
+    expect(state()).toMatchObject({ expandedId: 'C', bodyState: 'ready', bodyHtml: '<p>C</p>' })
+
+    await state().togglePosting('C')
+    expect(state()).toMatchObject({ expandedId: null, bodyState: 'idle', bodyHtml: null })
+    expect(getBoard).not.toHaveBeenCalled()
+  })
+
+  it('볼 수 없는 공고만 있어도 펼친 공고는 새로고침 뒤에 그대로이고 본문을 다시 불러온다', async () => {
+    vi.mocked(getPostings).mockResolvedValue([posting('C', false), posting('D', false)])
+    await state().open()
+    await state().togglePosting('D')
+
+    await state().open()
+
+    expect(state()).toMatchObject({ expandedId: 'D', bodyHtml: '<p>D</p>' })
+    expect(getPostingBody).toHaveBeenCalledTimes(2)
+  })
+
+  it('볼 수 있는 공고의 본문은 열 때만 불러오고, 닫으면 지운다', async () => {
+    await state().open()
+    expect(getPostingBody).not.toHaveBeenCalled()
+
+    await state().toggleBody()
+    expect(state()).toMatchObject({ bodyOpen: true, bodyState: 'ready', bodyHtml: '<p>A</p>', boardState: 'ready' })
+
+    await state().toggleBody()
+    expect(state()).toMatchObject({ bodyOpen: false, bodyState: 'idle', bodyHtml: null })
+    expect(getPostingBody).toHaveBeenCalledExactlyOnceWith('A')
+  })
+
+  it('새로고침하면 열려 있는 본문을 다시 불러오고, 다른 공고를 펼치면 닫힌 채로 시작한다', async () => {
+    await state().open()
+    await state().toggleBody()
+
+    await state().open()
+    expect(getPostingBody).toHaveBeenCalledTimes(2)
+    expect(state()).toMatchObject({ bodyOpen: true, bodyHtml: '<p>A</p>' })
+
+    await state().togglePosting('B')
+    expect(state()).toMatchObject({ bodyOpen: false, bodyHtml: null })
+    expect(getPostingBody).toHaveBeenCalledTimes(2)
+  })
+
+  it('화면을 떠나면 본문을 지우고 닫는다', async () => {
+    await state().open()
+    await state().toggleBody()
+
+    state().leave()
+
+    expect(state()).toMatchObject({ bodyOpen: false, bodyState: 'idle', bodyHtml: null })
+  })
+
+  it.each(['성공', '실패'])('다른 공고로 바꾼 뒤 늦게 온 이전 본문은 %s해도 버린다', async (result) => {
+    vi.mocked(getPostings).mockResolvedValue([posting('C', false), posting('D', false)])
+    await state().open()
+    const slow = deferred<string>()
+    vi.mocked(getPostingBody).mockReturnValueOnce(slow.promise)
+
+    const first = state().togglePosting('C')
+    await state().togglePosting('D')
+    if (result === '성공') slow.resolve('<p>이전</p>')
+    else slow.reject(new ApiError(403, 'CODE', '이전 거부'))
+    await first
+
+    expect(state()).toMatchObject({ expandedId: 'D', bodyState: 'ready', bodyError: null, bodyHtml: '<p>D</p>' })
+  })
+
+  it('본문을 불러오지 못하면 이유를 남기고, 다시 시도할 수 있다', async () => {
+    vi.mocked(getPostingBody).mockRejectedValueOnce(new ApiError(403, 'CODE', '공고를 볼 권한이 없습니다'))
+    await state().open()
+
+    await state().toggleBody()
+    expect(state()).toMatchObject({ bodyState: 'error', bodyError: '공고를 볼 권한이 없습니다', bodyHtml: null })
+
+    await state().loadBody()
+    expect(state()).toMatchObject({ bodyState: 'ready', bodyError: null, bodyHtml: '<p>A</p>' })
   })
 
   it('다른 공고를 펼치면 먼저 것은 접히고 선택과 보드를 바꾼다', async () => {

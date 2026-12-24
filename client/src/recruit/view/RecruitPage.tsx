@@ -7,7 +7,14 @@ function RecruitPage() {
     listState,
     listError,
     postings,
+    canViewAny,
     expandedId,
+    bodyOpen,
+    bodyState,
+    bodyError,
+    bodyHtml,
+    retryBody,
+    toggleBody,
     boardState,
     boardError,
     board,
@@ -58,6 +65,13 @@ function RecruitPage() {
           {expanded && (
             <PostingBoard
               posting={expanded}
+              canViewAny={canViewAny}
+              bodyOpen={bodyOpen}
+              bodyState={bodyState}
+              bodyError={bodyError}
+              bodyHtml={bodyHtml}
+              onRetryBody={retryBody}
+              onToggleBody={toggleBody}
               boardState={boardState}
               boardError={boardError}
               board={board}

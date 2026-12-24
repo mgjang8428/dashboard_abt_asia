@@ -42,10 +42,29 @@ describe('PostingList', () => {
     }
   })
 
-  it('볼 수 있는 공고가 하나도 없으면 펼칠 수 없고 링크를 보여준다', () => {
+  it('볼 수 있는 공고가 하나도 없어도 펼칠 수 있고, 처음에는 모두 접혀 있으며 링크와 공유를 보여준다', () => {
     const html = render([{ ...hidden, link: 'https://example.com/b' }])
 
-    expect(html).not.toContain('<button')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).not.toContain('펼친 내용')
     expect(html).toContain('href="https://example.com/b"')
+    expect(text(html)).toContain('공유')
+    expect(text(html)).not.toContain('서류')
+  })
+
+  it('모든 줄에 공유 버튼이 있고, 펼치는 버튼 안에 다른 버튼이나 링크가 없다', () => {
+    const html = render([posting, { ...hidden, link: 'https://example.com/b' }])
+
+    expect(html.match(/>공유<\/button>/g)).toHaveLength(2)
+    for (const [button] of html.matchAll(/<button.*?<\/button>/g)) {
+      expect(button.slice(1)).not.toMatch(/<button|<a /)
+    }
+  })
+
+  it.each([null, 'javascript:alert(1)'])('링크가 %s이면 공유 버튼을 막고 안내한다', (link) => {
+    const html = render([{ ...hidden, link }])
+
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>공유<\/button>/)
+    expect(text(html)).toContain('공고 링크가 없습니다')
   })
 })

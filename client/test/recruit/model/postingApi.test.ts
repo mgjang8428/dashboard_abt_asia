@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
-import { getBoard, getPostings } from '../../../src/recruit/model/postingApi.ts'
+import { getBoard, getPostingBody, getPostings } from '../../../src/recruit/model/postingApi.ts'
 
 vi.mock('../../../src/api/callServer.ts')
 
@@ -25,6 +25,15 @@ describe('postingApi', () => {
     await expect(getBoard('P-1')).resolves.toEqual({ applicants: [] })
     expect(callServer).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'GET', url: '/postings/board', params: { posting_id: 'P-1' } }),
+    )
+  })
+
+  it('본문은 posting_id를 params로 보내고 body_html을 받는다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { body_html: '<p>본문</p>' } })
+
+    await expect(getPostingBody('P-1')).resolves.toBe('<p>본문</p>')
+    expect(callServer).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'GET', url: '/postings/body', params: { posting_id: 'P-1' } }),
     )
   })
 

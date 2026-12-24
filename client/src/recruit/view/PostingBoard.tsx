@@ -3,11 +3,20 @@ import type { Applicant, PostingListItem } from '../model/postingApi.ts'
 import type { RecruitState } from '../viewmodel/recruitStore.ts'
 import ApplicantDetail from './ApplicantDetail.tsx'
 import ClosedApplicants from './ClosedApplicants.tsx'
+import PostingBody from './PostingBody.tsx'
 import PostingLink from './PostingLink.tsx'
 import StageBoard from './StageBoard.tsx'
 
 interface Props {
   posting: PostingListItem
+  /** 지원자를 볼 수 있는 공고가 하나라도 있는지. */
+  canViewAny: boolean
+  bodyOpen: boolean
+  bodyState: RecruitState['bodyState']
+  bodyError: string | null
+  bodyHtml: string | null
+  onRetryBody: () => void
+  onToggleBody: () => void
   boardState: RecruitState['boardState']
   boardError: string | null
   board: RecruitState['board']
@@ -22,6 +31,13 @@ interface Props {
 /** 공고를 펼쳤을 때의 내용. */
 function PostingBoard({
   posting,
+  canViewAny,
+  bodyOpen,
+  bodyState,
+  bodyError,
+  bodyHtml,
+  onRetryBody,
+  onToggleBody,
   boardState,
   boardError,
   board,
@@ -32,15 +48,33 @@ function PostingBoard({
   onRetry,
   onToggle,
 }: Props) {
+  const body = <PostingBody state={bodyState} error={bodyError} bodyHtml={bodyHtml} onRetry={onRetryBody} />
+
+  // 볼 수 없는 공고의 링크는 공고 줄에 있다. 일반처럼 볼 수 있는 공고가 없으면 초대 안내를 하지 않는다
+  if (!posting.can_view_applicants) {
+    return (
+      <>
+        {canViewAny && <p>초대받은 공고의 지원자만 볼 수 있습니다</p>}
+        {body}
+      </>
+    )
+  }
+
   return (
     <>
-      {posting.link && (
-        <div>
-          <PostingLink link={posting.link} />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onToggleBody}
+          aria-expanded={bodyOpen}
+          className="border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 aria-expanded:bg-gray-100"
+        >
+          공고 내용
+        </button>
+        <PostingLink link={posting.link} />
+      </div>
 
-      {!posting.can_view_applicants && <p>초대받은 공고의 지원자만 볼 수 있습니다</p>}
+      {bodyOpen && body}
 
       {boardState === 'loading' && <p className="text-sm text-gray-500">불러오는 중</p>}
 

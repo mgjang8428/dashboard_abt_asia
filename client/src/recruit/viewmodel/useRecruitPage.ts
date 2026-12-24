@@ -12,6 +12,10 @@ export function useRecruitPage() {
   const boardError = useRecruitStore((s) => s.boardError)
   const board = useRecruitStore((s) => s.board)
   const selectedId = useRecruitStore((s) => s.selectedId)
+  const bodyOpen = useRecruitStore((s) => s.bodyOpen)
+  const bodyState = useRecruitStore((s) => s.bodyState)
+  const bodyError = useRecruitStore((s) => s.bodyError)
+  const bodyHtml = useRecruitStore((s) => s.bodyHtml)
 
   useEffect(() => {
     void useRecruitStore.getState().open()
@@ -22,7 +26,13 @@ export function useRecruitPage() {
     listState,
     listError,
     postings,
+    /** 지원자를 볼 수 있는 공고가 하나라도 있는지. */
+    canViewAny: postings.some((posting) => posting.can_view_applicants),
     expandedId,
+    bodyOpen,
+    bodyState,
+    bodyError,
+    bodyHtml,
     boardState,
     boardError,
     board,
@@ -32,6 +42,8 @@ export function useRecruitPage() {
     selected: board?.applicants.find((applicant) => applicant.applicant_id === selectedId),
     refresh: () => void useRecruitStore.getState().open(),
     retryBoard: () => void useRecruitStore.getState().loadBoard(),
+    retryBody: () => void useRecruitStore.getState().loadBody(),
+    toggleBody: () => void useRecruitStore.getState().toggleBody(),
     togglePosting: (postingId: string) => void useRecruitStore.getState().togglePosting(postingId),
     toggleApplicant: (applicantId: number) => useRecruitStore.getState().toggleApplicant(applicantId),
   }

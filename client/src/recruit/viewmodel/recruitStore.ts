@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { ApiError } from '../../api/apiError.ts'
 import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
-import { getBoard, getPostings, type Board, type PostingListItem } from '../model/postingApi.ts'
+import { getBoard, getPostingBody, getPostings, type Board, type PostingListItem } from '../model/postingApi.ts'
 
 export interface RecruitState {
   listState: 'loading' | 'error' | 'ready'
@@ -17,10 +17,19 @@ export interface RecruitState {
   board: Board | null
   /** 상세 패널에 보여줄 지원자. */
   selectedId: number | null
-  /** 화면을 열 때 공고 목록과 펼친 공고의 보드를 불러온다. 새로고침에도 쓴다. */
+  /** 지원자를 볼 수 있는 공고에서 공고 내용을 열었는지. 볼 수 없는 공고는 펼치면 바로 보인다. */
+  bodyOpen: boolean
+  bodyState: 'idle' | 'loading' | 'error' | 'ready'
+  bodyError: string | null
+  bodyHtml: string | null
+  /** 화면을 열 때 공고 목록과 펼친 공고의 내용을 불러온다. 새로고침에도 쓴다. */
   open: () => Promise<void>
   /** 펼친 공고의 보드를 불러온다. 볼 수 없는 공고면 부르지 않는다. */
   loadBoard: () => Promise<void>
+  /** 펼친 공고의 본문을 불러온다. 보여주지 않을 때는 부르지 않는다. */
+  loadBody: () => Promise<void>
+  /** 공고 내용을 열고 닫는다. */
+  toggleBody: () => Promise<void>
   /** 공고를 펼치고 먼저 것은 접는다. 펼친 공고를 다시 고르면 접는다. */
   togglePosting: (postingId: string) => Promise<void>
   /** 같은 카드를 다시 고르면 닫는다. */
@@ -45,12 +54,14 @@ function withoutCounts(postings: PostingListItem[], postingId: string): PostingL
 }
 
 const emptyBoard = { boardState: 'idle', boardError: null, board: null, selectedId: null } as const
+const emptyBody = { bodyState: 'idle', bodyError: null, bodyHtml: null } as const
 
 /** 채용 공고 화면의 상태와 동작. 화면을 떠나도 펼친 상태를 유지하려고 하나만 둔다. */
 export const useRecruitStore = create<RecruitState>()((set, get) => {
   // 늦게 온 이전 응답을 버리려고 요청마다 번호를 매긴다
   let listRequest = 0
   let boardRequest = 0
+  let bodyRequest = 0
 
   return {
     listState: 'loading',
@@ -58,28 +69,31 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     postings: [],
     expandedId: null,
     collapsedAll: false,
+    bodyOpen: false,
     ...emptyBoard,
+    ...emptyBody,
 
     async open() {
       const request = ++listRequest
       boardRequest++
-      set({ listState: 'loading', listError: null, postings: [], ...emptyBoard })
+      bodyRequest++
+      set({ listState: 'loading', listError: null, postings: [], ...emptyBoard, ...emptyBody })
       try {
         const postings = await getPostings()
         if (request !== listRequest) return
         const { expandedId, collapsedAll } = get()
         const first = postings.find((posting) => posting.can_view_applicants)
-        // 볼 수 있는 공고가 하나도 없으면 펼칠 수 없다
-        const opened =
-          first && !collapsedAll ? (postings.find((posting) => posting.posting_id === expandedId) ?? first) : undefined
-        set({ listState: 'ready', postings, expandedId: opened?.posting_id ?? null })
+        // 처음에는 볼 수 있는 맨 위 공고를 펼치고, 없으면 모두 접어 둔다
+        const opened = collapsedAll ? undefined : (postings.find((posting) => posting.posting_id === expandedId) ?? first)
+        const openedId = opened?.posting_id ?? null
+        set({ listState: 'ready', postings, expandedId: openedId, ...(openedId !== expandedId && { bodyOpen: false }) })
       } catch (error) {
         if (request !== listRequest) return
         console.error(error)
         set({ listState: 'error', listError: reason(error, '공고를 불러오지 못했습니다') })
         return
       }
-      await get().loadBoard()
+      await Promise.all([get().loadBoard(), get().loadBody()])
     },
 
     async loadBoard() {
@@ -105,10 +119,33 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
       }
     },
 
+    async loadBody() {
+      const { postings, expandedId, bodyOpen } = get()
+      const request = ++bodyRequest
+      set(emptyBody)
+      const posting = postings.find((item) => item.posting_id === expandedId)
+      if (!posting || (posting.can_view_applicants && !bodyOpen)) return
+      set({ bodyState: 'loading' })
+      try {
+        const bodyHtml = await getPostingBody(posting.posting_id)
+        if (request !== bodyRequest) return
+        set({ bodyState: 'ready', bodyHtml })
+      } catch (error) {
+        if (request !== bodyRequest) return
+        console.error(error)
+        set({ bodyState: 'error', bodyError: reason(error, '공고 내용을 불러오지 못했습니다') })
+      }
+    },
+
+    async toggleBody() {
+      set({ bodyOpen: !get().bodyOpen })
+      await get().loadBody()
+    },
+
     async togglePosting(postingId) {
       const collapse = postingId === get().expandedId
-      set({ expandedId: collapse ? null : postingId, collapsedAll: collapse })
-      await get().loadBoard()
+      set({ expandedId: collapse ? null : postingId, collapsedAll: collapse, bodyOpen: false })
+      await Promise.all([get().loadBoard(), get().loadBody()])
     },
 
     toggleApplicant(applicantId) {
@@ -118,7 +155,8 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     leave() {
       listRequest++
       boardRequest++
-      set({ listState: 'loading', listError: null, postings: [], ...emptyBoard })
+      bodyRequest++
+      set({ listState: 'loading', listError: null, postings: [], bodyOpen: false, ...emptyBoard, ...emptyBody })
     },
 
     reset() {
