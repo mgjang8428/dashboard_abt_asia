@@ -8,7 +8,7 @@
 | 0002 | [로그인](0002_login.md) | Google 로그인, 토큰, 필터 체인, 로그인 화면 | 구현 완료 | 2026-12-23 | `feature-fin/login` |
 | 0003 | [직원 수동 동기화와 관리자 화면](0003_employee-sync.md) | 관리자가 직원 동기화를 실행하고 로그를 확인 | 초안 (승인 대기) | | `feature/employee-sync` (제안) |
 | 0004 | [사용자 관리](0004_admin-user-manage.md) | 관리자가 직원과 임의 사용자의 접근·권한을 관리. **0003보다 먼저 구현** | 구현 완료 | 2026-12-24 | `feature-fin/admin-user-manage` |
-| 0005 | [시스템 로그와 시스템 설정](0005_system-log.md) | server 로그를 날짜별로 저장해 레벨별로 보고, `DEBUG`·`INFO` 기록을 켜고 끔 | 승인 | 2026-12-24 | `feature/system-log` |
+| 0005 | [시스템 로그와 시스템 설정](0005_system-log.md) | server 로그를 날짜별로 저장해 레벨별로 보고, `DEBUG`·`INFO` 기록을 켜고 끔 | 구현 완료 | 2026-12-24 | `feature/system-log` |
 
 ## 예정
 
