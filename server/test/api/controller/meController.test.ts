@@ -32,6 +32,7 @@ describe('meController', () => {
             status: 200,
             data: {
                 email: 'fred@example.com',
+                is_admin: false,
                 employee: { name: '프레드', corporation: '법인', team: '팀', part: '파트' },
             },
         })
@@ -41,7 +42,15 @@ describe('meController', () => {
         container.cradle.employeeService.softDelete(employeeId)
 
         expect(serverApi({ method: 'GET', url: '/me', token }))
-            .toEqual({ status: 200, data: { email: 'fred@example.com', employee: null } })
+            .toEqual({ status: 200, data: { email: 'fred@example.com', is_admin: false, employee: null } })
+    })
+
+    it('관리자면 is_admin이 true다', () => {
+        const { accountService, sessionService } = container.cradle
+        const admin = accountService.create({ employee_id: createEmployee('관리자'), email: 'admin@example.com', role_id: 1 })
+
+        expect(serverApi({ method: 'GET', url: '/me', token: sessionService.create(admin.account_id).accessToken }))
+            .toMatchObject({ status: 200, data: { email: 'admin@example.com', is_admin: true } })
     })
 
     it('로그인하지 않으면 401이다', () => {

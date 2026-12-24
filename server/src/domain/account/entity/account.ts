@@ -4,6 +4,9 @@ import type { Fields } from '../../../common/fields.ts'
 /** ACTIVE만 로그인할 수 있다. */
 export type AccountStatus = 'ACTIVE' | 'BLOCKED'
 
+/** 권한 탭에서 관리자의 번호. */
+const ADMIN_ROLE_ID = 1
+
 /** 새 계정을 만들 때 정하는 값. */
 type NewAccount = Pick<Account, 'employee_id' | 'email' | 'role_id'>
 
@@ -82,5 +85,10 @@ export class Account {
     /** 삭제되지 않은 계정인지 확인한다. */
     isActive(): boolean {
         return this.deleted_at === ''
+    }
+
+    /** 관리자인지 확인한다. */
+    isAdmin(): boolean {
+        return this.role_id === ADMIN_ROLE_ID
     }
 }

@@ -4,6 +4,7 @@ import { tokenStore, type Tokens } from '../../api/tokenStore.ts'
 /** 로그인한 사람의 정보. */
 export interface Me {
   email: string
+  is_admin: boolean
   /** 직원 정보가 삭제됐으면 null. */
   employee: {
     name: string

@@ -1,16 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Account } from '../../../../src/domain/account/entity/account.ts'
 import { DomainError } from '../../../../src/common/errors.ts'
 import type { AccountService } from '../../../../src/domain/account/service/accountService.ts'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import { ACCOUNT_COLUMNS } from '../../../../src/domain/account/repository/mapper/accountMapper.ts'
-import type { AccountResult } from '../../../../src/domain/account/dto/accountDto.ts'
+import { toAccountResult, type AccountResult } from '../../../../src/domain/account/dto/accountDto.ts'
 import type { EmployeeService } from '../../../../src/domain/employee/service/employeeService.ts'
 import { createAccount, createTestContainer, insertEmployee, watchLock, type fakeLock } from '../../../support/fakes.ts'
 
 describe('accountService', () => {
     /** 삭제된 행을 포함한 시트의 모든 행. */
-    let rows: () => Account[]
+    let rows: () => AccountResult[]
     let lock: ReturnType<typeof fakeLock>
     let service: AccountService
     let sheet: SheetClient
@@ -24,7 +23,7 @@ describe('accountService', () => {
         const container = createTestContainer()
         const { accountSheet, accountMapper } = container.cradle
         sheet = accountSheet
-        rows = () => accountSheet.read().rows.map((row) => accountMapper.toEntity(row.record))
+        rows = () => accountSheet.read().rows.map((row) => toAccountResult(accountMapper.toEntity(row.record)))
         lock = container.cradle.lock as ReturnType<typeof fakeLock>
         service = container.cradle.accountService
         employeeService = container.cradle.employeeService
@@ -43,6 +42,7 @@ describe('accountService', () => {
                 sub: '',
                 status: 'ACTIVE',
                 role_id: 4,
+                is_admin: false,
                 created_at: '2026-12-22T10:00:00+09:00',
                 updated_at: '2026-12-22T10:00:00+09:00',
                 deleted_at: '',

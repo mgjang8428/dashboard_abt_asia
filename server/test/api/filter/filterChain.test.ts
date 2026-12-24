@@ -111,7 +111,7 @@ describe('runFilterChain', () => {
 
     it('필터가 context에 담은 계정을 controller가 받고, 다음 요청에는 남지 않는다', () => {
         const account: AccountResult = {
-            account_id: 1, employee_id: 1, email: 'a@example.com', sub: '', status: 'ACTIVE', role_id: 4, created_at: '', updated_at: '', deleted_at: '',
+            account_id: 1, employee_id: 1, email: 'a@example.com', sub: '', status: 'ACTIVE', role_id: 4, is_admin: false, created_at: '', updated_at: '', deleted_at: '',
         }
         const received: unknown[] = []
         const read: Handler = (_request, context) => {

@@ -142,7 +142,7 @@ RefreshToken은 `<세션 키>.<비밀 값>` 형태다. 세션 키는 로그인�
 | POST | `/auth/login` | anonymous | `data: { code }` | `{ accessToken, refreshToken }` | 400, 401, 403 |
 | POST | `/auth/refresh` | anonymous | `data: { refreshToken }` | `{ accessToken, refreshToken }` | 400, 401 |
 | POST | `/auth/logout` | secure | 없음 | `null` | 401 |
-| GET | `/me` | secure | 없음 | `{ email, employee }` | 401 |
+| GET | `/me` | secure | 없음 | `{ email, is_admin, employee }` | 401 |
 
 - `ApiRequest`에 AccessToken을 담는 `token?: string`을 추가한다. client와 server의 타입을 함께 고친다.
 - `employee`는 직원 정보가 삭제됐으면 `null`이고, 있으면 `{ name, corporation, team, part }`이다. 번호와 `sub`는 보내지 않는다.
@@ -270,3 +270,4 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
 | 2026-12-23 | 세션 토큰 하나를 AccessToken(캐시, 30분)과 RefreshToken(Sheets, 12시간)으로 나눔. 갱신 API와 `sessions` 탭 추가. client는 Zustand로 보관 | 캐시가 일찍 지워져 로그아웃될 수 있는 문제를 해결하고, 일반적인 두 토큰 구조를 쓰기로 한 사용자 결정 |
 | 2026-12-23 | 회사 계정 로그인 확인을 완료 기준에서 "운영 전에 확인"으로 옮김 | 지금 확인할 회사 계정이 없음. 코드는 메일 도메인을 구분하지 않음 |
 | 2026-12-24 | 새 테이블 구조에 맞춤: `sessions` → `로그인_세션`, `차단` 계정 거부 추가, `GET /me`의 `user` → `employee`(영어 이름과 직책 제외) | 사용자가 정한 테이블 구조 |
+| 2026-12-24 | `GET /me`에 `is_admin` 추가 | 0004 사용자 관리에서 관리자를 구분하기 위해 |

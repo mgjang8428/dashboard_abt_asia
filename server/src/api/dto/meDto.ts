@@ -3,6 +3,7 @@ import type { EmployeeResult } from '../../domain/employee/dto/employeeDto.ts'
 
 export interface MeResponse {
     email: string
+    is_admin: boolean
     /** 직원 정보가 삭제됐으면 null. */
     employee: {
         name: string
@@ -16,6 +17,7 @@ export interface MeResponse {
 export function toMeResponse(account: AccountResult, employee: EmployeeResult | null): MeResponse {
     return {
         email: account.email,
+        is_admin: account.is_admin,
         employee: employee && {
             name: employee.name,
             corporation: employee.corporation,
