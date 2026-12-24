@@ -15,6 +15,8 @@ export interface CreateCustomUserCommand {
     corporation: string
     team: string
     part: string
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
 }
 
 export interface UpdateCustomUserCommand {
@@ -24,6 +26,8 @@ export interface UpdateCustomUserCommand {
     corporation: string
     team: string
     part: string
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
 }
 
 export interface DeleteCustomUserCommand {

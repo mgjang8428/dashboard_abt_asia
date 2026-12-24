@@ -75,6 +75,15 @@ export function fakeLock(): FakeLock {
     return lock
 }
 
+/** 다음에 잠금을 얻기 직전에 다른 요청이 먼저 끝난 상황을 만든다. */
+export function beforeNextLock(lock: Lock, other: () => void): void {
+    const run = lock.run
+    vi.spyOn(lock, 'run').mockImplementationOnce((task) => {
+        other()
+        return run(task)
+    })
+}
+
 /** 이후의 시트 접근마다 잠금 안이었는지 기록한다. */
 export function watchLock(sheet: SheetClient, lock: Lock) {
     const calls: { method: keyof SheetClient, locked: boolean }[] = []
@@ -167,8 +176,8 @@ export function insertEmployee({ employeeSheet, employeeMapper }: Cradle, name =
 }
 
 /** 새 직원과 그 직원의 계정을 만든다. */
-export function createAccount(cradle: Cradle, email: string): AccountResult {
-    return cradle.accountService.create({ employee_id: insertEmployee(cradle), email, role_id: 4 })
+export function createAccount(cradle: Cradle, email: string, roleId = 4): AccountResult {
+    return cradle.accountService.create({ employee_id: insertEmployee(cradle), email, role_id: roleId })
 }
 
 /** 시트에서 계정의 상태를 직접 바꾼다. */

@@ -31,14 +31,24 @@ describe('ScriptLock', () => {
         expect(calls).toEqual(['잠금', '안쪽1', '안쪽2', '바깥', '반영', '풀기'])
     })
 
-    it('에러가 나도 풀고, 다음에 다시 잠근다', () => {
+    it('에러가 난 뒤 반영까지 실패해도 원래 에러를 내고 잠금을 푼다', () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.stubGlobal('SpreadsheetApp', { flush: () => { throw new Error('반영 실패') } })
+
+        expect(() => lock.run(() => { throw new Error('작업 실패') })).toThrow('작업 실패')
+        expect(calls).toEqual(['잠금', '풀기'])
+        expect(log).toHaveBeenCalledOnce()
+        log.mockRestore()
+    })
+
+    it('에러가 나도 쓴 값을 반영한 뒤 풀고, 다음에 다시 잠근다', () => {
         const fail = () => lock.run(() => {
             throw new Error('실패')
         })
 
         expect(() => lock.run(fail)).toThrow('실패')
-        expect(calls).toEqual(['잠금', '풀기'])
+        expect(calls).toEqual(['잠금', '반영', '풀기'])
         lock.run(() => calls.push('작업'))
-        expect(calls.slice(2)).toEqual(['잠금', '작업', '반영', '풀기'])
+        expect(calls.slice(3)).toEqual(['잠금', '작업', '반영', '풀기'])
     })
 })

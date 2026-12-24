@@ -1,5 +1,5 @@
 import { formatDateTime } from '../../../common/dateTime.ts'
-import { DomainError } from '../../../common/errors.ts'
+import { DomainError, ForbiddenError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
 import { toInvalidRowsMessage } from '../../../common/sheet/rowReader.ts'
 import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
@@ -53,8 +53,8 @@ export class AccountService {
     }
 
     /** 임의 사용자의 직원과 계정을 함께 만든다. 잘못된 값이면 둘 다 만들지 않는다. */
-    createCustomUser({ email, role_id, ...profile }: CreateCustomUserCommand): UserResult {
-        return this.lock.run(() => {
+    createCustomUser({ email, role_id, requester_id, ...profile }: CreateCustomUserCommand): UserResult {
+        return this.runAsAdmin(requester_id, () => {
             // 직원만 남지 않도록 계정에 넣을 값을 먼저 모두 확인한다
             const normalizedEmail = Account.normalizeEmail(email)
             this.assertEmailUnique(normalizedEmail)
@@ -101,8 +101,8 @@ export class AccountService {
     }
 
     /** 임의 사용자의 정보를 바꾼다. 로그인한 적이 있으면 메일은 바꿀 수 없다. 바뀐 탭만 저장한다. */
-    updateCustomUser({ account_id, email, name, corporation, team, part }: UpdateCustomUserCommand): UserResult {
-        return this.lock.run(() => {
+    updateCustomUser({ account_id, email, name, corporation, team, part, requester_id }: UpdateCustomUserCommand): UserResult {
+        return this.runAsAdmin(requester_id, () => {
             const { account, employee } = this.getCustomUser(account_id)
             const emailChanged = account.changeEmail(email, this.timestamp())
             if (emailChanged) {
@@ -120,13 +120,13 @@ export class AccountService {
     /** 상태를 바꾼다. 자기 자신은 바꿀 수 없다. 이미 같은 상태면 저장하지 않는다. */
     changeStatus({ account_id, status, requester_id }: ChangeStatusCommand): UserResult {
         this.assertNotSelf(account_id, requester_id, '자기 자신의 상태는 바꿀 수 없습니다')
-        return this.changeUser(account_id, (account) => account.changeStatus(status, this.timestamp()))
+        return this.changeUser(account_id, requester_id, (account) => account.changeStatus(status, this.timestamp()))
     }
 
     /** 권한을 바꾼다. 자기 자신은 바꿀 수 없고, 없는 권한이면 에러를 낸다. 이미 같은 권한이면 저장하지 않는다. */
     changeRole({ account_id, role_id, requester_id }: ChangeRoleCommand): UserResult {
         this.assertNotSelf(account_id, requester_id, '자기 자신의 권한은 바꿀 수 없습니다')
-        return this.changeUser(account_id, (account) => {
+        return this.changeUser(account_id, requester_id, (account) => {
             this.assertRoleExists(role_id)
             return account.changeRole(role_id, this.timestamp())
         })
@@ -145,7 +145,7 @@ export class AccountService {
     /** 임의 사용자의 계정과 직원을 함께 소프트 삭제한다. 자기 자신은 삭제할 수 없다. */
     softDeleteCustomUser({ account_id, requester_id }: DeleteCustomUserCommand): void {
         this.assertNotSelf(account_id, requester_id, '자기 자신은 삭제할 수 없습니다')
-        this.lock.run(() => {
+        this.runAsAdmin(requester_id, () => {
             const { employee } = this.getCustomUser(account_id)
             // 도중에 끊겨도 접근은 막히도록 계정부터 삭제한다
             this.softDelete(account_id)
@@ -166,9 +166,23 @@ export class AccountService {
         })
     }
 
-    /** 삭제되지 않은 사용자의 계정을 바꾼다. change가 false를 반환하면 저장하지 않는다. */
-    private changeUser(accountId: number, change: (account: Account) => boolean): UserResult {
+    /**
+     * 잠금 안에서 요청한 사람이 아직 활성 관리자인지 다시 확인하고 실행한다.
+     * 잠금을 기다리는 동안 차단되거나 권한을 잃을 수 있다. 확인하지 않으면 두 관리자가 동시에 서로를 차단해 관리자가 아무도 없게 된다.
+     */
+    private runAsAdmin<T>(requesterId: number, task: () => T): T {
         return this.lock.run(() => {
+            const requester = this.accountRepository.findById(requesterId)
+            if (!requester || requester.status !== 'ACTIVE' || !requester.isAdmin()) {
+                throw new ForbiddenError('관리자만 사용할 수 있습니다')
+            }
+            return task()
+        })
+    }
+
+    /** 삭제되지 않은 사용자의 계정을 바꾼다. change가 false를 반환하면 저장하지 않는다. */
+    private changeUser(accountId: number, requesterId: number, change: (account: Account) => boolean): UserResult {
+        return this.runAsAdmin(requesterId, () => {
             const { account, employee } = this.getUser(accountId)
             if (change(account)) {
                 this.accountRepository.update(account)

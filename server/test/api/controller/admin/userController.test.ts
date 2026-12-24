@@ -4,7 +4,7 @@ import type { ApiResponse } from '../../../../src/api/types.ts'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import { container, type Cradle } from '../../../../src/config/container.ts'
 import { serverApi } from '../../../../src/main.ts'
-import { deleteRole, registerFakes, watchLock, type FakeLock } from '../../../support/fakes.ts'
+import { beforeNextLock, deleteRole, registerFakes, watchLock, type FakeLock } from '../../../support/fakes.ts'
 
 describe('userController', () => {
     let cradle: Cradle
@@ -296,6 +296,45 @@ describe('userController', () => {
         it.each([undefined, '2', 0, 1.5, null])('권한 번호의 형식이 잘못되면(%j) 400이다', (roleId) => {
             expect(put('/admin/users/role', { account_id: createUser('프레드'), role_id: roleId }).status).toBe(400)
         })
+    })
+
+    describe('저장을 기다리는 동안 다른 관리자가 먼저 바꿨을 때', () => {
+        const input = { name: '제인', email: 'jane@example.com', corporation: '', team: '', part: '' }
+        let otherId: number
+        let targetId: number
+
+        beforeEach(() => {
+            otherId = createUser('다른관리자', { roleId: 1 })
+            targetId = createUser('프레드')
+        })
+        afterEach(() => vi.restoreAllMocks())
+
+        const send: Record<string, () => ApiResponse> = {
+            등록: () => serverApi({ method: 'POST', url: '/admin/users', data: { ...input, role_id: 4 }, token }),
+            수정: () => put('/admin/users', { ...input, account_id: targetId }),
+            '상태 변경': () => put('/admin/users/status', { account_id: otherId, status: 'BLOCKED' }),
+            '권한 변경': () => put('/admin/users/role', { account_id: otherId, role_id: 4 }),
+            삭제: () => serverApi({ method: 'DELETE', url: '/admin/users', params: { account_id: String(otherId) }, token }),
+        }
+        const lose: Record<string, () => void> = {
+            차단: () => cradle.accountService.changeStatus({ account_id: adminId, status: 'BLOCKED', requester_id: otherId }),
+            '권한 내림': () => cradle.accountService.changeRole({ account_id: adminId, role_id: 4, requester_id: otherId }),
+            삭제: () => cradle.accountService.softDeleteCustomUser({ account_id: adminId, requester_id: otherId }),
+        }
+
+        it.each(Object.keys(send).flatMap((action) => Object.keys(lose).map((by) => [action, by])))(
+            '%s: 요청한 관리자가 그 사이 %s되면 403이고 아무것도 바꾸지 않는다', (action, by) => {
+                let after: unknown
+                beforeNextLock(cradle.lock, () => {
+                    lose[by]()
+                    after = sheets()
+                })
+
+                expect(send[action]().status).toBe(403)
+                expect(sheets()).toEqual(after)
+                expect(cradle.accountService.findById(otherId)).toMatchObject({ status: 'ACTIVE', is_admin: true })
+            },
+        )
     })
 
     describe('시트에 잘못된 행이 있을 때', () => {

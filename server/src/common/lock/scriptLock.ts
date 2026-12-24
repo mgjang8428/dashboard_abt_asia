@@ -23,9 +23,21 @@ export class ScriptLock implements Lock {
             // 다음 실행이 방금 쓴 값을 읽도록, 잠금을 풀기 전에 시트에 반영한다
             SpreadsheetApp.flush()
             return result
+        } catch (error) {
+            this.flushQuietly()
+            throw error
         } finally {
             this.locked = false
             lock.releaseLock()
+        }
+    }
+
+    /** 도중에 실패해도 그때까지 쓴 값을 시트에 반영한다. 반영에 실패해도 원래 에러를 가리지 않게 로그만 남긴다. */
+    private flushQuietly(): void {
+        try {
+            SpreadsheetApp.flush()
+        } catch (error) {
+            console.error(`시트 반영 실패: ${String(error)}`)
         }
     }
 }

@@ -14,8 +14,9 @@ import type { Handler } from '../../types.ts'
 
 /** 임의 사용자를 등록한다. */
 export const create: Handler = (request, context) => {
-    const user = container.cradle.accountService.createCustomUser(parseCreateUserRequest(request))
-    return { status: 200, data: toUserResponse(user, context.account!.account_id) }
+    const requesterId = context.account!.account_id
+    const command = { ...parseCreateUserRequest(request), requester_id: requesterId }
+    return { status: 200, data: toUserResponse(container.cradle.accountService.createCustomUser(command), requesterId) }
 }
 
 /** 직원과 임의 사용자, 고를 수 있는 권한을 모두 돌려준다. */
@@ -27,8 +28,9 @@ export const getAll: Handler = (_request, context) => {
 
 /** 임의 사용자의 정보를 바꾼다. */
 export const update: Handler = (request, context) => {
-    const user = container.cradle.accountService.updateCustomUser(parseUpdateUserRequest(request))
-    return { status: 200, data: toUserResponse(user, context.account!.account_id) }
+    const requesterId = context.account!.account_id
+    const command = { ...parseUpdateUserRequest(request), requester_id: requesterId }
+    return { status: 200, data: toUserResponse(container.cradle.accountService.updateCustomUser(command), requesterId) }
 }
 
 /** 활성으로 바꾸거나 차단한다. */

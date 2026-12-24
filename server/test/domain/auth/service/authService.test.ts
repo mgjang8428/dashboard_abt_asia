@@ -7,7 +7,7 @@ import type { AuthService } from '../../../../src/domain/auth/service/authServic
 import type { TokenResult } from '../../../../src/domain/auth/dto/authDto.ts'
 import type { SessionService } from '../../../../src/domain/auth/service/sessionService.ts'
 import type { Cradle } from '../../../../src/config/container.ts'
-import { createAccount, createTestContainer, writeStatus, type fakeGoogleOAuth } from '../../../support/fakes.ts'
+import { beforeNextLock, createAccount, createTestContainer, writeStatus, type fakeGoogleOAuth } from '../../../support/fakes.ts'
 
 describe('authService', () => {
     let cradle: Cradle
@@ -112,6 +112,22 @@ describe('authService', () => {
 
             expectRejected()
             expect(() => login()).toThrow('차단된 계정입니다: fred@example.com')
+            expect(accountService.findById(account.account_id)?.sub).toBe('')
+        })
+
+        it('첫 로그인을 저장하기 직전에 메일이 바뀌면 거부하고 sub를 저장하지 않는다', () => {
+            const admin = createAccount(cradle, 'admin@example.com', 1)
+            const command = { name: '새사람', email: 'new@example.com', corporation: '', team: '', part: '', requester_id: admin.account_id }
+            beforeNextLock(cradle.lock, () => accountService.updateCustomUser({ ...command, account_id: account.account_id }))
+
+            expect(() => login()).toThrow('등록되지 않은 계정입니다: fred@example.com')
+            expect(accountService.findById(account.account_id)).toMatchObject({ email: 'new@example.com', sub: '' })
+        })
+
+        it('첫 로그인을 저장하기 직전에 차단되면 거부하고 sub를 저장하지 않는다', () => {
+            beforeNextLock(cradle.lock, () => writeStatus(cradle, account.account_id, '차단'))
+
+            expect(() => login()).toThrow('차단된 계정입니다')
             expect(accountService.findById(account.account_id)?.sub).toBe('')
         })
 
