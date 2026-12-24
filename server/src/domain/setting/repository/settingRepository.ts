@@ -7,8 +7,8 @@ export interface SettingRepository {
     update(setting: SystemSetting): void
 }
 
-/** 엔티티의 값 이름 → 스크립트 속성 이름. */
-const PROPERTY_NAMES = { log_debug: 'LOG_DEBUG', log_info: 'LOG_INFO' } as const
+/** 엔티티의 값 이름 → 스크립트 속성 이름. 시스템 설정은 모두 SYS_SET_으로 시작한다. */
+const PROPERTY_NAMES = { log_debug: 'SYS_SET_LOG_DEBUG', log_info: 'SYS_SET_LOG_INFO' } as const
 
 /** 스크립트 속성에 저장하는 SettingRepository. 요청마다 읽으므로 시트보다 빠른 곳에 둔다. */
 export class PropertySettingRepository implements SettingRepository {
