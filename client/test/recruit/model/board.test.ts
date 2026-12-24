@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { cardDaysText, closedApplicants, roundText, toColumns, waitingFor } from '../../../src/recruit/model/board.ts'
+import {
+  cardDaysText,
+  closedApplicants,
+  overdueText,
+  postingCounts,
+  roundText,
+  toColumns,
+  waitingFor,
+} from '../../../src/recruit/model/board.ts'
 import type { Applicant, ApplicantStage } from '../../../src/recruit/model/postingApi.ts'
 
 function applicant(applicant_id: number, stage: ApplicantStage, fields: Partial<Applicant> = {}): Applicant {
@@ -68,6 +76,23 @@ describe('board', () => {
   it('차수는 2차부터 표시한다', () => {
     expect(roundText(applicant(1, 'INTERVIEW_REQUEST'))).toBeNull()
     expect(roundText(applicant(1, 'INTERVIEW_REQUEST', { interview_round: 2 }))).toBe('2차')
+  })
+
+  it('공고 줄의 인원 수는 칸 순서의 짧은 이름으로 나온다', () => {
+    const counts = { HIRED: 1, OFFER: 2, EVALUATION: 1, INTERVIEW_DONE: 1, INTERVIEW_REQUEST: 0, DOCUMENT: 2 }
+
+    const text = postingCounts(counts).map(({ label, count }) => `${label} ${count}`)
+
+    expect(text.join(' · ')).toBe('서류 2 · 면접요청 0 · 면접완료 1 · 평가 1 · 오퍼 2 · 입사 1')
+    expect(postingCounts(undefined)).toEqual([])
+  })
+
+  it.each([
+    [2, '오래 멈춤 2'],
+    [0, null],
+    [undefined, null],
+  ])('주황 개수가 %s이면 문구는 %s', (count, text) => {
+    expect(overdueText(count)).toBe(text)
   })
 
   it.each([

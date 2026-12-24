@@ -18,9 +18,23 @@ export interface Posting {
   link: string | null
 }
 
+/** 6칸에 있는 단계별 인원 수. */
+export interface StageCounts {
+  DOCUMENT: number
+  INTERVIEW_REQUEST: number
+  INTERVIEW_DONE: number
+  EVALUATION: number
+  OFFER: number
+  HIRED: number
+}
+
 export interface PostingListItem extends Posting {
   /** 이 사람이 보드를 볼 수 있는지. */
   can_view_applicants: boolean
+  /** 보드를 볼 수 있는 공고에만 있다. */
+  stage_counts?: StageCounts
+  /** 주황 카드 수. 보드를 볼 수 있는 공고에만 있다. */
+  overdue_count?: number
 }
 
 /** 지원자. 보는 사람에게 보내지 않는 값은 필드 자체가 없다. */
@@ -52,7 +66,7 @@ export interface Board {
   excluded_count?: number
 }
 
-/** 공고 목록. 보드를 볼 수 있는 공고가 먼저 온다. */
+/** 공고 목록. 서버가 정렬해 보낸다. */
 export async function getPostings(): Promise<PostingListItem[]> {
   return (await api.get<{ postings: PostingListItem[] }>('/postings')).data.postings
 }

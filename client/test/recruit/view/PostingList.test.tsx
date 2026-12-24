@@ -1,0 +1,51 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import type { PostingListItem } from '../../../src/recruit/model/postingApi.ts'
+import PostingList from '../../../src/recruit/view/PostingList.tsx'
+
+const posting: PostingListItem = {
+  posting_id: 'A',
+  title: '공고 A',
+  status: '진행',
+  link: 'https://example.com/a',
+  can_view_applicants: true,
+  stage_counts: { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, EVALUATION: 1, OFFER: 2, HIRED: 1 },
+  overdue_count: 2,
+}
+const hidden: PostingListItem = { posting_id: 'B', title: '공고 B', status: '마감', link: null, can_view_applicants: false }
+
+const render = (postings: PostingListItem[], expandedId: string | null = null) =>
+  renderToStaticMarkup(
+    <PostingList postings={postings} expandedId={expandedId} onToggle={() => {}}>
+      펼친 내용
+    </PostingList>,
+  )
+const text = (html: string) => html.replace(/<[^>]+>/g, '')
+
+describe('PostingList', () => {
+  it('줄에 단계별 인원 수와 주황 개수를 보여준다', () => {
+    expect(text(render([posting]))).toContain('서류 2면접요청 0면접완료 1평가 1오퍼 2입사 1오래 멈춤 2')
+  })
+
+  it('인원 수가 없는 공고에는 문구가 없고, 주황이 0이면 "오래 멈춤"이 없다', () => {
+    expect(text(render([posting, hidden]).split('<li')[2])).not.toContain('서류')
+    expect(render([{ ...posting, overdue_count: 0 }])).not.toContain('오래 멈춤')
+  })
+
+  it('펼친 줄만 aria-expanded가 true이고 내용이 있으며, aria-controls가 그 영역을 가리킨다', () => {
+    const html = render([posting, hidden], 'B')
+
+    expect(html.match(/aria-expanded="(true|false)"/g)).toEqual(['aria-expanded="false"', 'aria-expanded="true"'])
+    expect(html.match(/펼친 내용/g)).toHaveLength(1)
+    for (const [, id] of html.matchAll(/aria-controls="([^"]+)"/g)) {
+      expect(html).toContain(`id="${id}"`)
+    }
+  })
+
+  it('볼 수 있는 공고가 하나도 없으면 펼칠 수 없고 링크를 보여준다', () => {
+    const html = render([{ ...hidden, link: 'https://example.com/b' }])
+
+    expect(html).not.toContain('<button')
+    expect(html).toContain('href="https://example.com/b"')
+  })
+})

@@ -1,4 +1,4 @@
-import type { Applicant, ApplicantStage } from './postingApi.ts'
+import type { Applicant, ApplicantStage, StageCounts } from './postingApi.ts'
 
 /** 보드에 나란히 두는 칸. 보드의 순서대로 둔다. */
 const COLUMNS: { stage: ApplicantStage; description: string }[] = [
@@ -19,6 +19,26 @@ export const STAGE_LABELS: Record<ApplicantStage, string> = {
   HIRED: '입사확정',
   ON_HOLD: '보류',
   REJECTED: '불합격',
+}
+
+/** 공고 줄에 쓰는 짧은 단계 이름. 보드의 칸 순서대로 둔다. */
+const SHORT_LABELS: [stage: keyof StageCounts, label: string][] = [
+  ['DOCUMENT', '서류'],
+  ['INTERVIEW_REQUEST', '면접요청'],
+  ['INTERVIEW_DONE', '면접완료'],
+  ['EVALUATION', '평가'],
+  ['OFFER', '오퍼'],
+  ['HIRED', '입사'],
+]
+
+/** 공고 줄의 단계별 인원 수. 인원 수를 받지 못한 공고는 비어 있다. */
+export function postingCounts(counts: StageCounts | undefined) {
+  return counts ? SHORT_LABELS.map(([stage, label]) => ({ stage, label, count: counts[stage] })) : []
+}
+
+/** 공고 줄의 주황 카드 수 문구. 없거나 0이면 null. */
+export function overdueText(count: number | undefined): string | null {
+  return count ? `오래 멈춤 ${count}` : null
 }
 
 export interface BoardColumn {
