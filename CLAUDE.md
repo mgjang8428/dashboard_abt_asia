@@ -212,7 +212,7 @@ Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **�
 ### 시트 위치
 
 - RAW와 정제 데이터는 **서로 다른 스프레드시트**에 있다.
-- 스프레드시트 ID 등 시트 위치는 **GAS 스크립트 속성**(`PropertiesService.getScriptProperties()`)에 두고 코드에 직접 적지 않는다. 속성 이름은 정제 데이터 `CLEANED_DATA_SHEETS`, RAW 데이터 `RAW_DATA_SHEETS`이다. 스크립트 속성은 repository와 `common/sheet/`에서만 읽는다.
+- 스프레드시트 ID 등 시트 위치는 **GAS 스크립트 속성**(`PropertiesService.getScriptProperties()`)에 두고 코드에 직접 적지 않는다. 속성 이름은 정제 데이터 `CLEANED_DATA_SHEETS`, RAW 데이터 `RAW_DATA_SHEETS`이다. 관리자가 화면에서 바꾸는 시스템 설정은 `SYS_SET_`으로 시작한다(예: `SYS_SET_LOG_DEBUG`). 스크립트 속성은 repository와 `common/sheet/`에서만 읽는다.
 - 개인용 GAS 프로젝트에서 확인하려면 스크립트 속성을 직접 추가해야 한다.
 
 ### 아직 정하지 않은 것
