@@ -47,7 +47,11 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 
 ### 에이전트
 
-`.claude/agents/`에 있다. 메인 세션이 흐름을 진행하고 단계마다 알맞은 에이전트에게 맡긴다. 작은 작업은 에이전트 없이 메인 세션에서 바로 한다.
+`.claude/agents/`에 있다. 메인 세션이 흐름을 진행하고 단계마다 알맞은 에이전트에게 맡긴다.
+
+- **작업을 시작하기 전에 에이전트 목록을 확인하고, 그 역할의 에이전트가 있으면 직접 하지 않고 맡긴다.** 맞는 에이전트가 없을 때만 메인 세션이 한다.
+- 오타처럼 한두 줄만 고치는 작업, 사용자와의 대화, 커밋·push·PR은 메인 세션이 한다.
+- 에이전트에게는 명세 경로, 맡길 단계, 이미 정한 것을 함께 알려 준다. 에이전트가 끝나면 메인 세션이 바뀐 내용과 테스트 결과를 직접 확인한 뒤 사용자에게 알린다.
 
 | 단계 | 에이전트 | 모델 | 역할 |
 |---|---|---|---|
@@ -106,6 +110,7 @@ server/src/
     auth/     entity/ dto/ repository/(mapper/) service/
     role/     entity/ dto/ repository/(mapper/) service/   (읽기만)
     log/      entity/ dto/ repository/(mapper/) service/   (시스템 로그)
+    setting/  entity/ dto/ repository/ service/   (시스템 설정, 스크립트 속성에 저장)
   common/   sheet/(시트 접근) lock/(잠금) logger/(시스템 로그 모으기) + 날짜, 에러, 동기화 로그   ← 여러 도메인이 함께 쓰는 것 (공통 열을 다루는 함수는 도메인마다 직접 적는다)
 ```
 
@@ -129,7 +134,7 @@ server/src/
   - controller(`api/dto/`): 받는 값 `<동작>Request`, 주는 값 `<내용>Response`. 변환은 `parse<이름>Request`(잘못된 값이면 `DomainError`), `to<이름>Response`.
   - service(`domain/<도메인>/dto/`): 받는 값 `<동작><도메인>Command`, 조건이 여러 개인 조회는 `<동작><도메인>Query`, 주는 값 `<내용>Result`. 변환은 `to<이름>Result`.
   - 도메인마다 `<도메인>Dto.ts` 파일 하나에 모은다. entity와 repository는 DTO를 import하지 않는다.
-- **클래스**: entity, mapper, repository, service, 시트·잠금 접근은 모두 클래스로 만든다. 날짜 형식이나 시트 값 변환처럼 `common/`에서 함께 쓰는 순수 함수는 함수로 둔다. 보조 메서드는 `private`으로 둔다. GAS API를 직접 불러서 테스트에서 가짜로 바꾸는 것(`SheetClient`, `Lock`, `GoogleOAuthRepository`, `AccessTokenRepository`, `TokenGenerator`)만 인터페이스를 따로 둔다.
+- **클래스**: entity, mapper, repository, service, 시트·잠금 접근은 모두 클래스로 만든다. 날짜 형식이나 시트 값 변환처럼 `common/`에서 함께 쓰는 순수 함수는 함수로 둔다. 보조 메서드는 `private`으로 둔다. GAS API를 직접 불러서 테스트에서 가짜로 바꾸는 것(`SheetClient`, `Lock`, `GoogleOAuthRepository`, `AccessTokenRepository`, `TokenGenerator`, `SettingRepository`)만 인터페이스를 따로 둔다.
 - **함수 순서**: 생성 → 조회 → 수정 → 삭제(CRUD) 순서로 두고, 복구나 보조 함수처럼 그 외의 함수는 그 아래에 둔다. 인터페이스와 구현의 순서를 맞춘다.
 - **entity**: 엔티티 하나만 보고 판단할 수 있는 도메인 규칙과 불변식은 엔티티에 둔다. 고유성처럼 다른 행과 비교해야 하는 규칙은 service에 둔다. GAS API에 의존하지 않는 순수 TypeScript로 작성한다. 새로 만들 때는 `static create`, 상태를 바꿀 때는 엔티티의 메서드를 쓴다. 번호는 저장하기 전에 `null`이다. `{ ...entity }`로 복사하면 메서드가 사라지므로 복사해서 쓰지 않는다.
 
