@@ -99,6 +99,33 @@ export function insertApplicant(applicants: Applicant[], added: Applicant): Appl
   return applicants.toSpliced(index < 0 ? applicants.length : index, 0, added)
 }
 
+/** 저장 중인 이동. 지원자 번호마다 옮길 단계. */
+export type Moves = Record<number, ApplicantStage>
+
+/** 서버의 응답을 기다리지 않고 옮겨 보인다. 옮긴 날이므로 0일이고 주황이 아니다. */
+export function applyMoves(applicants: Applicant[], moves: Moves): Applicant[] {
+  return applicants
+    .filter(({ applicant_id }) => applicant_id in moves)
+    .reduce((moved, applicant) => {
+      const stage = moves[applicant.applicant_id]
+      const others = moved.filter((other) => other.applicant_id !== applicant.applicant_id)
+      return insertApplicant(others, { ...applicant, stage, days_in_stage: 0, is_overdue: false })
+    }, applicants)
+}
+
+/** 그 지원자를 서버가 돌려준 값으로 바꾸고 순서를 맞춘다. */
+export function replaceApplicant(applicants: Applicant[], saved: Applicant): Applicant[] {
+  return insertApplicant(applicants.filter(({ applicant_id }) => applicant_id !== saved.applicant_id), saved)
+}
+
+/** 한 명이 다른 단계로 갔을 때의 인원 수. 6칸에 없는 보류와 불합격은 세지 않는다. */
+export function shiftCounts(counts: StageCounts, from: ApplicantStage, to: ApplicantStage): StageCounts {
+  const shifted: Record<string, number> = { ...counts }
+  if (from in shifted) shifted[from]--
+  if (to in shifted) shifted[to]++
+  return shifted as unknown as StageCounts
+}
+
 /** 보드의 지원자로 센 공고 줄의 인원 수와 주황 개수. */
 export function countApplicants(applicants: Applicant[]): { stage_counts: StageCounts; overdue_count: number } {
   const count = (stage: ApplicantStage) => applicants.filter((applicant) => applicant.stage === stage).length

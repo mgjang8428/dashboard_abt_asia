@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cardDaysText,
+  applyMoves,
   closedApplicants,
   countApplicants,
   insertApplicant,
@@ -115,6 +116,23 @@ describe('board', () => {
 
     expect(ids(insertApplicant(list, applicant(5, 'DOCUMENT', { applied_on: '2026-12-10' })))).toEqual([1, 2, 5, 3, 4])
     expect(ids(insertApplicant([], applicant(5, 'DOCUMENT')))).toEqual([5])
+  })
+
+  it('저장 중인 이동은 0일, 주황 아님으로 옮겨 보이고 원래 목록은 그대로다', () => {
+    const list = [
+      applicant(1, 'DOCUMENT', { days_in_stage: 5, is_overdue: true }),
+      applicant(2, 'INTERVIEW_REQUEST', { days_in_stage: 2 }),
+    ]
+
+    const moved = applyMoves(list, { 1: 'INTERVIEW_REQUEST', 99: 'OFFER' })
+
+    expect(moved.map(({ applicant_id, stage }) => [applicant_id, stage])).toEqual([
+      [2, 'INTERVIEW_REQUEST'],
+      [1, 'INTERVIEW_REQUEST'],
+    ])
+    expect(moved[1]).toMatchObject({ days_in_stage: 0, is_overdue: false })
+    expect(list[0]).toMatchObject({ stage: 'DOCUMENT', days_in_stage: 5 })
+    expect(applyMoves(list, {})).toBe(list)
   })
 
   it('보드의 지원자로 공고 줄의 인원 수와 주황 개수를 센다', () => {

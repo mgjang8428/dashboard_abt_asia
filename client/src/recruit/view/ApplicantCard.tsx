@@ -1,13 +1,16 @@
 import type { Card } from '../viewmodel/boardDisplay.ts'
+import type { CardDrag } from '../viewmodel/useCardDrag.ts'
 
 interface Props {
   card: Card
   selected: boolean
+  /** 끌어서 옮길 수 있을 때만 있다. */
+  drag?: CardDrag
   onToggle: (applicantId: number) => void
 }
 
-function ApplicantCard({ card, selected, onToggle }: Props) {
-  const { applicant_id, name, round, stageLabel, daysText, waiting, overdue } = card
+function ApplicantCard({ card, selected, drag, onToggle }: Props) {
+  const { applicant_id, name, round, stageLabel, daysText, waiting, overdue, saving } = card
   const tone = overdue
     ? 'bg-orange-100 text-amber-900 hover:bg-orange-200'
     : 'bg-white text-gray-700 hover:bg-gray-50'
@@ -18,7 +21,9 @@ function ApplicantCard({ card, selected, onToggle }: Props) {
       type="button"
       onClick={() => onToggle(applicant_id)}
       aria-pressed={selected}
-      className={`flex w-full flex-col items-start gap-0.5 border px-3 py-2 text-left font-normal wrap-anywhere ${tone} ${border}`}
+      aria-busy={saving || undefined}
+      {...drag?.source(card)}
+      className={`flex w-full flex-col items-start gap-0.5 border px-3 py-2 text-left font-normal wrap-anywhere ${tone} ${border} ${saving ? 'opacity-60' : ''}`}
     >
       <span>
         <span className="font-bold">{name}</span>
@@ -27,6 +32,7 @@ function ApplicantCard({ card, selected, onToggle }: Props) {
       {stageLabel && <span className="text-xs font-semibold">{stageLabel}</span>}
       <span className="text-xs">{daysText}</span>
       {waiting && <span className="text-xs">대기: {waiting}</span>}
+      {saving && <span className="text-xs text-gray-500">저장 중...</span>}
     </button>
   )
 }

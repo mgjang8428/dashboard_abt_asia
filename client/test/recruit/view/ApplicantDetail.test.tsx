@@ -34,6 +34,17 @@ describe('ApplicantDetail', () => {
     expect(html).toMatch(/희망 연봉<\/dt><dd[^>]*>4,500만원<\/dd>/)
   })
 
+  it('옮길 수 있는 사람에게만 단계를 고르는 칸을 보여주고, 지금 단계면 옮기기를 막는다', () => {
+    expect(renderToStaticMarkup(<ApplicantDetail detail={toDetail(applicant)} />)).not.toContain('<select')
+
+    const html = renderToStaticMarkup(<ApplicantDetail detail={toDetail(applicant)} onMove={() => {}} />)
+
+    expect(html).toContain('옮길 단계<select')
+    expect(html.match(/<option /g)).toHaveLength(8)
+    expect(html).toMatch(/<option value="OFFER" selected="">/)
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>옮기기<\/button>/)
+  })
+
   it('차수는 면접요청과 면접완료에서만 보여준다', () => {
     const render = (stage: Applicant['stage']) =>
       renderToStaticMarkup(<ApplicantDetail detail={toDetail({ ...applicant, stage })} />)

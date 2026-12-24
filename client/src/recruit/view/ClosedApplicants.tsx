@@ -1,15 +1,17 @@
 import type { Card } from '../viewmodel/boardDisplay.ts'
+import type { CardDrag } from '../viewmodel/useCardDrag.ts'
 import { useDisclosure } from '../viewmodel/useDisclosure.ts'
 import ApplicantCard from './ApplicantCard.tsx'
 
 interface Props {
   cards: Card[]
   selectedId: number | null
+  drag?: CardDrag
   onToggle: (applicantId: number) => void
 }
 
 /** 보류와 불합격을 묶은 칸. 처음에는 접혀 있다. */
-function ClosedApplicants({ cards, selectedId, onToggle }: Props) {
+function ClosedApplicants({ cards, selectedId, drag, onToggle }: Props) {
   const { isOpen: expanded, toggle } = useDisclosure()
 
   return (
@@ -29,6 +31,7 @@ function ClosedApplicants({ cards, selectedId, onToggle }: Props) {
               key={card.applicant_id}
               card={card}
               selected={card.applicant_id === selectedId}
+              drag={drag}
               onToggle={onToggle}
             />
           ))}

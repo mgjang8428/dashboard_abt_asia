@@ -26,6 +26,9 @@ function RecruitPage() {
     names,
     selectedId,
     detail,
+    canMove,
+    moveError,
+    moveApplicant,
     refresh,
     retryBoard,
     togglePosting,
@@ -85,6 +88,9 @@ function RecruitPage() {
               names={names}
               selectedId={selectedId}
               detail={detail}
+              canMove={canMove}
+              moveError={moveError}
+              onMove={moveApplicant}
               onRetry={retryBoard}
               onToggle={toggleApplicant}
             />

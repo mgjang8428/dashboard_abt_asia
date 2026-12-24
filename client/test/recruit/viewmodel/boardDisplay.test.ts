@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Applicant, PostingListItem } from '../../../src/recruit/model/postingApi.ts'
-import { toCardColumns, toClosedCard, toDetail, toPostingRow } from '../../../src/recruit/viewmodel/boardDisplay.ts'
+import { STAGE_OPTIONS, toCardColumns, toClosedCard, toDetail, toPostingRow } from '../../../src/recruit/viewmodel/boardDisplay.ts'
 
 const applicant: Applicant = {
   applicant_id: 1,
@@ -56,6 +56,8 @@ describe('boardDisplay', () => {
     expect(columns[2].cards).toEqual([
       {
         applicant_id: 1,
+        stage: 'INTERVIEW_DONE',
+        saving: false,
         name: '지원자A',
         round: '2차',
         stageLabel: null,
@@ -63,6 +65,27 @@ describe('boardDisplay', () => {
         waiting: '면접관A',
         overdue: true,
       },
+    ])
+  })
+
+  it('저장 중인 카드와 상세에는 차수를 보여주지 않는다', () => {
+    expect(toCardColumns([applicant], [], { 1: 'INTERVIEW_DONE' })[2].cards[0]).toMatchObject({
+      saving: true,
+      round: null,
+    })
+    expect(toDetail(applicant, true)).toMatchObject({ saving: true, stageText: '면접완료' })
+  })
+
+  it('단계를 고르는 항목은 보류와 불합격까지 8개다', () => {
+    expect(STAGE_OPTIONS.map(({ label }) => label)).toEqual([
+      '서류접수',
+      '면접요청',
+      '면접완료',
+      '평가',
+      '오퍼레터',
+      '입사확정',
+      '보류',
+      '불합격',
     ])
   })
 

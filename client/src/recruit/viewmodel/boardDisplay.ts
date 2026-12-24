@@ -9,6 +9,7 @@ import {
   STAGE_LABELS,
   toColumns,
   waitingFor,
+  type Moves,
 } from '../model/board.ts'
 import type { Applicant, PostingListItem } from '../model/postingApi.ts'
 
@@ -31,6 +32,9 @@ export interface PostingRow {
 /** 지원자 카드. */
 export interface Card {
   applicant_id: number
+  stage: Applicant['stage']
+  /** 옮긴 것을 저장하는 중. 다시 옮길 수 없다. */
+  saving: boolean
   name: string
   round: string | null
   /** 여러 단계를 묶은 칸에서만 있다. */
@@ -57,11 +61,20 @@ export interface DetailItem {
 }
 
 export interface Detail {
+  applicant_id: number
+  stage: Applicant['stage']
+  saving: boolean
   name: string
   /** 단계와 차수. */
   stageText: string
   items: DetailItem[]
 }
+
+/** 단계를 고르는 칸의 항목. 보류와 불합격까지 8개다. */
+export const STAGE_OPTIONS = (Object.keys(STAGE_LABELS) as Applicant['stage'][]).map((value) => ({
+  value,
+  label: STAGE_LABELS[value],
+}))
 
 function statusKind(status: string): PostingRow['statusKind'] {
   if (isClosedPosting(status)) return 'closed'
@@ -82,11 +95,14 @@ export function toPostingRow(posting: PostingListItem): PostingRow {
   }
 }
 
-function toCard(applicant: Applicant, waiting: string | null, stageLabel: string | null): Card {
+function toCard(applicant: Applicant, saving: boolean, waiting: string | null, stageLabel: string | null): Card {
   return {
     applicant_id: applicant.applicant_id,
+    stage: applicant.stage,
+    saving,
     name: applicant.name,
-    round: roundText(applicant),
+    // 옮긴 뒤의 차수는 서버가 정하므로 저장하는 동안에는 보여주지 않는다
+    round: saving ? null : roundText(applicant),
     stageLabel,
     daysText: cardDaysText(applicant),
     waiting,
@@ -95,24 +111,26 @@ function toCard(applicant: Applicant, waiting: string | null, stageLabel: string
 }
 
 /** 6칸과 각 칸의 카드. */
-export function toCardColumns(applicants: Applicant[], interviewers: string[]): Column[] {
+export function toCardColumns(applicants: Applicant[], interviewers: string[], moves: Moves = {}): Column[] {
   return toColumns(applicants).map(({ stage, label, description, applicants: inStage }) => ({
     stage,
     label,
     description,
-    cards: inStage.map((applicant) => toCard(applicant, waitingFor(applicant, interviewers), null)),
+    cards: inStage.map((applicant) =>
+      toCard(applicant, applicant.applicant_id in moves, waitingFor(applicant, interviewers), null),
+    ),
   }))
 }
 
 /** 보류와 불합격 카드. 어느 쪽인지 표시한다. */
-export function toClosedCard(applicant: Applicant): Card {
-  return toCard(applicant, null, STAGE_LABELS[applicant.stage])
+export function toClosedCard(applicant: Applicant, moves: Moves = {}): Card {
+  return toCard(applicant, applicant.applicant_id in moves, null, STAGE_LABELS[applicant.stage])
 }
 
 /** 상세 패널. 응답에 없는 값은 항목을 만들지 않는다. */
-export function toDetail(applicant: Applicant): Detail {
+export function toDetail(applicant: Applicant, saving = false): Detail {
   const { days_in_stage, desired_salary, memo, email } = applicant
-  const round = roundText(applicant)
+  const round = saving ? null : roundText(applicant)
   const items: DetailItem[] = []
   if (days_in_stage !== undefined) {
     items.push({ label: '며칠째', value: days_in_stage === null ? null : daysLabel(days_in_stage) })
@@ -128,5 +146,6 @@ export function toDetail(applicant: Applicant): Detail {
   if (memo !== undefined) items.push({ label: '메모', value: memo })
 
   const stage = STAGE_LABELS[applicant.stage]
-  return { name: applicant.name, stageText: round ? `${stage} · ${round}` : stage, items }
+  const stageText = round ? `${stage} · ${round}` : stage
+  return { applicant_id: applicant.applicant_id, stage: applicant.stage, saving, name: applicant.name, stageText, items }
 }

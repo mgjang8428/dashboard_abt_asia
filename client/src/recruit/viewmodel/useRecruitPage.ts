@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
 import type { NewApplicant } from '../model/applicantApi.ts'
-import { closedApplicants, isClosedPosting } from '../model/board.ts'
+import type { ApplicantStage } from '../model/postingApi.ts'
+import { applyMoves, closedApplicants, isClosedPosting } from '../model/board.ts'
 import { toSrcDoc } from '../model/postingBody.ts'
 import { toCardColumns, toClosedCard, toDetail, toPostingRow } from './boardDisplay.ts'
 import { useRecruitStore } from './recruitStore.ts'
@@ -22,6 +23,9 @@ export function useRecruitPage() {
   const bodyError = useRecruitStore((s) => s.bodyError)
   const bodyHtml = useRecruitStore((s) => s.bodyHtml)
 
+  const pendingMoves = useRecruitStore((s) => s.pendingMoves)
+  const moveError = useRecruitStore((s) => s.moveError)
+
   useEffect(() => {
     void useRecruitStore.getState().open()
     return () => useRecruitStore.getState().leave()
@@ -29,7 +33,9 @@ export function useRecruitPage() {
 
   const rows = postings.map(toPostingRow)
   const expanded = rows.find((posting) => posting.posting_id === expandedId)
-  const selected = board?.applicants.find((applicant) => applicant.applicant_id === selectedId)
+  /** 저장 중인 이동까지 반영한 지원자. */
+  const applicants = board ? applyMoves(board.applicants, pendingMoves) : []
+  const selected = applicants.find((applicant) => applicant.applicant_id === selectedId)
   /** 본문을 받기 전에는 null, 비어 있으면 빈 문자열. */
   const bodySrcDoc = bodyHtml === null ? null : bodyHtml.trim() === '' ? '' : toSrcDoc(bodyHtml)
 
@@ -50,11 +56,16 @@ export function useRecruitPage() {
     boardState,
     boardError,
     board,
-    columns: board ? toCardColumns(board.applicants, board.interviewers) : [],
-    closed: board ? closedApplicants(board.applicants).map(toClosedCard) : [],
-    names: board ? board.applicants.map(({ name }) => name) : [],
+    columns: board ? toCardColumns(applicants, board.interviewers, pendingMoves) : [],
+    closed: closedApplicants(applicants).map((applicant) => toClosedCard(applicant, pendingMoves)),
+    names: applicants.map(({ name }) => name),
     selectedId,
-    detail: selected ? toDetail(selected) : null,
+    detail: selected ? toDetail(selected, selected.applicant_id in pendingMoves) : null,
+    /** 관리자는 마감 공고의 카드도 옮긴다. */
+    canMove: isAdmin,
+    moveError,
+    moveApplicant: (applicantId: number, stage: ApplicantStage) =>
+      void useRecruitStore.getState().moveApplicant(applicantId, stage),
     refresh: () => void useRecruitStore.getState().open(),
     retryBoard: () => void useRecruitStore.getState().loadBoard(),
     retryBody: () => void useRecruitStore.getState().loadBody(),

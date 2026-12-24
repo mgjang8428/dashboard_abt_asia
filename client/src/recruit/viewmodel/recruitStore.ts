@@ -1,9 +1,23 @@
 import { create } from 'zustand'
 import { ApiError } from '../../api/apiError.ts'
 import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
-import { createApplicant, type NewApplicant } from '../model/applicantApi.ts'
-import { countApplicants, insertApplicant } from '../model/board.ts'
-import { getBoard, getPostingBody, getPostings, type Board, type PostingListItem } from '../model/postingApi.ts'
+import { createApplicant, moveStage, type NewApplicant } from '../model/applicantApi.ts'
+import {
+  applyMoves,
+  countApplicants,
+  insertApplicant,
+  replaceApplicant,
+  shiftCounts,
+  type Moves,
+} from '../model/board.ts'
+import {
+  getBoard,
+  getPostingBody,
+  getPostings,
+  type ApplicantStage,
+  type Board,
+  type PostingListItem,
+} from '../model/postingApi.ts'
 
 export interface RecruitState {
   listState: 'loading' | 'error' | 'ready'
@@ -38,6 +52,12 @@ export interface RecruitState {
   toggleApplicant: (applicantId: number) => void
   /** 지원자를 등록하고 보드와 공고 줄의 수를 고친다. 실패하면 에러를 던진다. */
   addApplicant: (applicant: NewApplicant) => Promise<void>
+  /** 저장 중인 이동. 보드는 확정된 값을 두고 이것을 겹쳐 보여준다. */
+  pendingMoves: Moves
+  /** 옮기지 못한 이유. 보드를 다시 불러오면 지운다. */
+  moveError: string | null
+  /** 지원자를 옮긴다. 바로 옮겨 보이고, 실패하면 되돌린다. 저장 중인 지원자는 옮기지 않는다. */
+  moveApplicant: (applicantId: number, stage: ApplicantStage) => Promise<void>
   /** 화면을 떠날 때 받아 둔 공고 목록과 지원자 정보를 지운다. 펼친 상태는 남긴다. */
   leave: () => void
   /** 펼친 상태까지 지운다. */
@@ -66,7 +86,36 @@ function withNewDocument(postings: PostingListItem[], postingId: string): Postin
   })
 }
 
-const emptyBoard = { boardState: 'idle', boardError: null, board: null, selectedId: null } as const
+/** 그 공고 줄의 인원 수와 주황 개수를 보드의 지원자로 다시 센다. */
+function recount(postings: PostingListItem[], postingId: string, board: Board, moves: Moves): PostingListItem[] {
+  return postings.map((posting) =>
+    posting.posting_id === postingId
+      ? { ...posting, ...countApplicants(applyMoves(board.applicants, moves)) }
+      : posting,
+  )
+}
+
+/** 그 공고 줄에서 한 명을 다른 단계로 옮겨 센다. */
+function shiftRow(
+  postings: PostingListItem[],
+  postingId: string,
+  from: ApplicantStage,
+  to: ApplicantStage,
+  overdue: number,
+): PostingListItem[] {
+  return postings.map((posting) => {
+    const { stage_counts, overdue_count = 0 } = posting
+    if (posting.posting_id !== postingId || !stage_counts) return posting
+    return { ...posting, stage_counts: shiftCounts(stage_counts, from, to), overdue_count: overdue_count + overdue }
+  })
+}
+
+function without(moves: Moves, applicantId: number): Moves {
+  const { [applicantId]: _done, ...rest } = moves
+  return rest
+}
+
+const emptyBoard = { boardState: 'idle', boardError: null, board: null, selectedId: null, moveError: null } as const
 const emptyBody = { bodyState: 'idle', bodyError: null, bodyHtml: null } as const
 
 /** 채용 공고 화면의 상태와 동작. 화면을 떠나도 펼친 상태를 유지하려고 하나만 둔다. */
@@ -83,6 +132,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     expandedId: null,
     collapsedAll: false,
     bodyOpen: false,
+    pendingMoves: {},
     ...emptyBoard,
     ...emptyBody,
 
@@ -173,16 +223,63 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
       if (list !== listRequest) return
       const { board, postings, expandedId } = get()
       if (shown === boardRequest && board) {
-        const applicants = insertApplicant(board.applicants, added)
-        set({
-          board: { ...board, applicants },
-          postings: postings.map((posting) =>
-            posting.posting_id === input.posting_id ? { ...posting, ...countApplicants(applicants) } : posting,
-          ),
-        })
+        const updated = { ...board, applicants: insertApplicant(board.applicants, added) }
+        set({ board: updated, postings: recount(postings, input.posting_id, updated, get().pendingMoves) })
       } else if (expandedId !== input.posting_id) {
         // 다른 공고를 펼쳤으면 새 보드는 두고 원래 공고 줄만 고친다
         set({ postings: withNewDocument(postings, input.posting_id) })
+      }
+    },
+
+    async moveApplicant(applicantId, stage) {
+      const { board, postings, expandedId: postingId, pendingMoves } = get()
+      const applicant = board?.applicants.find((item) => item.applicant_id === applicantId)
+      if (!applicant || !postingId || applicantId in pendingMoves || applicant.stage === stage) return
+
+      const list = listRequest
+      const shown = boardRequest
+      const from = applicant.stage
+      const overdue = applicant.is_overdue ? 1 : 0
+      set({
+        pendingMoves: { ...pendingMoves, [applicantId]: stage },
+        moveError: null,
+        postings: shiftRow(postings, postingId, from, stage, -overdue),
+      })
+
+      try {
+        const saved = await moveStage({ applicant_id: applicantId, updated_at: applicant.updated_at ?? '', stage })
+        const current = get()
+        const moves = without(current.pendingMoves, applicantId)
+        if (shown === boardRequest && current.board) {
+          const updated = { ...current.board, applicants: replaceApplicant(current.board.applicants, saved) }
+          set({ pendingMoves: moves, board: updated, postings: recount(current.postings, postingId, updated, moves) })
+          return
+        }
+        set({ pendingMoves: moves })
+        // 그 사이 같은 공고의 보드를 다시 불러왔으면 늦은 결과를 넣지 않고 한 번 더 받아 맞춘다
+        if (current.expandedId !== postingId) return
+        await get().loadBoard()
+        const reloaded = get()
+        if (reloaded.expandedId === postingId && reloaded.board) {
+          set({ postings: recount(reloaded.postings, postingId, reloaded.board, reloaded.pendingMoves) })
+        }
+      } catch (error) {
+        console.error(error)
+        const current = get()
+        const moves = without(current.pendingMoves, applicantId)
+        const showing = current.expandedId === postingId
+        let restored = current.postings
+        if (showing && current.board) restored = recount(restored, postingId, current.board, moves)
+        else if (list === listRequest) restored = shiftRow(restored, postingId, stage, from, overdue)
+        set({
+          pendingMoves: moves,
+          postings: restored,
+          // 다른 공고를 보고 있으면 이유를 보여주지 않는다
+          ...(showing &&
+            list === listRequest && {
+              moveError: `${applicant.name}: ${reason(error, '옮기지 못했습니다. 다시 시도해 주세요')}`,
+            }),
+        })
       }
     },
 
@@ -195,7 +292,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
 
     reset() {
       get().leave()
-      set({ expandedId: null, collapsedAll: false })
+      set({ expandedId: null, collapsedAll: false, pendingMoves: {} })
     },
   }
 })

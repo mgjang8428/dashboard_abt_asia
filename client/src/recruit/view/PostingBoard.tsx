@@ -1,12 +1,12 @@
 import type { NewApplicant } from '../model/applicantApi.ts'
+import type { ApplicantStage } from '../model/postingApi.ts'
 import type { Card, Column, Detail, PostingRow } from '../viewmodel/boardDisplay.ts'
 import type { RecruitState } from '../viewmodel/recruitStore.ts'
 import ApplicantDetail from './ApplicantDetail.tsx'
-import ClosedApplicants from './ClosedApplicants.tsx'
+import BoardCards from './BoardCards.tsx'
 import PostingBody from './PostingBody.tsx'
 import PostingLink from './PostingLink.tsx'
 import RegisterApplicant from './RegisterApplicant.tsx'
-import StageBoard from './StageBoard.tsx'
 
 interface Props {
   posting: PostingRow
@@ -30,6 +30,10 @@ interface Props {
   names: string[]
   selectedId: number | null
   detail: Detail | null
+  /** 지원자를 옮길 수 있는지. */
+  canMove: boolean
+  moveError: string | null
+  onMove: (applicantId: number, stage: ApplicantStage) => void
   onRetry: () => void
   onToggle: (applicantId: number) => void
 }
@@ -54,6 +58,9 @@ function PostingBoard({
   names,
   selectedId,
   detail,
+  canMove,
+  moveError,
+  onMove,
   onRetry,
   onToggle,
 }: Props) {
@@ -126,9 +133,20 @@ function PostingBoard({
             </p>
           )}
           {board.applicants.length === 0 && <p className="text-sm text-gray-500">아직 지원자가 없습니다</p>}
-          <StageBoard columns={columns} selectedId={selectedId} onToggle={onToggle} />
-          <ClosedApplicants cards={closed} selectedId={selectedId} onToggle={onToggle} />
-          {detail && <ApplicantDetail detail={detail} />}
+          {moveError && (
+            <p role="alert" className="text-sm text-red-700">
+              {moveError}
+            </p>
+          )}
+          <BoardCards
+            columns={columns}
+            closed={closed}
+            selectedId={selectedId}
+            canMove={canMove}
+            onMove={onMove}
+            onToggle={onToggle}
+          />
+          {detail && <ApplicantDetail key={detail.applicant_id} detail={detail} onMove={canMove ? onMove : undefined} />}
         </>
       )}
     </>

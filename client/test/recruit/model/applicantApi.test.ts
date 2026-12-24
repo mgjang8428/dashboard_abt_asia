@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
-import { createApplicant, type NewApplicant } from '../../../src/recruit/model/applicantApi.ts'
+import { createApplicant, moveStage, type NewApplicant } from '../../../src/recruit/model/applicantApi.ts'
 
 vi.mock('../../../src/api/callServer.ts')
 
@@ -9,6 +9,14 @@ describe('applicantApi', () => {
   beforeEach(() => {
     vi.mocked(callServer).mockReset()
     tokenStore.getState().setTokens({ accessToken: 'a', refreshToken: 'r' })
+  })
+
+  it('옮길 값을 PUT data로 보내고 지원자를 받는다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { applicant_id: 1 } })
+    const move = { applicant_id: 1, updated_at: 'u', stage: 'ON_HOLD' as const }
+
+    await expect(moveStage(move)).resolves.toEqual({ applicant_id: 1 })
+    expect(callServer).toHaveBeenCalledWith({ method: 'PUT', url: '/admin/applicants/stage', data: move, token: 'a' })
   })
 
   it('등록할 값을 data로 보내고 지원자를 받는다', async () => {

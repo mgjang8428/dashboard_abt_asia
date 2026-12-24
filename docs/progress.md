@@ -9,7 +9,7 @@
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
 | [`jmg`](progress/jmg.md) | | | 팀 작업 규칙을 `develop`에 합침 (2026-12-24). 다음 작업 정하는 중 |
-| [`kjw`](progress/kjw.md) | `feature/kjw/applicant-manage` | 0007 지원자 관리 (채용 화면 2단계) | 명세 승인. 지원자 등록까지 구현, 다음은 카드 옮기기. 앞 단계인 0006(공고별 채용 보드 보기)은 kjw 웹앱에 배포했고 `feature-fin/kjw/job-posting`에 있음. **아직 `develop`에 합치지 않음.** 공고 원문 편집은 승인 대기 (2026-12-25) |
+| [`kjw`](progress/kjw.md) | `feature/kjw/applicant-manage` | 0007 지원자 관리 (채용 화면 2단계) | 명세 승인. 등록과 카드 옮기기까지 구현. 남은 것은 정보 수정·메모·차수 고치기, 삭제. 앞 단계인 0006(공고별 채용 보드 보기)은 kjw 웹앱에 배포했고 `feature-fin/kjw/job-posting`에 있음. **아직 `develop`에 합치지 않음.** 공고 원문 편집은 승인 대기 (2026-12-25) |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
 
