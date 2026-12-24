@@ -1,16 +1,22 @@
-import { useHealthStore } from './stores/healthStore.ts'
+import ErrorPage from './auth/view/ErrorPage.tsx'
+import LoadingPage from './auth/view/LoadingPage.tsx'
+import LoginPage from './auth/view/LoginPage.tsx'
+import { useAuthStore } from './auth/viewmodel/authStore.ts'
+import MainPage from './main/view/MainPage.tsx'
 
 function App() {
-  const message = useHealthStore((state) => state.message)
-  const checkHealth = useHealthStore((state) => state.checkHealth)
+  const status = useAuthStore((state) => state.status)
 
-  return (
-    <>
-      <h1 className="text-2xl">Dashboard - Abt Asia (test)</h1>
-      <button onClick={checkHealth}>서버 호출</button>
-      <p>{message}</p>
-    </>
-  )
+  switch (status) {
+    case 'checking':
+      return <LoadingPage />
+    case 'loggedOut':
+      return <LoginPage />
+    case 'loggedIn':
+      return <MainPage />
+    case 'error':
+      return <ErrorPage />
+  }
 }
 
 export default App

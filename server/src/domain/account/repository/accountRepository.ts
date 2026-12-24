@@ -1,0 +1,63 @@
+import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
+import type { Account } from '../entity/account.ts'
+import { ACCOUNT_COLUMNS, type AccountMapper } from './mapper/accountMapper.ts'
+
+export interface AccountRepositoryDeps {
+    accountSheet: SheetClient
+    accountMapper: AccountMapper
+}
+
+export class AccountRepository {
+    private readonly accountSheet: SheetClient
+    private readonly accountMapper: AccountMapper
+
+    constructor({ accountSheet, accountMapper }: AccountRepositoryDeps) {
+        this.accountSheet = accountSheet
+        this.accountMapper = accountMapper
+    }
+
+    /** 다음 번호를 매겨 저장하고, 번호가 붙은 결과를 반환한다. */
+    insert(account: Account): Account {
+        return this.accountMapper.toEntity(this.accountSheet.insert(ACCOUNT_COLUMNS.account_id, this.accountMapper.toRecord(account)))
+    }
+
+    /** 번호로 찾는다. 없거나 삭제됐으면 null. */
+    findById(accountId: number): Account | null {
+        return this.findActive((account) => account.account_id === accountId)
+    }
+
+    /** 삭제된 계정까지 포함해 번호로 찾는다. 없으면 null. */
+    findByIdWithDeleted(accountId: number): Account | null {
+        return this.findAll().find((account) => account.account_id === accountId) ?? null
+    }
+
+    /** 직원 번호로 찾는다. 없거나 삭제됐으면 null. */
+    findByEmployeeId(employeeId: number): Account | null {
+        return this.findActive((account) => account.employee_id === employeeId)
+    }
+
+    /** 메일로 찾는다. 소문자로 정리된 값을 넘긴다. 없거나 삭제됐으면 null. */
+    findByEmail(email: string): Account | null {
+        return email === '' ? null : this.findActive((account) => account.email === email)
+    }
+
+    /** Google 계정 고유 ID(sub)로 찾는다. 없거나 삭제됐으면 null. */
+    findBySub(sub: string): Account | null {
+        return sub === '' ? null : this.findActive((account) => account.sub === sub)
+    }
+
+    /** 번호가 같은 행을 덮어쓴다. */
+    update(account: Account): void {
+        this.accountSheet.update(ACCOUNT_COLUMNS.account_id, this.accountMapper.toRecord(account))
+    }
+
+    /** 삭제된 계정까지 포함해 모두 읽는다. */
+    private findAll(): Account[] {
+        return this.accountSheet.read().rows.map((row) => this.accountMapper.toEntity(row.record))
+    }
+
+    /** 삭제되지 않은 계정 중 조건에 맞는 첫 번째를 찾는다. */
+    private findActive(match: (account: Account) => boolean): Account | null {
+        return this.findAll().find((account) => account.isActive() && match(account)) ?? null
+    }
+}

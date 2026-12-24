@@ -10,7 +10,7 @@ React 화면과 TypeScript 서버 코드를 빌드해 Google Apps Script(GAS) �
 GAS에는 `dist/index.html`, `dist/Code.js`, `appsscript.json`만 올라갑니다.
 
 ```
-화면 → store → api.get('/health') → google.script.run → serverApi → route → controller → service
+화면 → store → api.get('/xxx') → google.script.run → serverApi → route → controller → service
 └──────────── client ───────────┘                      └─────────────── server ───────────────┘
 ```
 
@@ -61,7 +61,7 @@ npm ci --prefix server
 npm run dev --prefix client
 ```
 
-터미널에 나온 주소를 열어 화면이 보이면 정상입니다. 로컬에는 GAS가 없어서 **서버 호출** 버튼을 누르면 `실패: GAS 환경이 아닙니다`라고 나옵니다.
+터미널에 나온 주소를 열어 화면이 보이면 정상입니다. 로컬에는 GAS가 없어서 API를 호출하면 `GAS 환경이 아닙니다` 에러가 납니다.
 
 ### 6. 개인용 GAS 프로젝트 연결
 
@@ -92,8 +92,8 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
 | 브랜치 | 용도 |
 |---|---|
 | `main` | 운영 기준 |
-| `develop` | 개발 기준. PR이 합쳐지면 테스트 웹앱에 자동 배포 |
-| `feature/<작업 이름>` | 개인 작업 (예: `feature/project-list`) |
+| `develop` | 개발 기준. PR이 합쳐지면 develop 웹앱에 자동 배포 |
+| `feature/<작업 이름>` | 개인 작업 (예: `feature/project-list`). push하면 feature 웹앱에 자동 배포 |
 
 1. 최신 `develop`에서 새 브랜치를 만듭니다.
 
@@ -109,6 +109,8 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
    npm run lint --prefix client
    npm run build --prefix client
    npm run build --prefix server
+   npm test --prefix client
+   npm test --prefix server
    ```
 
 3. 브랜치를 push합니다.
@@ -126,15 +128,21 @@ cd client
 npm run dev     # 개발 서버
 npm run lint    # 코드 검사
 npm run build   # 타입 검사 + 빌드
+npm test        # 테스트 (Vitest)
 ```
 
-> 개발 서버에는 GAS가 없어서 API를 호출하면 `GAS 환경이 아닙니다` 에러가 납니다. API까지 확인하려면 [GAS에 올려야](#로컬에서-gas로-직접-올리기) 합니다.
+> 개발 서버에는 GAS가 없어서 API를 호출하면 `GAS 환경이 아닙니다` 에러가 나서 "불러오지 못했습니다" 화면이 보입니다. API까지 확인하려면 [GAS에 올려야](#로컬에서-gas로-직접-올리기) 합니다.
 
 | 위치 | 역할 |
 |---|---|
-| `src/api/` | 서버 호출. `google.script.run`은 여기서만 사용 |
-| `src/stores/` | 여러 컴포넌트가 함께 쓰는 상태 (Zustand) |
+| `src/App.tsx` | 로그인 상태에 따라 보여줄 화면을 고름 |
+| `src/<기능>/view/` | 화면. 기능은 `auth`(로그인), `main`(로그인 후 화면) |
+| `src/<기능>/viewmodel/` | 화면에 필요한 상태와 동작 |
+| `src/<기능>/model/` | 타입과 서버 통신. React를 쓰지 않음 |
+| `src/api/` | 서버 호출. `google.script`는 `gas.ts`를 통해서만 사용 |
+| `src/api/tokenStore.ts` | 로그인 토큰 보관. View와 ViewModel에서 직접 쓰지 않음 |
 | `src/index.css` | 태그 기본 스타일. `className`의 Tailwind 클래스가 우선 |
+| `test/` | 테스트. `src/`와 같은 폴더 구조 |
 
 ### API 호출
 
@@ -149,16 +157,17 @@ await api.delete('/projects', { id: '1' })
 
 - `<Project>`는 응답 `data`의 타입입니다.
 - `get`, `delete`의 두 번째 인자는 `params`(값은 모두 문자열), `post`, `put`은 `data`로 전달됩니다.
-- `status`가 200번대가 아니면 에러가 발생하므로 `try/catch`나 `.catch()`로 처리합니다.
+- `status`가 200번대가 아니면 `ApiError`가 발생하므로 `try/catch`나 `.catch()`로 처리합니다. `error.status`와 `error.code`로 종류를 구분하고, 화면에는 `error.message`를 보여줍니다.
+- 로그인 토큰은 자동으로 담기고, 만료되면 갱신한 뒤 다시 보냅니다. 로그인 없이 부르는 API는 마지막 인자로 `{ anonymous: true }`를 넘깁니다.
 
 ### 상태 관리
 
-한 컴포넌트에서만 쓰는 값은 `useState`, 여러 컴포넌트가 함께 쓰는 값은 `stores/xxxStore.ts`에 둡니다. 예시는 `stores/healthStore.ts`를 참고하세요.
+한 컴포넌트에서만 쓰는 값은 `useState`, 여러 화면이 함께 쓰는 값은 `<기능>/viewmodel/xxxStore.ts`에 둡니다.
 
 store의 값은 하나씩 꺼내 씁니다.
 
 ```ts
-const message = useHealthStore((state) => state.message)
+const message = useXxxStore((state) => state.message)
 ```
 
 ## server 작업
@@ -166,44 +175,80 @@ const message = useHealthStore((state) => state.message)
 ```bash
 cd server
 npm run build   # 타입 검사 + 빌드
+npm test        # 테스트 (Vitest)
 ```
+
+테스트는 `test/` 폴더에 `src/`와 같은 폴더 구조로 둡니다. (예: `src/domain/account/service/accountService.ts` → `test/domain/account/service/accountService.test.ts`)
 
 > `dev`와 `preview` 스크립트는 나중에 로컬 mock을 만들 때를 위해 남겨둔 것으로, 지금은 사용하지 않습니다. 동작은 [GAS에 올려서](#로컬에서-gas로-직접-올리기) 확인합니다.
 
 | 위치 | 역할 |
 |---|---|
 | `src/main.ts` | GAS 진입점 (`doGet`, `serverApi`). API를 추가할 때 수정하지 않음 |
-| `src/routes/` | 경로와 controller 연결 |
-| `src/controllers/` | 요청 값 확인, `{ status, data }` 응답 생성 |
-| `src/services/` | 실제 동작. 데이터만 반환 |
+| `src/config/container.ts` | Awilix 컨테이너. mapper, repository, service를 등록하고 연결 |
+| `src/config/filterConfig.ts` | 모든 API에 적용할 필터 목록과 순서 |
+| `src/config/securityConfig.ts` | 로그인 없이 열어 둘 API 목록, 로그인이 필요한 API에 적용할 필터 |
+| `src/api/filter/` | API 요청의 앞단·뒷단 공통 처리. `filterChain.ts`가 필터를 순서대로 실행하고, 필터는 역할별 폴더에 둠 (`auth/` 인증) |
+| `src/api/advice/` | 필터와 controller에서 난 에러를 응답으로 변환 |
+| `src/api/route/` | 경로와 controller 연결 |
+| `src/api/controller/` | 요청 값 확인, `{ status, data }` 응답 생성 |
+| `src/api/dto/` | API로 주고받는 값 (`LoginRequest`, `MeResponse` 등)과 변환 |
+| `src/trigger/` | 시간 트리거 등 API가 아닌 진입점 (아직 없음) |
+| `src/domain/<도메인>/service/` | 실제 동작. 데이터만 반환. 도메인은 `account`, `employee`, `auth` |
+| `src/domain/<도메인>/repository/` | 도메인 데이터 조회·저장. GAS API는 repository와 `common/sheet/`, `common/lock/`에서만 사용 |
+| `src/domain/<도메인>/repository/mapper/` | 시트 행과 엔티티 사이의 변환, 헤더 목록. repository에서만 사용 |
+| `src/domain/<도메인>/dto/` | service가 주고받는 값 (`CreateUserCommand`, `UserResult` 등). 엔티티는 service 밖으로 나가지 않음 |
+| `src/domain/<도메인>/entity/` | 도메인 모델과 규칙을 담은 클래스 |
+| `src/common/sheet/` | repository가 쓰는 시트 도구. `sheetClient.ts`는 시트 읽기·쓰기, `sheetFormat.ts`는 시트 값 변환과 번호 계산 |
+| `src/common/lock/` | service가 쓰는 잠금 |
+| `src/common/` | 그 외 여러 곳에서 함께 쓰는 것 (날짜 형식, 에러, 동기화 로그) |
+| `test/` | 테스트. `src/`와 같은 폴더 구조. 가짜 시트와 잠금은 `test/support/` |
 
 ### API 추가 순서
 
-`GET /projects`를 추가하는 예시입니다. 실제 코드는 `health` 관련 파일을 참고하세요.
+`GET /projects`를 추가하는 예시입니다.
 
-1. `services/projectService.ts`
+1. `domain/project/service/projectService.ts`
 
    ```ts
-   export function getProjects() {
-       return [{ id: '1', name: '샘플' }]
+   export class ProjectService {
+       findAll() {
+           return [{ id: '1', name: '샘플' }]
+       }
    }
    ```
 
-2. `controllers/projectController.ts`
+   다른 service나 repository가 필요하면 생성자에서 `constructor({ projectRepository }: ProjectServiceDeps)`처럼 받습니다. 이름은 컨테이너에 등록한 이름과 같아야 합니다.
+
+   엔티티가 있으면 그대로 돌려주지 않고 `domain/project/dto/projectDto.ts`의 `ProjectResult`로 바꿔 돌려줍니다. API로 보낼 값은 `api/dto/projectDto.ts`의 `ProjectResponse`로 고릅니다. 이름 규칙은 `CLAUDE.md`의 DTO 항목에 있습니다.
+
+2. `config/container.ts`에 등록
 
    ```ts
-   import * as projectService from '../services/projectService.ts'
+   export interface Cradle {
+       // ...
+       projectService: ProjectService
+   }
+
+   // register({ ... }) 안에
+   projectService: asClass(ProjectService).singleton(),
+   ```
+
+3. `api/controller/projectController.ts`
+
+   ```ts
+   import { container } from '../../config/container.ts'
    import type { Handler } from '../types.ts'
 
    export const list: Handler = () => {
-       return { status: 200, data: projectService.getProjects() }
+       return { status: 200, data: container.cradle.projectService.findAll() }
    }
    ```
 
-3. `routes/projectRoute.ts`
+4. `api/route/projectRoute.ts`
 
    ```ts
-   import * as projectController from '../controllers/projectController.ts'
+   import * as projectController from '../controller/projectController.ts'
    import type { Routes } from '../types.ts'
 
    export const projectRoutes: Routes = {
@@ -211,14 +256,141 @@ npm run build   # 타입 검사 + 빌드
    }
    ```
 
-4. `routes/index.ts`에 등록 (**빠뜨리면 빌드는 성공하지만 404가 납니다**)
+5. `api/route/index.ts`에 등록 (**빠뜨리면 빌드는 성공하지만 404가 납니다**)
 
    ```ts
    export const routes: Routes = {
-       ...healthRoutes,
        ...projectRoutes,
    }
    ```
+
+   등록한 API는 기본적으로 로그인이 필요합니다. 로그인 없이 열어 둘 API만 `config/securityConfig.ts`의 `anonymousRoutes`에도 적습니다. 로그인한 계정은 controller의 두 번째 인자인 `context.account`에 들어 있습니다.
+
+에러는 controller에서 응답으로 만들지 않고 던집니다. `DomainError`는 400, `UnauthenticatedError`는 401, `ForbiddenError`는 403, `NotFoundError`는 404, 그 외는 500으로 바뀌고, 응답 `data`는 항상 `{ code, message }`입니다.
+
+### 정제 데이터 시트 준비
+
+server는 정제 데이터 스프레드시트를 읽고 씁니다. 탭과 헤더는 코드가 만들지 않으므로 직접 준비합니다.
+
+1. GAS 편집기 **프로젝트 설정 > 스크립트 속성**에 아래를 추가합니다. 개인용 GAS 프로젝트도 같습니다.
+
+   | 속성 | 값 |
+   |---|---|
+   | `CLEANED_DATA_SHEETS` | 정제 데이터 스프레드시트 ID (주소의 `/d/`와 `/edit` 사이) |
+
+2. 스프레드시트에 아래 탭을 만들고 1행에 헤더를 넣습니다. 이름은 정확히 같아야 하고, 열 순서는 달라도 됩니다.
+
+   | 탭 | 1행 헤더 |
+   |---|---|
+   | `직원_계정` | `계정_id`, `직원_id`, `이메일`, `sub`, `상태`, `권한_id`, `등록시각`, `수정시각`, `삭제시각` |
+   | `직원` | `직원_id`, `사번`, `성명`, `법인명`, `팀`, `파트`, `입사일`, `등록시각`, `수정시각`, `삭제시각` |
+   | `로그인_세션` | `세션_id`, `계정_id`, `세션키`, `토큰해시`, `이전해시`, `순환시각`, `생성시각`, `만료시각` |
+   | `권한` | `권한_id`, `권한명`, `등록시각`, `수정시각`, `삭제시각` |
+   | `sequences` | `table`, `last_num` |
+   | `keys` | `table`, `column`, `key`, `references` |
+
+   `sequences`에는 2행부터 `직원_계정`과 `0`, `직원`과 `0`, `로그인_세션`과 `0`을 한 행씩 넣습니다. 코드가 마지막으로 매긴 번호를 여기에 적습니다. 이미 데이터가 있어도 코드가 탭의 최대 번호와 비교하므로 `0`으로 두면 됩니다.
+
+   `권한`에는 `1` 관리자, `2` C레벨, `3` 면접관, `4` 일반을 한 행씩 넣습니다. 아직 권한에 따라 달라지는 기능은 없습니다.
+
+   `keys`에는 각 탭의 PK와 FK를 한 행씩 적습니다. 사람이 보는 용도라 코드는 읽지 않습니다. 키가 바뀌면 직접 고칩니다.
+
+   | table | column | key | references |
+   |---|---|---|---|
+   | `직원_계정` | `계정_id` | `PK` | |
+   | `직원_계정` | `직원_id` | `FK` | `직원.직원_id` |
+   | `직원_계정` | `권한_id` | `FK` | `권한.권한_id` |
+   | `직원` | `직원_id` | `PK` | |
+   | `권한` | `권한_id` | `PK` | |
+   | `로그인_세션` | `세션_id` | `PK` | |
+   | `로그인_세션` | `계정_id` | `FK` | `직원_계정.계정_id` |
+   | `sequences` | `table` | `PK` | |
+
+   헤더를 한 셀(A1)에 쉼표로 이어 붙여넣고 **데이터 > 텍스트를 열로 분할**을 쓰면 빠릅니다.
+
+3. `직원_계정`, `직원`, `로그인_세션`, `권한`, `sequences` 탭은 전체를 선택하고 **서식 > 숫자 > 일반 텍스트**로 바꿉니다. 사번 앞자리 0이나 날짜 문자열이 시트에서 자동 변환되지 않게 하기 위해서입니다. (코드도 쓸 때 텍스트 서식을 지정합니다)
+
+- 헤더가 빠지면 `'직원_계정' 탭에 헤더가 없습니다: ...` 에러가 납니다.
+- 데이터는 지우지 않고 `삭제시각`에 시각을 넣어 소프트 삭제합니다. 시트에서 행을 직접 지우지 마세요. `로그인_세션`만 예외로, 만료되거나 로그아웃한 행을 코드가 실제로 지웁니다.
+
+### Google 로그인 준비
+
+로그인은 Google OAuth 2.0을 씁니다. GAS 프로젝트마다 웹앱 주소가 다르므로 **프로젝트마다 한 번씩** 준비합니다. [정제 데이터 시트](#정제-데이터-시트-준비)를 먼저 준비하세요.
+
+#### 1. 웹앱 주소 정하기
+
+GAS 편집기 **배포 > 배포 관리**에서 웹앱 배포의 URL(`https://script.google.com/macros/s/.../exec`)을 복사합니다. 배포가 없으면 **배포 > 새 배포 > 웹 앱**으로 만듭니다. (실행: **나**, 액세스: **모든 사용자**)
+
+> 코드를 다시 배포할 때는 항상 **기존 배포를 수정**합니다. 새 배포를 만들면 주소가 바뀌어 로그인이 안 됩니다.
+
+#### 2. OAuth 클라이언트 만들기
+
+[Google Cloud Console](https://console.cloud.google.com/)에서 프로젝트를 고르거나 만든 뒤 진행합니다. 메뉴 이름은 조금 다를 수 있습니다.
+
+1. **Google 인증 플랫폼**(OAuth 동의 화면)에서 앱 이름과 메일을 입력하고, 대상은 **외부**로 고릅니다.
+2. 앱이 **테스트** 상태이면 **대상 > 테스트 사용자**에 로그인할 메일을 추가합니다.
+3. **클라이언트 > 클라이언트 만들기**에서 유형을 **웹 애플리케이션**으로 고릅니다.
+4. **승인된 리디렉션 URI**에 1번의 웹앱 주소를 넣고 만듭니다. 승인된 JavaScript 원본은 비워 둡니다.
+5. 클라이언트 ID와 보안 비밀번호를 복사합니다.
+
+#### 3. 스크립트 속성 추가
+
+GAS 편집기 **프로젝트 설정 > 스크립트 속성**에 추가합니다.
+
+| 속성 | 값 |
+|---|---|
+| `GOOGLE_CLIENT_ID` | 클라이언트 ID |
+| `GOOGLE_CLIENT_SECRET` | 클라이언트 보안 비밀번호 |
+| `GOOGLE_REDIRECT_URI` | 1번의 웹앱 주소. 승인된 리디렉션 URI와 한 글자도 다르지 않아야 함 |
+
+> 보안 비밀번호는 **스크립트 속성에만** 둡니다. 저장소가 공개되어 있으므로 코드, 문서, 커밋, 채팅에 적지 않습니다.
+
+#### 4. 권한 승인
+
+웹앱은 배포한 계정의 권한으로 실행됩니다. 그 계정으로 한 번 승인해야 합니다.
+
+1. 코드를 올린 뒤 편집기를 새로고침하고 `doGet`을 실행합니다.
+2. 승인 창에서 **스프레드시트**와 **외부 서비스 연결**을 모두 허용합니다.
+3. **배포 관리 > 기존 배포 수정 > 새 버전 > 배포**를 누릅니다.
+
+필요한 권한은 `appsscript.json`의 `oauthScopes`에 있습니다. 새 권한이 필요한 GAS 기능을 쓰면 여기에도 추가하고 다시 승인합니다.
+
+#### 5. 계정 등록
+
+`직원_계정` 탭에 등록된 메일만 로그인할 수 있습니다. 관리 화면이 없으므로 시트에 직접 넣습니다. 직원 한 명에 계정이 반드시 하나씩 있어야 하므로 두 탭에 함께 넣습니다.
+
+먼저 `직원` 탭에 `직원_id`(겹치지 않는 다음 번호), `성명`, `등록시각`을 넣습니다. 외부인은 `사번`을 비워 둡니다. 그다음 `직원_계정` 탭에 한 행을 넣습니다.
+
+| 열 | 값 |
+|---|---|
+| `계정_id` | 이미 쓴 번호와 겹치지 않는 다음 번호. **비워 두거나 숫자가 아니면 모든 사람의 로그인이 실패합니다** |
+| `직원_id` | 위에서 넣은 직원의 번호. 비워 두면 안 되는 이유는 `계정_id`와 같음 |
+| `이메일` | 로그인할 Google 계정의 메일 |
+| `sub` | **비워 둠.** 첫 로그인 때 코드가 채움 |
+| `상태` | `활성`. 다른 값이거나 비어 있으면 차단된 것으로 봄 |
+| `권한_id` | `권한` 탭의 번호 (일반은 `4`). 비워 두면 안 되는 이유는 `계정_id`와 같음 |
+| `등록시각` | 현재 시각 (예: `2026-01-31T09:00:00+09:00`) |
+| `수정시각`, `삭제시각` | 비워 둠 |
+
+- 접근을 막으려면 행을 지우지 말고 `상태`를 `차단`으로 바꿉니다. 이미 로그인한 사람도 바로 막힙니다.
+
+#### 로그인이 안 될 때
+
+화면에 "불러오지 못했습니다"가 나오면 GAS 편집기 **실행** 메뉴에서 `serverApi`의 로그를 봅니다. 고친 뒤에는 "다시 시도"가 아니라 웹앱 주소를 새로 열어 로그인합니다.
+
+| 증상 | 확인할 것 |
+|---|---|
+| Google 화면에 `redirect_uri_mismatch` | 승인된 리디렉션 URI, `GOOGLE_REDIRECT_URI`, 웹앱 주소가 모두 같은지 확인 |
+| Google 화면에서 접근이 차단됨 | 동의 화면이 테스트 상태면 테스트 사용자에 메일을 추가 |
+| "등록되지 않은 계정입니다" | `직원_계정`에 메일이 있는지, `삭제시각`이 비어 있는지, `sub`에 다른 값이 있는지 확인 |
+| "차단된 계정입니다" | `직원_계정`의 `상태`가 정확히 `활성`인지 확인 |
+| 로그에 `스크립트 속성 ...가 없습니다` | 3번의 속성과 `CLEANED_DATA_SHEETS`를 확인 |
+| 로그에 `SpreadsheetApp.openById을(를) 호출할 수 있는 권한이 없습니다` | 아래 순서로 다시 승인 |
+
+편집기에서는 시트가 열리는데 웹앱에서만 권한 에러가 나면, 예전 승인을 지우고 새로 받습니다.
+
+1. 배포한 계정으로 [서드 파티 연결](https://myaccount.google.com/connections)을 열고 이 GAS 프로젝트의 연결을 삭제합니다. `clasp`은 지우지 않습니다. 지우면 자동 배포가 멈춥니다.
+2. [4. 권한 승인](#4-권한-승인)을 다시 합니다.
 
 ### 주의할 점
 
@@ -226,11 +398,11 @@ npm run build   # 타입 검사 + 빌드
 - `Date` 객체는 client로 보낼 수 없습니다. `toISOString()` 등으로 문자열로 바꿔 반환합니다.
 - `async/await`를 쓰지 않습니다. `serverApi`는 Promise를 기다리지 않습니다.
 - `/projects/1`처럼 주소에 값을 넣을 수 없습니다. `params`나 `data`로 전달합니다.
-- `ApiRequest`, `ApiResponse`는 `client/src/api/types.ts`와 `server/src/types.ts`에 각각 있으므로 바꿀 때 함께 수정합니다.
+- `ApiRequest`, `ApiResponse`는 `client/src/api/types.ts`와 `server/src/api/types.ts`에 각각 있으므로 바꿀 때 함께 수정합니다.
 
 ## 로컬에서 GAS로 직접 올리기
 
-먼저 [개인용 GAS 프로젝트를 연결](#6-개인용-gas-프로젝트-연결)해야 합니다.
+먼저 [개인용 GAS 프로젝트를 연결](#6-개인용-gas-프로젝트-연결)해야 합니다. 로그인까지 확인하려면 [Google 로그인 준비](#google-로그인-준비)도 해야 합니다. 로그인은 `/dev` 주소가 아니라 등록한 `/exec` 주소에서 확인합니다.
 
 ### 올리기
 
@@ -246,7 +418,7 @@ npx clasp push --force
 
 1. `npx clasp open-script`로 GAS 편집기를 엽니다.
 2. **배포 > 테스트 배포**에서 웹 앱 URL(`/dev`로 끝남)을 엽니다.
-3. **서버 호출** 버튼을 눌러 `200: OK`가 나오면 정상입니다.
+3. 화면이 보이면 정상입니다.
 
 `/dev` 주소는 항상 마지막으로 올린 코드를 보여주므로, 이후에는 다시 올리고 새로고침만 하면 됩니다.
 
@@ -255,18 +427,27 @@ npx clasp push --force
 | 증상 | 확인할 것 |
 |---|---|
 | `doGet` 함수를 찾을 수 없음 | `dist/Code.js`가 있는지 확인하고 client, server 순서로 다시 빌드 |
-| `404: Not Found: GET /xxx` | `routes/index.ts`에 등록했는지, 경로가 같은지 확인 |
+| `404`, `없는 API입니다: GET /xxx` | `server/src/api/route/index.ts`에 등록했는지, 경로가 같은지 확인 |
 | 수정한 내용이 보이지 않음 | 빌드 후 `clasp push`를 했는지, `/dev` 주소인지 확인 |
 | `clasp push` 권한 오류 | Apps Script API를 켰는지, 로그인한 계정이 스크립트 소유자인지 확인 |
 
 ## 자동 배포
 
-PR이 합쳐져 `develop`이 갱신되면 GitHub Actions가 빌드해서 테스트 웹앱에 배포합니다(`.github/workflows/deploy-test.yml`). 결과는 GitHub 저장소의 **Actions** 탭에서 확인합니다.
+아래 브랜치에 push하면 GitHub Actions가 빌드해서 웹앱에 배포합니다. **push는 곧 배포입니다.** 결과는 GitHub 저장소의 **Actions** 탭에서 확인합니다.
 
-배포에는 GitHub 저장소의 `test` environment에 등록된 아래 secret을 사용합니다.
+| 브랜치 | 배포되는 때 | environment | 설정 파일 |
+|---|---|---|---|
+| `feature/**` | 브랜치를 push할 때마다 | `feature` | `.github/workflows/deploy-feature.yml` |
+| `develop` | PR이 합쳐질 때 | `develop` | `.github/workflows/deploy-develop.yml` |
+
+`feature` 웹앱은 하나를 함께 씁니다. 여러 명이 push하면 **마지막에 push한 브랜치의 코드**만 남습니다.
+
+GitHub 저장소의 environment마다 아래 secret을 등록해 둡니다.
 
 | 이름 | 내용 |
 |---|---|
 | `CLASPRC_JSON` | 배포 계정으로 `clasp login`한 뒤 생긴 `~/.clasprc.json`의 내용 |
-| `CLASP_SCRIPT_ID` | 테스트용 GAS 프로젝트의 스크립트 ID |
-| `CLASP_DEPLOYMENT_ID` | 갱신할 웹앱 배포의 ID |
+| `CLASP_SCRIPT_ID` | 배포할 GAS 프로젝트의 스크립트 ID |
+| `CLASP_DEPLOYMENT_ID` | 갱신할 웹앱 배포의 ID. 바꾸지 않으면 웹앱 주소가 그대로 유지됨 |
+
+자동 배포는 권한 승인을 대신하지 않습니다. 새 권한이 추가됐으면 배포한 뒤 [4. 권한 승인](#4-권한-승인)을 합니다.

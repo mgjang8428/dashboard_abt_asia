@@ -1,0 +1,46 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SyncError } from '../../src/common/errors.ts'
+import type { SyncLogger } from '../../src/common/syncLogger.ts'
+import { createTestContainer } from '../support/fakes.ts'
+
+describe('SyncLogger', () => {
+    let logger: SyncLogger
+
+    beforeEach(() => {
+        for (const method of ['log', 'info', 'warn', 'error'] as const) {
+            vi.spyOn(console, method).mockImplementation(() => {})
+        }
+        logger = createTestContainer().cradle.syncLogger
+    })
+
+    afterEach(() => {
+        vi.restoreAllMocks()
+    })
+
+    it('레벨에 맞는 실행 기록으로 남긴다', () => {
+        logger.debug('employee', '확인')
+        logger.info('employee', '시작')
+        logger.warn('employee', 'name은 필수입니다', '26510')
+        logger.error('employee', '중단')
+
+        expect(console.log).toHaveBeenCalledExactlyOnceWith('[employee] 확인')
+        expect(console.info).toHaveBeenCalledExactlyOnceWith('[employee] 시작')
+        expect(console.warn).toHaveBeenCalledExactlyOnceWith('[employee] (26510) name은 필수입니다')
+        expect(console.error).toHaveBeenCalledExactlyOnceWith('[employee] 중단')
+    })
+
+    it('SyncError는 type에 맞는 레벨과 키로 남긴다', () => {
+        logger.record('employee', new SyncError('employee', 'WARN', 'name은 필수입니다', '26510'))
+        expect(console.warn).toHaveBeenCalledExactlyOnceWith('[employee] (26510) name은 필수입니다')
+        expect(console.error).not.toHaveBeenCalled()
+
+        logger.record('employee', new SyncError('employee', 'ERROR', '탭이 없습니다'))
+        expect(console.error).toHaveBeenCalledExactlyOnceWith('[employee] 탭이 없습니다')
+    })
+
+    it('그 외 에러는 ERROR로 남긴다', () => {
+        logger.record('employee', new Error('예상하지 못한 에러'))
+
+        expect(console.error).toHaveBeenCalledExactlyOnceWith('[employee] Error: 예상하지 못한 에러')
+    })
+})

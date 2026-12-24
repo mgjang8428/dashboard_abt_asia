@@ -1,0 +1,47 @@
+import { handleError } from '../advice/errorAdvice.ts'
+import { NotFoundError } from '../../common/errors.ts'
+import type { ApiRequest, ApiResponse, Filter, RequestContext, Routes } from '../types.ts'
+
+export interface FilterConfig {
+    /** 모든 API에 적용하는 필터. 앞에 있는 것부터 실행한다. */
+    commonFilters: Filter[]
+    /** 로그인이 필요한 API에만 적용하는 필터. */
+    secureFilters: Filter[]
+    /** 로그인 없이 쓸 수 있는 API. 여기에 없는 API에는 모두 secureFilters를 적용한다. */
+    anonymousRoutes: string[]
+    routes: Routes
+}
+
+/** 공통 필터 → 라우트 찾기 → secure 필터(로그인이 필요한 API만) → controller 순서로 실행한다. */
+export function runFilterChain(request: ApiRequest, config: FilterConfig): ApiResponse {
+    const context: RequestContext = { account: null }
+    try {
+        return runFilters(config.commonFilters, request, context, () => dispatch(request, context, config))
+    } catch (error) {
+        return handleError(error)
+    }
+}
+
+/** 라우트를 찾아 실행한다. */
+function dispatch(request: ApiRequest, context: RequestContext, config: FilterConfig): ApiResponse {
+    const route = `${request.method} ${request.url}`
+    const handler = config.routes[route]
+    if (!handler) {
+        throw new NotFoundError(`없는 API입니다: ${route}`)
+    }
+
+    const filters = config.anonymousRoutes.includes(route) ? [] : config.secureFilters
+    return runFilters(filters, request, context, () => handler(request, context))
+}
+
+/** 필터를 차례로 실행하고 마지막에 last를 실행한다. 응답은 역순으로 필터를 거쳐 돌아온다. */
+function runFilters(
+    filters: Filter[],
+    request: ApiRequest,
+    context: RequestContext,
+    last: () => ApiResponse,
+): ApiResponse {
+    const run = (index: number): ApiResponse =>
+        index < filters.length ? filters[index](request, context, () => run(index + 1)) : last()
+    return run(0)
+}
