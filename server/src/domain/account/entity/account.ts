@@ -7,7 +7,7 @@ export type AccountStatus = 'ACTIVE' | 'BLOCKED'
 /** 새 계정을 만들 때 정하는 값. */
 type NewAccount = Pick<Account, 'employee_id' | 'email' | 'role_id'>
 
-/** 로그인 계정. 직원 한 명에 하나까지 있다. */
+/** 로그인 계정. 직원 한 명에 하나씩 있다. */
 export class Account {
     /** 저장하기 전에는 null. 번호는 저장할 때 repository가 매긴다. */
     readonly account_id: number | null
