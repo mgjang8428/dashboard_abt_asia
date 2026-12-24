@@ -2,11 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { useAuthStore } from '../../../src/auth/viewmodel/authStore.ts'
 import { createApplicant, moveStage, type NewApplicant } from '../../../src/recruit/model/applicantApi.ts'
+import { cancelInvitation, createInvitation, type InterviewerList } from '../../../src/recruit/model/invitationApi.ts'
+import { toCardColumns } from '../../../src/recruit/viewmodel/boardDisplay.ts'
 import { getBoard, getPostingBody, getPostings, type Applicant, type Board, type PostingListItem } from '../../../src/recruit/model/postingApi.ts'
 import { useRecruitStore } from '../../../src/recruit/viewmodel/recruitStore.ts'
 
 vi.mock('../../../src/recruit/model/postingApi.ts')
 vi.mock('../../../src/recruit/model/applicantApi.ts')
+vi.mock('../../../src/recruit/model/invitationApi.ts')
 
 const posting = (posting_id: string, can_view_applicants = true): PostingListItem => ({
   posting_id,
@@ -608,4 +611,128 @@ describe('recruitStore', () => {
       }
     },
   )
+
+  describe('면접관 초대와 취소', () => {
+    const invitation = (invitation_id: number, name: string) => ({ invitation_id, name, team: '운영', part: '' })
+    const list = (...names: string[]): InterviewerList => ({
+      interviewers: names,
+      invitations: names.map((name, index) => invitation(index + 1, name)),
+    })
+    const waiting: Applicant = {
+      applicant_id: 1,
+      name: '지원자A',
+      stage: 'INTERVIEW_DONE',
+      interview_round: 1,
+      applied_on: '2026-12-01',
+      career_summary: '',
+      portfolio_link: null,
+      resume_link: null,
+    }
+    const adminBoard = (postingId: string, ...names: string[]): Board => ({
+      ...board(postingId),
+      ...list(...names),
+      applicants: [waiting],
+    })
+    const waitingText = () => toCardColumns(state().board!.applicants, state().board!.interviewers)[2].cards[0].waiting
+    const failure = new ApiError(400, 'X', '초대할 수 없는 사람입니다')
+
+    beforeEach(async () => {
+      vi.mocked(getBoard).mockImplementation(async (postingId) => adminBoard(postingId, '면접관A'))
+      await state().open()
+    })
+
+    it('초대와 취소 뒤 보드를 다시 부르지 않고 이름과 기다리는 사람을 바꾼다', async () => {
+      vi.mocked(createInvitation).mockResolvedValue(list('면접관A', '면접관B'))
+      vi.mocked(cancelInvitation).mockResolvedValue(list())
+      state().toggleApplicant(1)
+
+      await expect(state().inviteInterviewer('A', 12)).resolves.toBe(true)
+      expect(createInvitation).toHaveBeenCalledWith('A', 12)
+      expect(state().board).toMatchObject(list('면접관A', '면접관B'))
+      expect(waitingText()).toBe('면접관A, 면접관B')
+
+      await state().cancelInterviewer(1)
+      expect(cancelInvitation).toHaveBeenCalledWith(1)
+      expect(state().board).toMatchObject(list())
+      expect(waitingText()).toBe('면접관 미지정')
+      expect(state()).toMatchObject({ selectedId: 1, savingInvitation: false })
+      expect(getBoard).toHaveBeenCalledTimes(1)
+    })
+
+    it('초대에 실패하면 그대로 두고 에러를 던진다', async () => {
+      vi.mocked(createInvitation).mockRejectedValue(failure)
+
+      await expect(state().inviteInterviewer('A', 12)).rejects.toBe(failure)
+
+      expect(state().board).toMatchObject(list('면접관A'))
+      expect(state().savingInvitation).toBe(false)
+    })
+
+    it('취소에 실패하면 그대로 두고 이유를 남긴다. 보드를 다시 부르면 지운다', async () => {
+      vi.mocked(cancelInvitation).mockRejectedValue(failure)
+
+      await state().cancelInterviewer(1)
+
+      expect(state().board).toMatchObject(list('면접관A'))
+      expect(state()).toMatchObject({ cancelError: '초대할 수 없는 사람입니다', savingInvitation: false })
+      await state().loadBoard()
+      expect(state().cancelError).toBeNull()
+    })
+
+    it('저장하는 동안에는 다시 초대하거나 취소하지 않는다', async () => {
+      const request = deferred<InterviewerList>()
+      vi.mocked(createInvitation).mockReturnValue(request.promise)
+      const first = state().inviteInterviewer('A', 12)
+
+      await expect(state().inviteInterviewer('A', 13)).resolves.toBe(false)
+      await state().cancelInterviewer(1)
+      request.resolve(list('면접관A', '면접관B'))
+      await first
+
+      expect(createInvitation).toHaveBeenCalledTimes(1)
+      expect(cancelInvitation).not.toHaveBeenCalled()
+    })
+
+    it.each([true, false])('다른 공고를 펼친 뒤에 온 결과는 화면을 바꾸지 않는다 (성공: %s)', async (succeeds) => {
+      const request = deferred<InterviewerList>()
+      vi.mocked(cancelInvitation).mockReturnValue(request.promise)
+      const canceling = state().cancelInterviewer(1)
+      await state().togglePosting('B')
+
+      if (succeeds) request.resolve(list())
+      else request.reject(failure)
+      await canceling
+
+      expect(state()).toMatchObject({ expandedId: 'B', board: adminBoard('B', '면접관A'), cancelError: null })
+    })
+
+    it('같은 공고를 다시 불러온 뒤에 온 결과는 면접관에 반영한다', async () => {
+      const request = deferred<InterviewerList>()
+      vi.mocked(createInvitation).mockReturnValue(request.promise)
+      const inviting = state().inviteInterviewer('A', 12)
+      await state().open()
+
+      request.resolve(list('면접관A', '면접관B'))
+      await inviting
+
+      expect(state().board?.interviewers).toEqual(['면접관A', '면접관B'])
+    })
+
+    it('보드를 읽는 중에 저장이 끝나면 다시 읽어 옛 값이 남지 않게 한다', async () => {
+      const save = deferred<InterviewerList>()
+      const old = deferred<Board>()
+      vi.mocked(createInvitation).mockReturnValue(save.promise)
+      const inviting = state().inviteInterviewer('A', 12)
+      vi.mocked(getBoard)
+        .mockReturnValueOnce(old.promise)
+        .mockResolvedValue(adminBoard('A', '면접관A', '면접관B'))
+      const reloading = state().loadBoard()
+
+      save.resolve(list('면접관A', '면접관B'))
+      await inviting
+      old.resolve(adminBoard('A', '면접관A'))
+      await reloading
+      await vi.waitFor(() => expect(state().board?.interviewers).toEqual(['면접관A', '면접관B']))
+    })
+  })
 })

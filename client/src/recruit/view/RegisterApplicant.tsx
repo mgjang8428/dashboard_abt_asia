@@ -15,7 +15,7 @@ function RegisterApplicant({ postingId, names, onSave }: Props) {
   return (
     <>
       <button type="button" onClick={open} className="ml-auto">
-        지원자 등록
+        + 지원자 등록
       </button>
       {isOpen && (
         <ApplicantFormDialog postingId={postingId} names={names} onSave={onSave} onClose={close} />

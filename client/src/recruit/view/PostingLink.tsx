@@ -3,7 +3,7 @@ function PostingLink({ link }: { link: string | null }) {
   if (!link) return null
   return (
     <a href={link} target="_blank" rel="noopener noreferrer" className="shrink-0 text-sm">
-      공고 보기
+      공고 보기 <span aria-hidden="true">↗</span>
     </a>
   )
 }

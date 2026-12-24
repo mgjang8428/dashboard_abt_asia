@@ -1,4 +1,5 @@
 import { api } from '../../api/api.ts'
+import type { Invitation } from './invitationApi.ts'
 
 export type ApplicantStage =
   | 'DOCUMENT'
@@ -64,6 +65,8 @@ export interface Applicant {
 export interface Board {
   posting: Posting
   interviewers: string[]
+  /** 관리자에게만 있다. */
+  invitations?: Invitation[]
   /** 서버가 정렬해 보낸다. */
   applicants: Applicant[]
   /** 관리자에게만 있다. */

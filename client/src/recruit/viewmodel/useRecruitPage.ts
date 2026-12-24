@@ -4,7 +4,7 @@ import type { NewApplicant } from '../model/applicantApi.ts'
 import type { ApplicantStage } from '../model/postingApi.ts'
 import { applyMoves, closedApplicants, isClosedPosting } from '../model/board.ts'
 import { toSrcDoc } from '../model/postingBody.ts'
-import { toCardColumns, toClosedCard, toDetail, toPostingRow } from './boardDisplay.ts'
+import { toCardColumns, toClosedCard, toDetail, toInterviewerChips, toPostingRow } from './boardDisplay.ts'
 import { useRecruitStore } from './recruitStore.ts'
 
 /** 채용 공고 화면의 상태와 동작. 화면을 열면 불러오고, 떠나면 지원자 정보를 지운다. */
@@ -56,6 +56,9 @@ export function useRecruitPage() {
     boardState,
     boardError,
     board,
+    interviewerChips: board ? toInterviewerChips(board) : [],
+    /** 관리자는 마감 공고에도 면접관을 초대한다. */
+    canInvite: isAdmin,
     columns: board ? toCardColumns(applicants, board.interviewers, pendingMoves) : [],
     closed: closedApplicants(applicants).map((applicant) => toClosedCard(applicant, pendingMoves)),
     names: applicants.map(({ name }) => name),

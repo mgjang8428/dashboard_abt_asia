@@ -11,7 +11,8 @@ import {
   waitingFor,
   type Moves,
 } from '../model/board.ts'
-import type { Applicant, PostingListItem } from '../model/postingApi.ts'
+import { teamText } from '../model/invitation.ts'
+import type { Applicant, Board, PostingListItem } from '../model/postingApi.ts'
 
 /** 화면에 그대로 보여줄 값을 만드는 순수 함수들. */
 
@@ -50,6 +51,16 @@ export interface Column {
   label: string
   description: string
   cards: Card[]
+}
+
+/** 보드 위의 면접관 이름. */
+export interface InterviewerChip {
+  key: string
+  name: string
+  /** `팀 · 파트`. 초대 정보를 받지 못하면 빈 문자열. */
+  team: string
+  /** 취소할 수 있는 초대의 번호. 관리자가 아니면 null. */
+  invitationId: number | null
 }
 
 /** 상세 패널의 한 항목. value가 비어 있으면 "없음"으로 보여준다. */
@@ -125,6 +136,19 @@ export function toCardColumns(applicants: Applicant[], interviewers: string[], m
 /** 보류와 불합격 카드. 어느 쪽인지 표시한다. */
 export function toClosedCard(applicant: Applicant, moves: Moves = {}): Card {
   return toCard(applicant, applicant.applicant_id in moves, null, STAGE_LABELS[applicant.stage])
+}
+
+/** 관리자는 초대 정보로, 그 외에는 이름만으로 만든다. */
+export function toInterviewerChips({ interviewers, invitations }: Board): InterviewerChip[] {
+  if (!invitations) {
+    return interviewers.map((name, index) => ({ key: `name-${index}`, name, team: '', invitationId: null }))
+  }
+  return invitations.map((invitation) => ({
+    key: `invitation-${invitation.invitation_id}`,
+    name: invitation.name,
+    team: teamText(invitation),
+    invitationId: invitation.invitation_id,
+  }))
 }
 
 /** 상세 패널. 응답에 없는 값은 항목을 만들지 않는다. */

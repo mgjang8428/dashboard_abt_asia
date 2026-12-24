@@ -10,6 +10,7 @@ import {
   shiftCounts,
   type Moves,
 } from '../model/board.ts'
+import { cancelInvitation, createInvitation, type InterviewerList } from '../model/invitationApi.ts'
 import {
   getBoard,
   getPostingBody,
@@ -18,6 +19,7 @@ import {
   type Board,
   type PostingListItem,
 } from '../model/postingApi.ts'
+import { reason } from './errorReason.ts'
 
 export interface RecruitState {
   listState: 'loading' | 'error' | 'ready'
@@ -58,14 +60,18 @@ export interface RecruitState {
   moveError: string | null
   /** 지원자를 옮긴다. 바로 옮겨 보이고, 실패하면 되돌린다. 저장 중인 지원자는 옮기지 않는다. */
   moveApplicant: (applicantId: number, stage: ApplicantStage) => Promise<void>
+  /** 초대나 취소를 저장하는 중. 그동안 다시 초대하거나 취소할 수 없다. */
+  savingInvitation: boolean
+  /** 초대를 취소하지 못한 이유. 보드를 다시 불러오면 지운다. */
+  cancelError: string | null
+  /** 면접관을 초대하고 면접관만 바꾼다. 저장 중이라 보내지 않았으면 false, 실패하면 에러를 던진다. */
+  inviteInterviewer: (postingId: string, employeeId: number) => Promise<boolean>
+  /** 펼친 공고의 초대를 취소하고 면접관만 바꾼다. */
+  cancelInterviewer: (invitationId: number) => Promise<void>
   /** 화면을 떠날 때 받아 둔 공고 목록과 지원자 정보를 지운다. 펼친 상태는 남긴다. */
   leave: () => void
   /** 펼친 상태까지 지운다. */
   reset: () => void
-}
-
-function reason(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback
 }
 
 /** 그 공고 줄의 인원 수와 주황 개수를 지운다. */
@@ -115,7 +121,14 @@ function without(moves: Moves, applicantId: number): Moves {
   return rest
 }
 
-const emptyBoard = { boardState: 'idle', boardError: null, board: null, selectedId: null, moveError: null } as const
+const emptyBoard = {
+  boardState: 'idle',
+  boardError: null,
+  board: null,
+  selectedId: null,
+  moveError: null,
+  cancelError: null,
+} as const
 const emptyBody = { bodyState: 'idle', bodyError: null, bodyHtml: null } as const
 
 /** 채용 공고 화면의 상태와 동작. 화면을 떠나도 펼친 상태를 유지하려고 하나만 둔다. */
@@ -125,6 +138,15 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
   let boardRequest = 0
   let bodyRequest = 0
 
+  /** 초대나 취소의 결과를 그 공고의 보드에 넣는다. 보드는 다시 부르지 않는다. */
+  function showInterviewers(postingId: string, { interviewers, invitations }: InterviewerList) {
+    const { board, boardState, expandedId } = get()
+    if (expandedId !== postingId) return
+    if (board?.invitations) set({ board: { ...board, interviewers, invitations } })
+    // 저장하기 전에 읽기 시작한 보드는 옛 값일 수 있어 다시 읽는다
+    else if (boardState === 'loading') void get().loadBoard()
+  }
+
   return {
     listState: 'loading',
     listError: null,
@@ -133,6 +155,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     collapsedAll: false,
     bodyOpen: false,
     pendingMoves: {},
+    savingInvitation: false,
     ...emptyBoard,
     ...emptyBody,
 
@@ -283,6 +306,34 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
       }
     },
 
+    async inviteInterviewer(postingId, employeeId) {
+      if (get().savingInvitation) return false
+      set({ savingInvitation: true, cancelError: null })
+      try {
+        showInterviewers(postingId, await createInvitation(postingId, employeeId))
+        return true
+      } finally {
+        set({ savingInvitation: false })
+      }
+    },
+
+    async cancelInterviewer(invitationId) {
+      const { expandedId: postingId, savingInvitation } = get()
+      if (!postingId || savingInvitation) return
+      const list = listRequest
+      set({ savingInvitation: true, cancelError: null })
+      try {
+        showInterviewers(postingId, await cancelInvitation(invitationId))
+      } catch (error) {
+        console.error(error)
+        if (list === listRequest && get().expandedId === postingId) {
+          set({ cancelError: reason(error, '초대를 취소하지 못했습니다. 다시 시도해 주세요') })
+        }
+      } finally {
+        set({ savingInvitation: false })
+      }
+    },
+
     leave() {
       listRequest++
       boardRequest++
@@ -292,7 +343,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
 
     reset() {
       get().leave()
-      set({ expandedId: null, collapsedAll: false, pendingMoves: {} })
+      set({ expandedId: null, collapsedAll: false, pendingMoves: {}, savingInvitation: false })
     },
   }
 })

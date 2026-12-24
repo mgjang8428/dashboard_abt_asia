@@ -1,9 +1,11 @@
 import type { NewApplicant } from '../model/applicantApi.ts'
 import type { ApplicantStage } from '../model/postingApi.ts'
-import type { Card, Column, Detail, PostingRow } from '../viewmodel/boardDisplay.ts'
+import type { Card, Column, Detail, InterviewerChip, PostingRow } from '../viewmodel/boardDisplay.ts'
 import type { RecruitState } from '../viewmodel/recruitStore.ts'
 import ApplicantDetail from './ApplicantDetail.tsx'
 import BoardCards from './BoardCards.tsx'
+import InterviewerChips from './InterviewerChips.tsx'
+import InviteInterviewer from './InviteInterviewer.tsx'
 import PostingBody from './PostingBody.tsx'
 import PostingLink from './PostingLink.tsx'
 import RegisterApplicant from './RegisterApplicant.tsx'
@@ -24,6 +26,9 @@ interface Props {
   boardState: RecruitState['boardState']
   boardError: string | null
   board: RecruitState['board']
+  interviewerChips: InterviewerChip[]
+  /** 면접관을 초대할 수 있는지. */
+  canInvite: boolean
   columns: Column[]
   closed: Card[]
   /** 이 공고의 지원자 이름. 등록할 때 같은 이름을 확인한다. */
@@ -53,6 +58,8 @@ function PostingBoard({
   boardState,
   boardError,
   board,
+  interviewerChips,
+  canInvite,
   columns,
   closed,
   names,
@@ -78,7 +85,7 @@ function PostingBoard({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="relative flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={onToggleBody}
@@ -88,6 +95,15 @@ function PostingBoard({
           공고 내용
         </button>
         <PostingLink link={posting.link} />
+        {board && (
+          <>
+            <InterviewerChips chips={interviewerChips} />
+            {canInvite && <InviteInterviewer postingId={posting.posting_id} />}
+            {canRegister && (
+              <RegisterApplicant postingId={posting.posting_id} names={names} onSave={onAddApplicant} />
+            )}
+          </>
+        )}
       </div>
 
       {bodyOpen && body}
@@ -109,24 +125,6 @@ function PostingBoard({
 
       {board && (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {board.interviewers.length === 0 ? (
-              <span className="text-sm text-gray-500">초대된 면접관이 없습니다</span>
-            ) : (
-              board.interviewers.map((name, index) => (
-                <span key={index} className="rounded-full bg-gray-200 px-2.5 py-0.5 text-xs font-medium text-gray-700">
-                  면접관 {name}
-                </span>
-              ))
-            )}
-            {canRegister && (
-              <RegisterApplicant
-                postingId={posting.posting_id}
-                names={names}
-                onSave={onAddApplicant}
-              />
-            )}
-          </div>
           {!!board.excluded_count && (
             <p role="alert" className="text-sm text-yellow-800">
               단계를 읽을 수 없는 지원자 {board.excluded_count}명이 있습니다. 시트의 현재_단계를 확인해 주세요

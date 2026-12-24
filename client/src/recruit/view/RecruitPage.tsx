@@ -21,6 +21,8 @@ function RecruitPage() {
     boardState,
     boardError,
     board,
+    interviewerChips,
+    canInvite,
     columns,
     closed,
     names,
@@ -83,6 +85,8 @@ function RecruitPage() {
               boardState={boardState}
               boardError={boardError}
               board={board}
+              interviewerChips={interviewerChips}
+              canInvite={canInvite}
               columns={columns}
               closed={closed}
               names={names}
