@@ -9,7 +9,7 @@
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
 | [`jmg`](progress/jmg.md) | | | 팀 작업 규칙을 `develop`에 합침 (2026-12-24). 다음 작업 정하는 중 |
-| [`kjw`](progress/kjw.md) | `feature/kjw/job-posting` | 0006 공고별 채용 보드 보기 (채용 화면 1단계) | 1~6단계 구현, 공고 목록을 펼치는 방식으로 명세 변경 (승인, 8단계까지 구현, feature 웹앱 확인 예정, 2026-12-24) |
+| [`kjw`](progress/kjw.md) | `feature/kjw/job-posting` | 0006 공고별 채용 보드 보기 (채용 화면 1단계) | 8단계까지 배포. 공고 내용 보기와 공유(11, 12단계)는 구현했고 배포와 feature 웹앱 확인 예정. 공고 원문 편집은 승인 대기 (2026-12-24) |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
 
