@@ -9,6 +9,7 @@
 | `main` | 운영(production) 기준. `develop`에서 검증된 내용만 합친다 | 없음 |
 | `develop` | 개발 기준. 작업 브랜치를 PR로 합친다 | `develop` 웹앱 |
 | `feature/<작업 이름>` | 기능 개발, 설정 변경 등 개인 작업 | `feature` 웹앱 |
+| `feature-fin/<작업 이름>` | `develop`에 합친 작업 브랜치. 세부 이력을 보려고 남겨 두고, 더 작업하지 않는다 | 없음 |
 | `prototype` | 화면 프로토타입 | 없음 |
 
 - `main`, `develop`에는 직접 push하지 않는다. 작업 브랜치에서 PR을 만들어 합친다.
@@ -35,7 +36,7 @@
 3. `git push -u origin feature/<작업 이름>`
 4. GitHub에서 PR을 만든다. base는 `develop`이다.
 5. **Squash and merge**로 합친다. `develop`에는 기능 하나가 커밋 하나로 남고, 세부 이력은 PR에 남는다.
-6. 합쳐진 브랜치는 삭제한다.
+6. 합쳐진 브랜치는 지우지 않고 `feature-fin/<작업 이름>`으로 이름을 바꿔 남긴다(예: `feature/login` → `feature-fin/login`). GitHub에서 이름을 바꾸고, 로컬은 `git branch -m`으로 바꾼다. 고칠 것이 생기면 `develop`에서 새 브랜치를 만든다.
 
 #### develop에 남기는 커밋
 
