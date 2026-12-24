@@ -19,6 +19,7 @@ import type { SettingRepository } from '../../src/domain/setting/repository/sett
 import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/mapper/roleMapper.ts'
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
 import { APPLICANT_COLUMNS, APPLICANT_HEADERS } from '../../src/domain/applicant/repository/mapper/applicantMapper.ts'
+import { STAGE_HISTORY_HEADERS } from '../../src/domain/applicant/repository/mapper/stageHistoryMapper.ts'
 import { INVITATION_COLUMNS, INVITATION_HEADERS } from '../../src/domain/invitation/repository/mapper/invitationMapper.ts'
 import { POSTING_BODY_COLUMN, POSTING_COLUMNS, POSTING_HEADERS } from '../../src/domain/posting/repository/mapper/postingMapper.ts'
 
@@ -52,10 +53,11 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             if (index < 0) {
                 throw new Error(`${keyColumn}=${record[keyColumn]} 행이 없습니다`)
             }
-            records[index] = { ...record }
+            // 실제 시트처럼 넘긴 열만 바꾼다
+            records[index] = { ...records[index], ...record }
         },
         updateRow(rowNumber, record) {
-            records[rowNumber - 2] = { ...record }
+            records[rowNumber - 2] = { ...records[rowNumber - 2], ...record }
         },
         delete(keyColumn, keys) {
             const kept = records.filter((record) => !keys.includes(record[keyColumn]))
@@ -252,6 +254,7 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         logSheet: asValue(fakeSheetClient(DAILY_LOG_HEADERS, '시스템_로그')),
         postingSheet: asValue(fakeSheetClient(POSTING_HEADERS, '공고')),
         applicantSheet: asValue(fakeSheetClient(APPLICANT_HEADERS, '지원자')),
+        stageHistorySheet: asValue(fakeSheetClient(STAGE_HISTORY_HEADERS, '단계_이력')),
         invitationSheet: asValue(fakeSheetClient(INVITATION_HEADERS, '면접관_초대')),
     })
 }

@@ -1,4 +1,5 @@
 import { formatDateTime } from '../../../common/dateTime.ts'
+import { DomainError } from '../../../common/errors.ts'
 import type { Fields } from '../../../common/fields.ts'
 
 export type ApplicantStage =
@@ -38,9 +39,32 @@ const DATE_TIME_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.
 /** 링크로 보내도 되는 주소. `javascript:` 같은 주소가 화면에서 실행되지 않게 한다. */
 const WEB_LINK_PATTERN = /^https?:\/\//i
 
-/** 지원자. 1단계에서는 읽기만 한다. */
+/** `이름@도메인`. 앞에 이름, 뒤에 점이 있는 도메인이 있는지만 본다. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
+
+/** 새로 적는 링크는 `https://`만 받는다. */
+const NEW_LINK_PATTERN = /^https:\/\//i
+
+const MAX_SALARY = 100_000
+
+/** 화면에서 적는 값. */
+const PROFILE_FIELDS = [
+    'name',
+    'applied_on',
+    'email',
+    'career_summary',
+    'resume_link',
+    'portfolio_link',
+    'desired_salary',
+    'memo',
+] as const
+
+export type ApplicantProfile = Record<typeof PROFILE_FIELDS[number], string>
+
+/** 지원자. */
 export class Applicant {
-    readonly applicant_id: number
+    /** 저장하기 전에는 null. 번호는 저장할 때 repository가 매긴다. */
+    readonly applicant_id: number | null
     name: string
     posting_id: string
     applied_on: string
@@ -48,7 +72,10 @@ export class Applicant {
     stage: ApplicantStage | null
     /** 지금 단계로 옮긴 시각. */
     stage_changed_at: string
-    interview_round: number
+    /** 시트에 적힌 면접 차수. 비었거나 차수가 아니면 null. */
+    interview_round: number | null
+    /** 민감한 값. */
+    email: string
     career_summary: string
     portfolio_link: string
     resume_link: string
@@ -69,6 +96,7 @@ export class Applicant {
         this.stage = fields.stage
         this.stage_changed_at = fields.stage_changed_at
         this.interview_round = fields.interview_round
+        this.email = fields.email
         this.career_summary = fields.career_summary
         this.portfolio_link = fields.portfolio_link
         this.resume_link = fields.resume_link
@@ -78,6 +106,27 @@ export class Applicant {
         this.created_at = fields.created_at
         this.updated_at = fields.updated_at
         this.deleted_at = fields.deleted_at
+    }
+
+    /**
+     * 서류접수에서 시작하는 새 지원자를 만든다. 값의 앞뒤 공백을 지우고, 규칙에 어긋난 값이 있으면 에러를 낸다.
+     * 에러 메시지에는 적은 값을 넣지 않는다.
+     */
+    static create(posting_id: string, profile: ApplicantProfile, at: string): Applicant {
+        const values = normalizeProfile(profile)
+        assertProfile(values, at.slice(0, 10))
+        return new Applicant({
+            ...values,
+            applicant_id: null,
+            posting_id,
+            stage: 'DOCUMENT',
+            stage_changed_at: at,
+            interview_round: null,
+            memo_updated_at: values.memo === '' ? '' : at,
+            created_at: at,
+            updated_at: at,
+            deleted_at: '',
+        })
     }
 
     /** 삭제되지 않은 지원자인지 확인한다. */
@@ -105,6 +154,11 @@ export class Applicant {
         return limit !== undefined && days !== null && days > limit
     }
 
+    /** 삭제 시각을 기록한다. */
+    softDelete(at: string): void {
+        this.deleted_at = at
+    }
+
     /** 화면에 보낼 포트폴리오 주소. 웹 주소가 아니면 null. */
     portfolioWebLink(): string | null {
         return toWebLink(this.portfolio_link)
@@ -113,6 +167,56 @@ export class Applicant {
     /** 화면에 보낼 이력서 주소. 웹 주소가 아니면 null. */
     resumeWebLink(): string | null {
         return toWebLink(this.resume_link)
+    }
+}
+
+function normalizeProfile(profile: ApplicantProfile): ApplicantProfile {
+    const values = Object.fromEntries(PROFILE_FIELDS.map((field) => [field, profile[field].trim()])) as ApplicantProfile
+    return { ...values, career_summary: values.career_summary.replace(/\r\n?/g, '\n') }
+}
+
+/** today는 한국 날짜 `YYYY-MM-DD`. 이름과 지원일 말고는 비워 둘 수 있다. */
+function assertProfile(values: ApplicantProfile, today: string): void {
+    // 시트가 수식으로 볼 수 있는 값
+    if (PROFILE_FIELDS.some((field) => values[field].startsWith('='))) {
+        throw new DomainError("'='로 시작하는 값은 적을 수 없습니다")
+    }
+    const { name, applied_on, email, career_summary, resume_link, portfolio_link, desired_salary, memo } = values
+    if (name === '') {
+        throw new DomainError('이름은 필수입니다')
+    }
+    assertLength(name, 50, '이름')
+    // `YYYY-MM-DD`만 받는다. 시각이 붙으면 길이가 달라진다
+    if (applied_on.length !== 10 || toKoreanDate(applied_on) !== applied_on) {
+        throw new DomainError('지원일은 2026-01-31 형식의 날짜여야 합니다')
+    }
+    if (applied_on > today) {
+        throw new DomainError('지원일은 오늘보다 뒤일 수 없습니다')
+    }
+    if (email !== '' && !EMAIL_PATTERN.test(email)) {
+        throw new DomainError('이메일 형식이 아닙니다')
+    }
+    assertLength(email, 254, '이메일')
+    assertLength(career_summary, 1000, '경력 요약')
+    for (const [link, label] of [[resume_link, '이력서 링크'], [portfolio_link, '포트폴리오 링크']]) {
+        if (link !== '' && !NEW_LINK_PATTERN.test(link)) {
+            throw new DomainError(`${label}는 https://로 시작해야 합니다`)
+        }
+        assertLength(link, 2000, label)
+    }
+    const salary = Number(desired_salary)
+    if (desired_salary !== '' && (!/^\d+$/.test(desired_salary) || salary <= 0 || salary > MAX_SALARY)) {
+        throw new DomainError('희망 연봉은 0보다 크고 100,000 이하인 숫자여야 합니다(만원)')
+    }
+    if (/[\r\n]/.test(memo)) {
+        throw new DomainError('메모는 한 줄로 적어야 합니다')
+    }
+    assertLength(memo, 200, '메모')
+}
+
+function assertLength(value: string, max: number, label: string): void {
+    if (value.length > max) {
+        throw new DomainError(`${label}은(는) ${max.toLocaleString('en-US')}자까지 적을 수 있습니다`)
     }
 }
 

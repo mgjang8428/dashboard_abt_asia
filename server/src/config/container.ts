@@ -34,6 +34,8 @@ import { InvitationService } from '../domain/invitation/service/invitationServic
 import { ApplicantRepository } from '../domain/applicant/repository/applicantRepository.ts'
 import { APPLICANT_HEADERS, ApplicantMapper } from '../domain/applicant/repository/mapper/applicantMapper.ts'
 import { ApplicantService } from '../domain/applicant/service/applicantService.ts'
+import { STAGE_HISTORY_HEADERS, StageHistoryMapper } from '../domain/applicant/repository/mapper/stageHistoryMapper.ts'
+import { StageHistoryRepository } from '../domain/applicant/repository/stageHistoryRepository.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {
@@ -80,6 +82,9 @@ export interface Cradle {
     applicantMapper: ApplicantMapper
     applicantRepository: ApplicantRepository
     applicantService: ApplicantService
+    stageHistorySheet: SheetClient
+    stageHistoryMapper: StageHistoryMapper
+    stageHistoryRepository: StageHistoryRepository
 }
 
 /** 의존성을 모두 등록한 컨테이너를 만든다. 꺼낼 때 필요한 것을 만들어 연결하고, 한 번 만든 것은 다시 쓴다. */
@@ -128,6 +133,9 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         applicantMapper: asClass(ApplicantMapper).singleton(),
         applicantRepository: asClass(ApplicantRepository).singleton(),
         applicantService: asClass(ApplicantService).singleton(),
+        stageHistorySheet: asFunction(() => new GoogleSheetClient('단계_이력', STAGE_HISTORY_HEADERS)).singleton(),
+        stageHistoryMapper: asClass(StageHistoryMapper).singleton(),
+        stageHistoryRepository: asClass(StageHistoryRepository).singleton(),
     })
 }
 

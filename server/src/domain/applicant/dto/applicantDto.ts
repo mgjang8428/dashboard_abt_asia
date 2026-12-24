@@ -1,6 +1,6 @@
 import type { ViewScope } from '../../invitation/dto/invitationDto.ts'
 import type { PostingResult } from '../../posting/dto/postingDto.ts'
-import type { Applicant, ApplicantStage, BoardStage } from '../entity/applicant.ts'
+import type { Applicant, ApplicantProfile, ApplicantStage, BoardStage } from '../entity/applicant.ts'
 
 /** 보드를 보는 사람과 공고. */
 export interface FindBoardQuery {
@@ -8,6 +8,12 @@ export interface FindBoardQuery {
     is_admin: boolean
     role_id: number
     employee_id: number
+}
+
+export interface CreateApplicantCommand extends ApplicantProfile {
+    posting_id: string
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
 }
 
 /** 지원자. 보는 사람에게 보내지 않는 값은 필드 자체가 없다. */
@@ -25,6 +31,9 @@ export interface ApplicantResult {
     is_overdue?: boolean
     desired_salary?: string
     memo?: string
+    email?: string
+    /** 시트의 수정시각. 먼저 바뀐 지원자를 덮어쓰지 않는 데 쓴다. */
+    updated_at?: string
 }
 
 export interface BoardResult {
@@ -54,16 +63,16 @@ export function toApplicantResult(
     // 연봉을 볼 수 없는 사람에게는 오퍼레터 단계의 기간도 보내지 않는다
     const hidesPeriod = scope === 'WITHOUT_SALARY' && applicant.stage === 'OFFER'
     return {
-        applicant_id: applicant.applicant_id,
+        applicant_id: applicant.applicant_id!,
         name: applicant.name,
         stage: applicant.stage,
-        interview_round: applicant.interview_round,
+        interview_round: applicant.interview_round ?? 1,
         applied_on: applicant.applied_on,
         career_summary: applicant.career_summary,
         portfolio_link: applicant.portfolioWebLink(),
         resume_link: applicant.resumeWebLink(),
         ...(!hidesPeriod && { days_in_stage: applicant.daysInStage(today), is_overdue: applicant.isOverdue(today) }),
         ...(scope !== 'WITHOUT_SALARY' && { desired_salary: applicant.desired_salary }),
-        ...(scope === 'FULL' && { memo: applicant.memo }),
+        ...(scope === 'FULL' && { memo: applicant.memo, email: applicant.email, updated_at: applicant.updated_at }),
     }
 }

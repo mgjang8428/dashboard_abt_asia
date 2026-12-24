@@ -43,6 +43,10 @@ export interface ApplicantResponse {
     desired_salary?: string
     /** 관리자에게만 있다. */
     memo?: string
+    /** 관리자에게만 있다. */
+    email?: string
+    /** 관리자에게만 있다. */
+    updated_at?: string
 }
 
 export interface BoardResponse {
@@ -95,8 +99,8 @@ function toPostingResponse({ posting_id, title, status, link }: PostingResult): 
     return { posting_id, title, status, link }
 }
 
-function toApplicantResponse(applicant: ApplicantResult): ApplicantResponse {
-    const { days_in_stage, is_overdue, desired_salary, memo } = applicant
+export function toApplicantResponse(applicant: ApplicantResult): ApplicantResponse {
+    const { days_in_stage, is_overdue, desired_salary, memo, email, updated_at } = applicant
     return {
         applicant_id: applicant.applicant_id,
         name: applicant.name,
@@ -110,5 +114,7 @@ function toApplicantResponse(applicant: ApplicantResult): ApplicantResponse {
         ...(is_overdue !== undefined && { is_overdue }),
         ...(desired_salary !== undefined && { desired_salary }),
         ...(memo !== undefined && { memo }),
+        ...(email !== undefined && { email }),
+        ...(updated_at !== undefined && { updated_at }),
     }
 }

@@ -10,6 +10,7 @@ function createApplicant(values: Partial<ConstructorParameters<typeof Applicant>
         stage: 'DOCUMENT',
         stage_changed_at: '',
         interview_round: 1,
+        email: '',
         career_summary: '',
         portfolio_link: '',
         resume_link: '',

@@ -1,4 +1,5 @@
 import type { Routes } from '../types.ts'
+import { applicantRoutes } from './admin/applicantRoute.ts'
 import { logRoutes } from './admin/logRoute.ts'
 import { settingRoutes } from './admin/settingRoute.ts'
 import { userRoutes } from './admin/userRoute.ts'
@@ -12,6 +13,7 @@ export const routes: Routes = {
     ...meRoutes,
     ...postingRoutes,
     ...userRoutes,
+    ...applicantRoutes,
     ...logRoutes,
     ...settingRoutes,
 }

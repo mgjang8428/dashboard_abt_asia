@@ -11,6 +11,7 @@ export const APPLICANT_COLUMNS = {
     stage: '현재_단계',
     stage_changed_at: '단계_변경시각',
     interview_round: '면접_차수',
+    email: '이메일',
     career_summary: '경력_요약',
     portfolio_link: '포트폴리오_링크',
     resume_link: '이력서_링크',
@@ -44,9 +45,10 @@ export class ApplicantMapper {
             name: record[APPLICANT_COLUMNS.name],
             posting_id: record[APPLICANT_COLUMNS.posting_id],
             applied_on: record[APPLICANT_COLUMNS.applied_on],
-            stage: this.toStage(record[APPLICANT_COLUMNS.stage]),
+            stage: toStage(record[APPLICANT_COLUMNS.stage]),
             stage_changed_at: record[APPLICANT_COLUMNS.stage_changed_at],
-            interview_round: this.toRound(record[APPLICANT_COLUMNS.interview_round]),
+            interview_round: toRound(record[APPLICANT_COLUMNS.interview_round]),
+            email: record[APPLICANT_COLUMNS.email],
             career_summary: record[APPLICANT_COLUMNS.career_summary],
             portfolio_link: record[APPLICANT_COLUMNS.portfolio_link],
             resume_link: record[APPLICANT_COLUMNS.resume_link],
@@ -62,13 +64,14 @@ export class ApplicantMapper {
     /** 지원자를 시트 행으로 바꾼다. 알 수 없는 단계는 비워 둔다. */
     toRecord(applicant: Applicant): SheetRecord {
         return {
-            [APPLICANT_COLUMNS.applicant_id]: String(applicant.applicant_id),
+            [APPLICANT_COLUMNS.applicant_id]: applicant.applicant_id === null ? '' : String(applicant.applicant_id),
             [APPLICANT_COLUMNS.name]: applicant.name,
             [APPLICANT_COLUMNS.posting_id]: applicant.posting_id,
             [APPLICANT_COLUMNS.applied_on]: applicant.applied_on,
             [APPLICANT_COLUMNS.stage]: applicant.stage === null ? '' : STAGE_TEXTS[applicant.stage],
             [APPLICANT_COLUMNS.stage_changed_at]: applicant.stage_changed_at,
-            [APPLICANT_COLUMNS.interview_round]: String(applicant.interview_round),
+            [APPLICANT_COLUMNS.interview_round]: applicant.interview_round === null ? '' : String(applicant.interview_round),
+            [APPLICANT_COLUMNS.email]: applicant.email,
             [APPLICANT_COLUMNS.career_summary]: applicant.career_summary,
             [APPLICANT_COLUMNS.portfolio_link]: applicant.portfolio_link,
             [APPLICANT_COLUMNS.resume_link]: applicant.resume_link,
@@ -80,17 +83,17 @@ export class ApplicantMapper {
             [APPLICANT_COLUMNS.deleted_at]: applicant.deleted_at,
         }
     }
+}
 
-    /** 한글은 자모가 나뉘어 있을 수 있어(NFD) 완성형으로 맞춰 비교한다. 모르는 값이면 null. */
-    private toStage(text: string): ApplicantStage | null {
-        const normalized = text.normalize('NFC')
-        const stages = Object.keys(STAGE_TEXTS) as ApplicantStage[]
-        return stages.find((stage) => STAGE_TEXTS[stage] === normalized) ?? null
-    }
+/** 단계 칸의 값을 바꾼다. 한글은 자모가 나뉘어 있을 수 있어(NFD) 완성형으로 맞춰 비교한다. 모르는 값이면 null. */
+export function toStage(text: string): ApplicantStage | null {
+    const normalized = text.normalize('NFC')
+    const stages = Object.keys(STAGE_TEXTS) as ApplicantStage[]
+    return stages.find((stage) => STAGE_TEXTS[stage] === normalized) ?? null
+}
 
-    /** 비었거나 1 이상의 정수가 아니면 1차로 본다. */
-    private toRound(text: string): number {
-        const round = Number(text)
-        return Number.isInteger(round) && round >= 1 ? round : 1
-    }
+/** 차수 칸의 값을 바꾼다. 비었거나 1 이상의 정수가 아니면 null. 저장할 때 빈 칸이 1로 바뀌지 않게 한다. */
+export function toRound(text: string): number | null {
+    const round = Number(text)
+    return Number.isInteger(round) && round >= 1 ? round : null
 }

@@ -20,6 +20,8 @@ export interface PostingResult {
     status: string
     /** 웹 주소가 아니면 null. */
     link: string | null
+    /** 마감된 공고인지. */
+    is_closed: boolean
 }
 
 /** 목록에 나오는 공고. 보는 사람에 따라 달라지는 값을 함께 담는다. */
@@ -35,5 +37,6 @@ export function toPostingResult(posting: Posting): PostingResult {
         title: posting.title,
         status: posting.status,
         link: posting.webLink(),
+        is_closed: posting.statusGroup() === 'CLOSED',
     }
 }

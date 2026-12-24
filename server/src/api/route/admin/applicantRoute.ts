@@ -1,0 +1,6 @@
+import * as applicantController from '../../controller/admin/applicantController.ts'
+import type { Routes } from '../../types.ts'
+
+export const applicantRoutes: Routes = {
+    'POST /admin/applicants': applicantController.create,
+}

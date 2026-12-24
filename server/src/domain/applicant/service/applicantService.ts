@@ -1,5 +1,9 @@
+import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError, ForbiddenError } from '../../../common/errors.ts'
+import type { Lock } from '../../../common/lock/scriptLock.ts'
 import type { Logger } from '../../../common/logger/logger.ts'
+import { toInvalidRowsMessage } from '../../../common/sheet/rowReader.ts'
+import type { AccountService } from '../../account/service/accountService.ts'
 import type { InvitationService } from '../../invitation/service/invitationService.ts'
 import type { FindPostingQuery, PostingViewResult } from '../../posting/dto/postingDto.ts'
 import type { PostingService } from '../../posting/service/postingService.ts'
@@ -7,12 +11,15 @@ import {
     toApplicantResult,
     type ApplicantResult,
     type BoardResult,
+    type CreateApplicantCommand,
     type FindBoardQuery,
     type PostingSummaryResult,
     type StageCountsResult,
 } from '../dto/applicantDto.ts'
-import { BOARD_STAGES, type Applicant, type ApplicantStage } from '../entity/applicant.ts'
+import { Applicant, BOARD_STAGES, type ApplicantStage } from '../entity/applicant.ts'
+import { StageHistory } from '../entity/stageHistory.ts'
 import type { ApplicantRepository } from '../repository/applicantRepository.ts'
+import type { StageHistoryRepository } from '../repository/stageHistoryRepository.ts'
 
 /** 목록에서 공고를 놓는 상태 순서. */
 const STATUS_ORDER: Record<PostingViewResult['status_group'], number> = { OPEN: 0, OTHER: 1, CLOSED: 2 }
@@ -27,25 +34,73 @@ interface SortablePosting {
 
 export interface ApplicantServiceDeps {
     applicantRepository: ApplicantRepository
+    stageHistoryRepository: StageHistoryRepository
     postingService: PostingService
     invitationService: InvitationService
+    accountService: AccountService
+    lock: Lock
     logger: Logger
     now: () => Date
 }
 
 export class ApplicantService {
     private readonly applicantRepository: ApplicantRepository
+    private readonly stageHistoryRepository: StageHistoryRepository
     private readonly postingService: PostingService
     private readonly invitationService: InvitationService
+    private readonly accountService: AccountService
+    private readonly lock: Lock
     private readonly logger: Logger
     private readonly now: () => Date
 
-    constructor({ applicantRepository, postingService, invitationService, logger, now }: ApplicantServiceDeps) {
+    constructor({
+        applicantRepository,
+        stageHistoryRepository,
+        postingService,
+        invitationService,
+        accountService,
+        lock,
+        logger,
+        now,
+    }: ApplicantServiceDeps) {
         this.applicantRepository = applicantRepository
+        this.stageHistoryRepository = stageHistoryRepository
+        this.accountService = accountService
+        this.lock = lock
         this.postingService = postingService
         this.invitationService = invitationService
         this.logger = logger
         this.now = now
+    }
+
+    /**
+     * 공고에 지원자를 서류접수로 등록하고 단계 이력을 한 행 남긴다. 같은 이름은 화면에서 묻고 여기서는 막지 않는다.
+     * 관리자가 보드에서 받는 모양으로 돌려준다.
+     */
+    create({ posting_id, requester_id, ...profile }: CreateApplicantCommand): ApplicantResult {
+        const applicant = this.runAsAdmin(requester_id, () => {
+            const posting = this.postingService.findById(posting_id)
+            if (!posting) {
+                throw new DomainError('공고가 없습니다')
+            }
+            if (posting.is_closed) {
+                throw new DomainError('마감된 공고에는 등록할 수 없습니다')
+            }
+            const at = formatDateTime(this.now())
+            const created = Applicant.create(posting_id, profile, at)
+            // 한쪽 탭만 쓰이지 않게, 쓰기 전에 두 탭을 읽어 본다
+            this.assertAllRowsReadable()
+            const saved = this.applicantRepository.insert(created)
+            try {
+                this.stageHistoryRepository.insert(StageHistory.create(saved.applicant_id!, 'DOCUMENT', null, at))
+            } catch (error) {
+                this.cancelCreate(saved, at)
+                throw error
+            }
+            return saved
+        })
+        this.logger.info(`지원자 등록: 지원자 ${applicant.applicant_id}번`)
+        return toApplicantResult(applicant as Applicant & { stage: ApplicantStage }, 'FULL', this.now())
     }
 
     /**
@@ -93,6 +148,37 @@ export class ApplicantService {
             interviewers: this.invitationService.findInterviewerNames(posting_id),
             applicants: this.sortByWaiting(staged.map((applicant) => toApplicantResult(applicant, scope, today))),
             ...(scope === 'FULL' && { excluded_count: applicants.length - staged.length }),
+        }
+    }
+
+    /** 잠금 안에서 요청한 사람이 아직 활성 관리자인지 다시 확인하고 실행한다. 잠금을 기다리는 동안 권한을 잃을 수 있다. */
+    private runAsAdmin<T>(requesterId: number, task: () => T): T {
+        return this.lock.run(() => {
+            const requester = this.accountService.findById(requesterId)
+            if (!requester || requester.status !== 'ACTIVE' || !requester.is_admin) {
+                this.logger.warn('관리자 API 접근 거부')
+                throw new ForbiddenError('관리자만 사용할 수 있습니다')
+            }
+            return task()
+        })
+    }
+
+    /** 탭이나 헤더가 없으면 에러가 난다. 읽을 수 없는 행이 있으면 새 번호가 겹칠 수 있어 저장하지 않는다. */
+    private assertAllRowsReadable(): void {
+        for (const invalidRows of [this.applicantRepository.findInvalidRows(), this.stageHistoryRepository.findInvalidRows()]) {
+            if (invalidRows.length > 0) {
+                throw new DomainError(toInvalidRowsMessage(invalidRows))
+            }
+        }
+    }
+
+    /** 이력을 남기지 못한 지원자를 삭제 상태로 바꾼다. 그것도 실패하면 사람이 고칠 수 있게 번호를 남긴다. */
+    private cancelCreate(applicant: Applicant, at: string): void {
+        try {
+            applicant.softDelete(at)
+            this.applicantRepository.softDelete(applicant)
+        } catch {
+            this.logger.error(`지원자 ${applicant.applicant_id}번: 단계 이력 저장에 실패했고 되돌리지 못했습니다. 시트에서 삭제시각을 적어 주세요`)
         }
     }
 

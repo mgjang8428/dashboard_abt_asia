@@ -133,6 +133,8 @@ describe('postingController', () => {
                 is_overdue: true,
                 desired_salary: SALARY,
                 memo: MEMO,
+                email: '',
+                updated_at: '',
             })
             expect(applicant(data, 2)).toMatchObject({ days_in_stage: 21, is_overdue: false, interview_round: 2 })
             expect(applicant(data, 3)).toMatchObject({ days_in_stage: null, is_overdue: false, portfolio_link: null })
