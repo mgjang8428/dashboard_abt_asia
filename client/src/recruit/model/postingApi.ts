@@ -1,0 +1,62 @@
+import { api } from '../../api/api.ts'
+
+export type ApplicantStage =
+  | 'DOCUMENT'
+  | 'INTERVIEW_REQUEST'
+  | 'INTERVIEW_DONE'
+  | 'EVALUATION'
+  | 'OFFER'
+  | 'HIRED'
+  | 'ON_HOLD'
+  | 'REJECTED'
+
+export interface Posting {
+  posting_id: string
+  title: string
+  status: string
+  /** 웹 주소가 아니면 null. */
+  link: string | null
+}
+
+export interface PostingListItem extends Posting {
+  /** 이 사람이 보드를 볼 수 있는지. */
+  can_view_applicants: boolean
+}
+
+/** 지원자. 보는 사람에게 보내지 않는 값은 필드 자체가 없다. */
+export interface Applicant {
+  applicant_id: number
+  name: string
+  stage: ApplicantStage
+  interview_round: number
+  applied_on: string
+  career_summary: string
+  portfolio_link: string | null
+  resume_link: string | null
+  /** 면접관이 보는 오퍼레터 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
+  days_in_stage?: number | null
+  /** 면접관이 보는 오퍼레터 단계에는 없다. */
+  is_overdue?: boolean
+  /** 관리자, C레벨에게만 있다. */
+  desired_salary?: string
+  /** 관리자에게만 있다. */
+  memo?: string
+}
+
+export interface Board {
+  posting: Posting
+  interviewers: string[]
+  /** 서버가 정렬해 보낸다. */
+  applicants: Applicant[]
+  /** 관리자에게만 있다. */
+  excluded_count?: number
+}
+
+/** 공고 목록. 보드를 볼 수 있는 공고가 먼저 온다. */
+export async function getPostings(): Promise<PostingListItem[]> {
+  return (await api.get<{ postings: PostingListItem[] }>('/postings')).data.postings
+}
+
+export async function getBoard(postingId: string): Promise<Board> {
+  return (await api.get<Board>('/postings/board', { posting_id: postingId })).data
+}

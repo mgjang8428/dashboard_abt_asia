@@ -1,0 +1,37 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../../src/api/apiError.ts'
+import { callServer } from '../../../src/api/callServer.ts'
+import { tokenStore } from '../../../src/api/tokenStore.ts'
+import { getBoard, getPostings } from '../../../src/recruit/model/postingApi.ts'
+
+vi.mock('../../../src/api/callServer.ts')
+
+describe('postingApi', () => {
+  beforeEach(() => {
+    vi.mocked(callServer).mockReset()
+    tokenStore.getState().setTokens({ accessToken: 'a', refreshToken: 'r' })
+  })
+
+  it('공고 목록을 토큰과 함께 받는다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { postings: [] } })
+
+    await expect(getPostings()).resolves.toEqual([])
+    expect(callServer).toHaveBeenCalledWith(expect.objectContaining({ method: 'GET', url: '/postings', token: 'a' }))
+  })
+
+  it('보드는 posting_id를 params로 보낸다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { applicants: [] } })
+
+    await expect(getBoard('P-1')).resolves.toEqual({ applicants: [] })
+    expect(callServer).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'GET', url: '/postings/board', params: { posting_id: 'P-1' } }),
+    )
+  })
+
+  it('거부되면 서버의 안내를 담은 ApiError를 던진다', async () => {
+    const message = '지원자를 볼 권한이 없습니다'
+    vi.mocked(callServer).mockResolvedValue({ status: 403, data: { code: 'CODE', message } })
+
+    await expect(getBoard('P-1')).rejects.toThrow(new ApiError(403, 'CODE', message))
+  })
+})
