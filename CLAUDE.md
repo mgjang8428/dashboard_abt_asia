@@ -104,6 +104,7 @@ server/src/
     account/  entity/ dto/ repository/(mapper/) service/
     employee/ entity/ dto/ repository/(mapper/) service/
     auth/     entity/ dto/ repository/(mapper/) service/
+    role/     entity/ dto/ repository/(mapper/) service/   (읽기만)
   common/   sheet/(시트 접근) lock/(잠금) + 날짜, 에러, 동기화 로그   ← 여러 도메인이 함께 쓰는 것 (공통 열을 다루는 함수는 도메인마다 직접 적는다)
 ```
 
@@ -148,6 +149,7 @@ serverApi(request)
 - 필터는 `(request, context, next) => ApiResponse` 형태의 동기 함수다. `next()` 앞은 앞단 작업, `next()`가 돌려준 응답을 다루는 것은 뒷단 작업이다. 막아야 하면 `next()`를 부르지 않고 에러를 던진다.
 - `context`는 요청 하나 동안만 쓰는 객체다. 인증된 사용자처럼 필터가 만든 값을 controller에 넘길 때 쓴다(GAS는 요청마다 새로 실행되고 세션이 없다).
 - 라우트는 모두 `src/api/route/index.ts`에 등록하고, 기본은 **secure**(인증 필요)다. **anonymous**(인증 없이 허용)로 열 API만 `src/config/securityConfig.ts`의 `anonymousRoutes`에 적는다.
+- 주소가 `/admin/`으로 시작하는 API는 관리자만 쓸 수 있다(`adminFilter`). 관리자용 controller, dto, route는 각 폴더의 `admin/`에 두고, 업무 규칙은 `domain/<도메인>/`에 둔다.
 - 필터 목록과 순서는 한 곳에서 관리하고, 필터를 추가해도 `main.ts`는 고치지 않는다.
 - 라우트를 등록하지 않으면 빌드는 성공하지만 404가 난다.
 - 필터는 `src/api/filter/` 아래 역할별 폴더(`auth/` 등)에, 필터를 실행하는 `filterChain.ts`는 `src/api/filter/` 바로 아래에 둔다. 모든 API에 적용할 필터는 `src/config/filterConfig.ts`에, 로그인이 필요한 API에 적용할 필터는 `src/config/securityConfig.ts`에 둔다.
