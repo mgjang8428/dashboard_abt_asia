@@ -34,7 +34,22 @@
 2. 작업하고 커밋한다. push 전에 lint와 빌드를 확인한다(client 먼저).
 3. `git push -u origin feature/<작업 이름>`
 4. GitHub에서 PR을 만든다. base는 `develop`이다.
-5. 합쳐진 브랜치는 삭제한다.
+5. **Squash and merge**로 합친다. `develop`에는 기능 하나가 커밋 하나로 남고, 세부 이력은 PR에 남는다.
+6. 합쳐진 브랜치는 삭제한다.
+
+#### develop에 남기는 커밋
+
+- 제목은 `feat: 로그인 기능 개발`처럼 기능 단위로 쓴다.
+- 본문에는 주요 내용만 짧게 쓴다. 파일 목록은 적지 않는다.
+
+#### 합치기 전 브랜치에서 이어서 작업한 경우
+
+Squash로 합치면 `develop`의 커밋이 원래 브랜치의 커밋과 달라진다. 이어서 만든 브랜치는 앞 브랜치가 합쳐진 뒤 새 `develop` 위로 옮긴다.
+
+```bash
+git fetch
+git rebase --onto origin/develop <앞 브랜치> <이어서 만든 브랜치>
+```
 
 ## 커밋
 

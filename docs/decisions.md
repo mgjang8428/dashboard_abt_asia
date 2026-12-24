@@ -16,6 +16,13 @@
 
 ---
 
+### 2026-12-24 develop에는 Squash and merge로 합침
+
+- 상태: 결정
+- 결정: 작업 브랜치의 PR은 Squash and merge로 합친다. `develop`에는 기능마다 `feat: OO 기능 개발` 커밋 하나와 주요 내용만 남긴다. 방법은 `docs/git-convention.md`에 있다.
+- 이유: `develop`에서 어떤 기능이 언제 들어갔는지 쉽게 보고, 기능 단위로 되돌릴 수 있다. 세부 이력은 PR에서 볼 수 있다.
+- 대안: Create a merge commit. 이어서 만든 브랜치를 옮기지 않아도 되지만 `develop`에 작업 중 커밋이 모두 남아서 고르지 않았다.
+
 ### 2026-12-24 관리자용 화면과 API는 admin에 모음
 
 - 상태: 결정
