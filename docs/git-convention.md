@@ -8,12 +8,12 @@
 |---|---|---|
 | `main` | 운영(production) 기준. `develop`에서 검증된 내용만 합친다 | 없음 |
 | `develop` | 개발 기준. 작업 브랜치를 PR로 합친다 | `develop` 웹앱 |
-| `feature/[이름]/[기능명]` | 기능 개발, 설정 변경 등 개인 작업 | `feature` 웹앱 |
+| `feature/[이름]/[기능명]` | 기능 개발, 설정 변경 등 개인 작업 | `[이름]`의 GAS 웹앱. 지금은 `jmg`만 설정됨 |
 | `feature-fin/[이름]/[기능명]` | `develop`에 합친 작업 브랜치. 세부 이력을 보려고 남겨 두고, 더 작업하지 않는다 | 없음 |
 | `prototype` | 화면 프로토타입 | 없음 |
 
 - `main`, `develop`에는 직접 push하지 않는다. `develop`에 반영하려면 반드시 작업 브랜치에서 PR을 만들어 합친다.
-- **push하면 바로 배포된다.** `feature/**`는 push할 때마다 `feature` 웹앱이 덮어써지므로, 여러 명이 동시에 작업하면 마지막에 push한 브랜치가 보인다.
+- **push하면 바로 배포된다.** `feature/[이름]/**`를 push하면 그 사람의 웹앱이 덮어써진다. 배포 설정이 없는 이름은 배포되지 않는다. 추가하는 방법은 README의 "내 배포 환경 추가하기"에 있다.
 
 ### 이름 규칙
 
@@ -39,7 +39,7 @@
 
 2. 작업하고 커밋한다. push 전에 lint와 빌드를 확인한다(client 먼저).
 3. `git push -u origin feature/[이름]/[기능명]`
-4. GitHub에서 PR을 만든다. base는 `develop`이다.
+4. 최신 `develop`을 반영하고 검사를 다시 한 뒤, GitHub에서 PR을 만든다. base는 `develop`이고, 자동으로 나오는 양식을 채운다. 작성자가 아닌 사람이 확인하고 합친다.
 5. **Squash and merge**로 합친다. `develop`에는 기능 하나가 커밋 하나로 남고, 세부 이력은 PR에 남는다.
 6. 합쳐진 브랜치는 지우지 않고 `feature-fin/[이름]/[기능명]`으로 이름을 바꿔 남긴다(예: `feature/jmg/project-list` → `feature-fin/jmg/project-list`). 이 규칙 전에 합친 브랜치는 이름을 그대로 둔다. GitHub에서 이름을 바꾸고, 로컬은 `git branch -m`으로 바꾼다. 고칠 것이 생기면 `develop`에서 새 브랜치를 만든다.
 

@@ -93,7 +93,7 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
 |---|---|
 | `main` | 운영 기준 |
 | `develop` | 개발 기준. PR이 합쳐지면 develop 웹앱에 자동 배포 |
-| `feature/[이름]/[기능명]` | 개인 작업 (예: `feature/jmg/project-list`). `[이름]`은 `jmg`, `kjw`, `pjh`, `yys` 중 자기 것. push하면 feature 웹앱에 자동 배포 |
+| `feature/[이름]/[기능명]` | 개인 작업 (예: `feature/jmg/project-list`). `[이름]`은 `jmg`, `kjw`, `pjh`, `yys` 중 자기 것. push하면 자기 GAS 웹앱에 자동 배포 ([내 배포 환경 추가하기](#내-배포-환경-추가하기)) |
 
 1. 최신 `develop`에서 새 브랜치를 만듭니다.
 
@@ -119,7 +119,7 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
    git push -u origin feature/[이름]/[기능명]
    ```
 
-4. GitHub에서 PR을 만듭니다. 합칠 대상(base)은 **`develop`** 으로 선택합니다.
+4. GitHub에서 PR을 만듭니다. 합칠 대상(base)은 **`develop`** 으로 선택하고, 자동으로 나오는 양식을 채웁니다.
 
 ## client 작업
 
@@ -445,10 +445,10 @@ npx clasp push --force
 
 | 브랜치 | 배포되는 때 | environment | 설정 파일 |
 |---|---|---|---|
-| `feature/**` | 브랜치를 push할 때마다 | `feature` | `.github/workflows/deploy-feature.yml` |
+| `feature/jmg/**` | 브랜치를 push할 때마다 | `feature` | `.github/workflows/deploy-feature-jmg.yml` |
 | `develop` | PR이 합쳐질 때 | `develop` | `.github/workflows/deploy-develop.yml` |
 
-`feature` 웹앱은 하나를 함께 씁니다. 여러 명이 push하면 **마지막에 push한 브랜치의 코드**만 남습니다.
+웹앱은 사람마다 하나입니다. 자기 브랜치가 여러 개면 **마지막에 push한 브랜치의 코드**만 남습니다. 배포 설정이 없는 이름의 브랜치는 push해도 배포되지 않습니다.
 
 GitHub 저장소의 environment마다 아래 secret을 등록해 둡니다.
 
@@ -459,3 +459,25 @@ GitHub 저장소의 environment마다 아래 secret을 등록해 둡니다.
 | `CLASP_DEPLOYMENT_ID` | 갱신할 웹앱 배포의 ID. 바꾸지 않으면 웹앱 주소가 그대로 유지됨 |
 
 자동 배포는 권한 승인을 대신하지 않습니다. 새 권한이 추가됐으면 배포한 뒤 [4. 권한 승인](#4-권한-승인)을 합니다.
+
+### 내 배포 환경 추가하기
+
+사람마다 한 번만 합니다. `[이름]`은 자기 이름(예: `kjw`)으로 바꿉니다.
+
+1. [개인용 GAS 프로젝트](#6-개인용-gas-프로젝트-연결), [정제 데이터 시트](#정제-데이터-시트-준비), [Google 로그인](#google-로그인-준비)을 준비합니다. 시트에는 실제 직원 정보 대신 가짜 데이터를 넣습니다.
+2. 저장소 관리자가 GitHub에 `feature-[이름]` environment를 만듭니다. 배포할 수 있는 브랜치는 `feature/[이름]/**`로 제한합니다.
+3. 그 environment에 위 표의 secret 3개를 **자기 계정의 값으로** 등록합니다. 로그인 정보이므로 채팅이나 메일로 보내지 말고 관리자와 함께 직접 입력합니다.
+4. `.github/workflows/deploy-feature-jmg.yml`을 `deploy-feature-[이름].yml`로 복사해 아래 네 곳을 바꿉니다.
+
+   | 항목 | 값 |
+   |---|---|
+   | `name` | `Deploy to Apps Script (Feature - [이름])` |
+   | `on.push.branches` | `feature/[이름]/**` |
+   | `environment` | `feature-[이름]` |
+   | 마지막 줄의 `--description` | `feature-[이름] ${{ github.sha }}` |
+
+5. `feature/[이름]/...` 브랜치를 push하고 **Actions** 탭에서 배포를 확인합니다.
+
+`jmg`는 먼저 만든 `feature` environment를 그대로 씁니다.
+
+`develop`을 받은 뒤에는 [`docs/sheet-changes.md`](docs/sheet-changes.md)를 보고 새로 바뀐 탭과 열을 자기 시트에도 반영합니다.
