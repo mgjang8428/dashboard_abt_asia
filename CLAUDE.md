@@ -102,7 +102,7 @@ server/src/
   trigger/
   domain/
     account/  entity/ dto/ repository/(mapper/) service/
-    user/     entity/ dto/ repository/(mapper/) service/
+    employee/ entity/ dto/ repository/(mapper/) service/
     auth/     entity/ dto/ repository/(mapper/) service/
   common/   sheet/(시트 접근) lock/(잠금) + 날짜, 에러, 동기화 로그   ← 여러 도메인이 함께 쓰는 것 (공통 열을 다루는 함수는 도메인마다 직접 적는다)
 ```
@@ -179,10 +179,11 @@ Google 스프레드시트를 DB로 쓴다. 데이터는 **RAW 데이터**와 **�
 
 ### 공통 열
 
-- 정제 데이터의 각 탭에는 `created_at`, `updated_at`, `deleted_at` 열이 있다. RAW 데이터에는 없다.
+- 정제 데이터의 탭과 열 이름은 한글, 코드의 이름은 영문이다. 대응은 mapper의 `<도메인>_COLUMNS`에만 적는다. (예: `직원_id` ↔ `employee_id`)
+- 정제 데이터의 각 탭에는 `등록시각`, `수정시각`, `삭제시각` 열이 있다(코드에서는 `created_at`, `updated_at`, `deleted_at`). RAW 데이터에는 없다.
 - `*_at`은 언제 바뀌었는지 기록한다. 누가 바꿨는지는 기록하지 않는다.
 - `updated_at`은 백엔드에서 **값이 실제로 바뀐 경우에만** 갱신한다. 동기화했지만 값이 같으면 갱신하지 않는다.
-- **소프트 삭제의 기준은 `deleted_at`이다.** 값이 비어 있으면 유효한 행, 값이 있으면 삭제된 행이다. 행 자체는 지우지 않는다. 로그인 세션인 `sessions` 탭만 예외로, 공통 열 없이 행을 실제로 지운다.
+- **소프트 삭제의 기준은 `deleted_at`이다.** 값이 비어 있으면 유효한 행, 값이 있으면 삭제된 행이다. 행 자체는 지우지 않는다. 로그인 세션인 `로그인_세션` 탭만 예외로, 공통 열 없이 행을 실제로 지운다.
 - 정제 데이터 조회 시 `deleted_at`이 있는 행은 기본적으로 제외한다.
 - 날짜는 client로 보낼 때 문자열로 바꾼다(GAS 제약 참고).
 
