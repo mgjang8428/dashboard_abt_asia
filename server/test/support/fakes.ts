@@ -13,6 +13,7 @@ import type { GoogleOAuthRepository } from '../../src/domain/auth/repository/goo
 import type { AccessTokenOwner, AccessTokenRepository } from '../../src/domain/auth/repository/accessTokenRepository.ts'
 import { SESSION_HEADERS } from '../../src/domain/auth/repository/mapper/sessionMapper.ts'
 import type { TokenGenerator } from '../../src/domain/auth/repository/tokenGenerator.ts'
+import { DAILY_LOG_HEADERS } from '../../src/domain/log/repository/mapper/dailyLogMapper.ts'
 import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/mapper/roleMapper.ts'
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
 
@@ -32,7 +33,15 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             records.push(inserted)
             return { ...inserted }
         },
+        append(record) {
+            records.push({ ...record })
+        },
         read,
+        readColumns: (columns) => read().rows.map(({ rowNumber, record }) => ({
+            rowNumber,
+            record: Object.fromEntries(columns.map((column) => [column, record[column]])),
+        })),
+        readRows: (rowNumbers) => rowNumbers.flatMap((rowNumber) => read().rows.filter((row) => row.rowNumber === rowNumber)),
         update(keyColumn, record) {
             const index = records.findIndex((candidate) => candidate[keyColumn] === record[keyColumn])
             if (index < 0) {
@@ -40,8 +49,15 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             }
             records[index] = { ...record }
         },
+        updateRow(rowNumber, record) {
+            records[rowNumber - 2] = { ...record }
+        },
         delete(keyColumn, keys) {
             const kept = records.filter((record) => !keys.includes(record[keyColumn]))
+            records.splice(0, records.length, ...kept)
+        },
+        deleteRows(rowNumbers) {
+            const kept = records.filter((_, index) => !rowNumbers.includes(index + 2))
             records.splice(0, records.length, ...kept)
         },
     }
@@ -204,6 +220,7 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         accessTokenRepository: asValue(fakeAccessTokenRepository()),
         tokenGenerator: asValue(fakeTokenGenerator()),
         sessionSheet: asValue(fakeSheetClient(SESSION_HEADERS)),
+        logSheet: asValue(fakeSheetClient(DAILY_LOG_HEADERS, '시스템_로그')),
     })
 }
 

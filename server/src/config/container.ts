@@ -5,6 +5,7 @@ import { AccountService } from '../domain/account/service/accountService.ts'
 import { RowReader } from '../common/sheet/rowReader.ts'
 import { GoogleSheetClient, type SheetClient } from '../common/sheet/sheetClient.ts'
 import { ScriptLock, type Lock } from '../common/lock/scriptLock.ts'
+import { Logger } from '../common/logger/logger.ts'
 import { SyncLogger } from '../common/syncLogger.ts'
 import { HttpGoogleOAuthRepository, type GoogleOAuthRepository } from '../domain/auth/repository/googleOAuthRepository.ts'
 import { CacheAccessTokenRepository, type AccessTokenRepository } from '../domain/auth/repository/accessTokenRepository.ts'
@@ -16,6 +17,9 @@ import { SessionService } from '../domain/auth/service/sessionService.ts'
 import { EMPLOYEE_HEADERS, EmployeeMapper } from '../domain/employee/repository/mapper/employeeMapper.ts'
 import { EmployeeRepository } from '../domain/employee/repository/employeeRepository.ts'
 import { EmployeeService } from '../domain/employee/service/employeeService.ts'
+import { DailyLogRepository } from '../domain/log/repository/dailyLogRepository.ts'
+import { DAILY_LOG_HEADERS, DailyLogMapper } from '../domain/log/repository/mapper/dailyLogMapper.ts'
+import { SystemLogService } from '../domain/log/service/systemLogService.ts'
 import { ROLE_HEADERS, RoleMapper } from '../domain/role/repository/mapper/roleMapper.ts'
 import { RoleRepository } from '../domain/role/repository/roleRepository.ts'
 import { RoleService } from '../domain/role/service/roleService.ts'
@@ -24,6 +28,7 @@ import { RoleService } from '../domain/role/service/roleService.ts'
 export interface Cradle {
     now: () => Date
     lock: Lock
+    logger: Logger
     syncLogger: SyncLogger
     rowReader: RowReader
     accountSheet: SheetClient
@@ -46,6 +51,10 @@ export interface Cradle {
     sessionRepository: SessionRepository
     sessionService: SessionService
     authService: AuthService
+    logSheet: SheetClient
+    dailyLogMapper: DailyLogMapper
+    dailyLogRepository: DailyLogRepository
+    systemLogService: SystemLogService
 }
 
 /** 의존성을 모두 등록한 컨테이너를 만든다. 꺼낼 때 필요한 것을 만들어 연결하고, 한 번 만든 것은 다시 쓴다. */
@@ -53,6 +62,7 @@ export function createAppContainer(): AwilixContainer<Cradle> {
     return createContainer<Cradle>({ strict: true }).register({
         now: asValue(() => new Date()),
         lock: asClass(ScriptLock).singleton(),
+        logger: asClass(Logger).singleton(),
         syncLogger: asClass(SyncLogger).singleton(),
         rowReader: asClass(RowReader).singleton(),
         accountSheet: asFunction(() => new GoogleSheetClient('직원_계정', ACCOUNT_HEADERS)).singleton(),
@@ -75,6 +85,10 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         sessionRepository: asClass(SessionRepository).singleton(),
         sessionService: asClass(SessionService).singleton(),
         authService: asClass(AuthService).singleton(),
+        logSheet: asFunction(() => new GoogleSheetClient('시스템_로그', DAILY_LOG_HEADERS)).singleton(),
+        dailyLogMapper: asClass(DailyLogMapper).singleton(),
+        dailyLogRepository: asClass(DailyLogRepository).singleton(),
+        systemLogService: asClass(SystemLogService).singleton(),
     })
 }
 

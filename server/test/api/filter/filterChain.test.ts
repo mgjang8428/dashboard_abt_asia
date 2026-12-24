@@ -50,6 +50,15 @@ describe('runFilterChain', () => {
         expect(secureFilter).not.toHaveBeenCalled()
     })
 
+    it('성공하거나 에러가 나거나 응답이 정해진 뒤 onFinish를 한 번 부른다', () => {
+        const onFinish = vi.fn()
+        const routes = { 'GET /items': () => { throw new ForbiddenError('막힘') } }
+
+        expect(runFilterChain(request, createConfig({ onFinish, routes })).status).toBe(403)
+        expect(runFilterChain(request, createConfig({ onFinish, routes: { 'GET /items': ok } })).status).toBe(200)
+        expect(onFinish.mock.calls).toEqual([[request], [request]])
+    })
+
     it('필터가 next를 부르지 않으면 controller를 실행하지 않는다', () => {
         const controller = vi.fn(ok)
         const config = createConfig({
