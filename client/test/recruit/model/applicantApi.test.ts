@@ -1,0 +1,31 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { callServer } from '../../../src/api/callServer.ts'
+import { tokenStore } from '../../../src/api/tokenStore.ts'
+import { createApplicant, type NewApplicant } from '../../../src/recruit/model/applicantApi.ts'
+
+vi.mock('../../../src/api/callServer.ts')
+
+describe('applicantApi', () => {
+  beforeEach(() => {
+    vi.mocked(callServer).mockReset()
+    tokenStore.getState().setTokens({ accessToken: 'a', refreshToken: 'r' })
+  })
+
+  it('등록할 값을 data로 보내고 지원자를 받는다', async () => {
+    const applicant: NewApplicant = {
+      posting_id: 'P-1',
+      name: '지원자A',
+      applied_on: '2026-12-25',
+      email: 'a@example.com',
+      career_summary: '',
+      resume_link: '',
+      portfolio_link: '',
+      desired_salary: '4500',
+      memo: '',
+    }
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { applicant_id: 1 } })
+
+    await expect(createApplicant(applicant)).resolves.toEqual({ applicant_id: 1 })
+    expect(callServer).toHaveBeenCalledWith({ method: 'POST', url: '/admin/applicants', data: applicant, token: 'a' })
+  })
+})

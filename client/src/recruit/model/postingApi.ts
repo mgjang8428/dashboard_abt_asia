@@ -55,6 +55,10 @@ export interface Applicant {
   desired_salary?: string
   /** 관리자에게만 있다. */
   memo?: string
+  /** 관리자에게만 있다. */
+  email?: string
+  /** 관리자에게만 있다. */
+  updated_at?: string
 }
 
 export interface Board {

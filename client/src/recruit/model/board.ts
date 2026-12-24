@@ -73,9 +73,39 @@ export function cardDaysText({ days_in_stage }: Applicant): string {
   return days_in_stage === null ? '날짜 없음' : daysLabel(days_in_stage)
 }
 
-/** 2차부터 표시한다. */
-export function roundText({ interview_round }: Applicant): string | null {
-  return interview_round >= 2 ? `${interview_round}차` : null
+/** 차수는 면접요청과 면접완료에서만 1차부터 표시한다. */
+export function roundText({ stage, interview_round }: Applicant): string | null {
+  if (stage !== 'INTERVIEW_REQUEST' && stage !== 'INTERVIEW_DONE') return null
+  return `${interview_round || 1}차`
+}
+
+/** 만원 단위의 희망 연봉. 숫자가 아니면 적힌 그대로 보여준다. */
+export function salaryText(value: string): string {
+  return /^\d+(\.\d+)?$/.test(value) ? `${Number(value).toLocaleString('ko-KR')}만원` : value
+}
+
+/** 마감 공고에는 지원자를 등록할 수 없다. */
+export function isClosedPosting(status: string): boolean {
+  return status.normalize('NFC').trim() === '마감'
+}
+
+/** 서버의 순서(며칠째가 큰 순, 같으면 지원일이 빠른 순, 며칠째가 없으면 뒤)를 지켜 넣는다. */
+export function insertApplicant(applicants: Applicant[], added: Applicant): Applicant[] {
+  const days = added.days_in_stage ?? -1
+  const index = applicants.findIndex((other) => {
+    const otherDays = other.days_in_stage ?? -1
+    return otherDays < days || (otherDays === days && other.applied_on > added.applied_on)
+  })
+  return applicants.toSpliced(index < 0 ? applicants.length : index, 0, added)
+}
+
+/** 보드의 지원자로 센 공고 줄의 인원 수와 주황 개수. */
+export function countApplicants(applicants: Applicant[]): { stage_counts: StageCounts; overdue_count: number } {
+  const count = (stage: ApplicantStage) => applicants.filter((applicant) => applicant.stage === stage).length
+  return {
+    stage_counts: Object.fromEntries(SHORT_LABELS.map(([stage]) => [stage, count(stage)])) as unknown as StageCounts,
+    overdue_count: applicants.filter((applicant) => applicant.is_overdue).length,
+  }
 }
 
 /** 지금 기다리는 사람. 정할 근거가 없는 단계는 null. */

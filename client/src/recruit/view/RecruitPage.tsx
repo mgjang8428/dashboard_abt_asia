@@ -9,6 +9,9 @@ function RecruitPage() {
     postings,
     canViewAny,
     expandedId,
+    expanded,
+    canRegister,
+    addApplicant,
     bodyOpen,
     bodyState,
     bodyError,
@@ -27,7 +30,6 @@ function RecruitPage() {
     togglePosting,
     toggleApplicant,
   } = useRecruitPage()
-  const expanded = postings.find((posting) => posting.posting_id === expandedId)
 
   return (
     <main className="flex flex-col gap-4 p-6">
@@ -66,6 +68,8 @@ function RecruitPage() {
             <PostingBoard
               posting={expanded}
               canViewAny={canViewAny}
+              canRegister={canRegister}
+              onAddApplicant={addApplicant}
               bodyOpen={bodyOpen}
               bodyState={bodyState}
               bodyError={bodyError}

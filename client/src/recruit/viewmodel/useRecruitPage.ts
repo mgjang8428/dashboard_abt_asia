@@ -1,9 +1,12 @@
 import { useEffect } from 'react'
-import { closedApplicants, toColumns } from '../model/board.ts'
+import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
+import type { NewApplicant } from '../model/applicantApi.ts'
+import { closedApplicants, isClosedPosting, toColumns } from '../model/board.ts'
 import { useRecruitStore } from './recruitStore.ts'
 
 /** 채용 공고 화면의 상태와 동작. 화면을 열면 불러오고, 떠나면 지원자 정보를 지운다. */
 export function useRecruitPage() {
+  const isAdmin = useAuthStore((s) => s.me?.is_admin ?? false)
   const listState = useRecruitStore((s) => s.listState)
   const listError = useRecruitStore((s) => s.listError)
   const postings = useRecruitStore((s) => s.postings)
@@ -22,6 +25,8 @@ export function useRecruitPage() {
     return () => useRecruitStore.getState().leave()
   }, [])
 
+  const expanded = postings.find((posting) => posting.posting_id === expandedId)
+
   return {
     listState,
     listError,
@@ -29,6 +34,9 @@ export function useRecruitPage() {
     /** 지원자를 볼 수 있는 공고가 하나라도 있는지. */
     canViewAny: postings.some((posting) => posting.can_view_applicants),
     expandedId,
+    expanded,
+    /** 관리자는 마감이 아닌 공고에 지원자를 등록한다. */
+    canRegister: isAdmin && expanded !== undefined && !isClosedPosting(expanded.status),
     bodyOpen,
     bodyState,
     bodyError,
@@ -45,6 +53,7 @@ export function useRecruitPage() {
     retryBody: () => void useRecruitStore.getState().loadBody(),
     toggleBody: () => void useRecruitStore.getState().toggleBody(),
     togglePosting: (postingId: string) => void useRecruitStore.getState().togglePosting(postingId),
+    addApplicant: (applicant: NewApplicant) => useRecruitStore.getState().addApplicant(applicant),
     toggleApplicant: (applicantId: number) => useRecruitStore.getState().toggleApplicant(applicantId),
   }
 }

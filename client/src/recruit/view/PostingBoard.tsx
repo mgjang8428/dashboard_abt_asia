@@ -1,3 +1,4 @@
+import type { NewApplicant } from '../model/applicantApi.ts'
 import type { BoardColumn } from '../model/board.ts'
 import type { Applicant, PostingListItem } from '../model/postingApi.ts'
 import type { RecruitState } from '../viewmodel/recruitStore.ts'
@@ -5,12 +6,16 @@ import ApplicantDetail from './ApplicantDetail.tsx'
 import ClosedApplicants from './ClosedApplicants.tsx'
 import PostingBody from './PostingBody.tsx'
 import PostingLink from './PostingLink.tsx'
+import RegisterApplicant from './RegisterApplicant.tsx'
 import StageBoard from './StageBoard.tsx'
 
 interface Props {
   posting: PostingListItem
   /** 지원자를 볼 수 있는 공고가 하나라도 있는지. */
   canViewAny: boolean
+  /** 지원자를 등록할 수 있는지. */
+  canRegister: boolean
+  onAddApplicant: (applicant: NewApplicant) => Promise<void>
   bodyOpen: boolean
   bodyState: RecruitState['bodyState']
   bodyError: string | null
@@ -32,6 +37,8 @@ interface Props {
 function PostingBoard({
   posting,
   canViewAny,
+  canRegister,
+  onAddApplicant,
   bodyOpen,
   bodyState,
   bodyError,
@@ -102,6 +109,13 @@ function PostingBoard({
                   면접관 {name}
                 </span>
               ))
+            )}
+            {canRegister && (
+              <RegisterApplicant
+                postingId={posting.posting_id}
+                names={board.applicants.map(({ name }) => name)}
+                onSave={onAddApplicant}
+              />
             )}
           </div>
           {!!board.excluded_count && (

@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   cardDaysText,
   closedApplicants,
+  countApplicants,
+  insertApplicant,
+  isClosedPosting,
   overdueText,
   postingCounts,
   roundText,
+  salaryText,
   toColumns,
   waitingFor,
 } from '../../../src/recruit/model/board.ts'
@@ -73,9 +77,53 @@ describe('board', () => {
     expect(cardDaysText(applicant(1, 'OFFER', { days_in_stage }))).toBe(text)
   })
 
-  it('차수는 2차부터 표시한다', () => {
-    expect(roundText(applicant(1, 'INTERVIEW_REQUEST'))).toBeNull()
-    expect(roundText(applicant(1, 'INTERVIEW_REQUEST', { interview_round: 2 }))).toBe('2차')
+  it.each(['INTERVIEW_REQUEST', 'INTERVIEW_DONE'] as const)('%s 단계는 1차부터 차수를 표시한다', (stage) => {
+    expect(roundText(applicant(1, stage))).toBe('1차')
+    expect(roundText(applicant(1, stage, { interview_round: 2 }))).toBe('2차')
+  })
+
+  it.each(['DOCUMENT', 'EVALUATION', 'OFFER', 'HIRED', 'ON_HOLD', 'REJECTED'] as const)(
+    '%s 단계는 차수가 적혀 있어도 표시하지 않는다',
+    (stage) => {
+      expect(roundText(applicant(1, stage, { interview_round: 2 }))).toBeNull()
+    },
+  )
+
+  it.each([
+    ['4500', '4,500만원'],
+    ['100000', '100,000만원'],
+    ['협의', '협의'],
+    ['4,500만', '4,500만'],
+    ['', ''],
+  ])('희망 연봉 "%s"는 "%s"로 보여준다', (value, text) => {
+    expect(salaryText(value)).toBe(text)
+  })
+
+  it('마감 공고인지 알 수 있다', () => {
+    expect(isClosedPosting(' 마감 ')).toBe(true)
+    expect(isClosedPosting('마감'.normalize('NFD'))).toBe(true)
+    expect(isClosedPosting('진행')).toBe(false)
+  })
+
+  it('새 지원자는 서버의 순서를 지켜 넣는다', () => {
+    const list = [
+      applicant(1, 'DOCUMENT', { days_in_stage: 3 }),
+      applicant(2, 'DOCUMENT', { days_in_stage: 0, applied_on: '2026-12-01' }),
+      applicant(3, 'DOCUMENT', { days_in_stage: 0, applied_on: '2026-12-20' }),
+      applicant(4, 'DOCUMENT', { days_in_stage: null }),
+    ]
+
+    expect(ids(insertApplicant(list, applicant(5, 'DOCUMENT', { applied_on: '2026-12-10' })))).toEqual([1, 2, 5, 3, 4])
+    expect(ids(insertApplicant([], applicant(5, 'DOCUMENT')))).toEqual([5])
+  })
+
+  it('보드의 지원자로 공고 줄의 인원 수와 주황 개수를 센다', () => {
+    const list = [...applicants, applicant(10, 'DOCUMENT', { is_overdue: true })]
+
+    expect(countApplicants(list)).toEqual({
+      stage_counts: { DOCUMENT: 4, INTERVIEW_REQUEST: 1, INTERVIEW_DONE: 1, EVALUATION: 1, OFFER: 1, HIRED: 1 },
+      overdue_count: 1,
+    })
   })
 
   it('공고 줄의 인원 수는 칸 순서의 짧은 이름으로 나온다', () => {

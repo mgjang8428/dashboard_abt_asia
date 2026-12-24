@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { ApiError } from '../../api/apiError.ts'
 import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
+import { createApplicant, type NewApplicant } from '../model/applicantApi.ts'
+import { countApplicants, insertApplicant } from '../model/board.ts'
 import { getBoard, getPostingBody, getPostings, type Board, type PostingListItem } from '../model/postingApi.ts'
 
 export interface RecruitState {
@@ -34,6 +36,8 @@ export interface RecruitState {
   togglePosting: (postingId: string) => Promise<void>
   /** 같은 카드를 다시 고르면 닫는다. */
   toggleApplicant: (applicantId: number) => void
+  /** 지원자를 등록하고 보드와 공고 줄의 수를 고친다. 실패하면 에러를 던진다. */
+  addApplicant: (applicant: NewApplicant) => Promise<void>
   /** 화면을 떠날 때 받아 둔 공고 목록과 지원자 정보를 지운다. 펼친 상태는 남긴다. */
   leave: () => void
   /** 펼친 상태까지 지운다. */
@@ -50,6 +54,15 @@ function withoutCounts(postings: PostingListItem[], postingId: string): PostingL
     if (posting.posting_id !== postingId) return posting
     const { stage_counts: _counts, overdue_count: _overdue, ...rest } = posting
     return rest
+  })
+}
+
+/** 그 공고 줄의 서류접수 인원을 하나 늘린다. */
+function withNewDocument(postings: PostingListItem[], postingId: string): PostingListItem[] {
+  return postings.map((posting) => {
+    const counts = posting.stage_counts
+    if (posting.posting_id !== postingId || !counts) return posting
+    return { ...posting, stage_counts: { ...counts, DOCUMENT: counts.DOCUMENT + 1 } }
   })
 }
 
@@ -150,6 +163,27 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
 
     toggleApplicant(applicantId) {
       set({ selectedId: get().selectedId === applicantId ? null : applicantId })
+    },
+
+    async addApplicant(input) {
+      const list = listRequest
+      const shown = boardRequest
+      const added = await createApplicant(input)
+      // 그 사이 목록을 다시 불러왔거나 화면을 떠났으면 넣지 않는다
+      if (list !== listRequest) return
+      const { board, postings, expandedId } = get()
+      if (shown === boardRequest && board) {
+        const applicants = insertApplicant(board.applicants, added)
+        set({
+          board: { ...board, applicants },
+          postings: postings.map((posting) =>
+            posting.posting_id === input.posting_id ? { ...posting, ...countApplicants(applicants) } : posting,
+          ),
+        })
+      } else if (expandedId !== input.posting_id) {
+        // 다른 공고를 펼쳤으면 새 보드는 두고 원래 공고 줄만 고친다
+        set({ postings: withNewDocument(postings, input.posting_id) })
+      }
     },
 
     leave() {

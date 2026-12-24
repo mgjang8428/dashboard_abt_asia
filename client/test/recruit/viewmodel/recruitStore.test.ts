@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { useAuthStore } from '../../../src/auth/viewmodel/authStore.ts'
-import { getBoard, getPostingBody, getPostings, type Board, type PostingListItem } from '../../../src/recruit/model/postingApi.ts'
+import { createApplicant, type NewApplicant } from '../../../src/recruit/model/applicantApi.ts'
+import { getBoard, getPostingBody, getPostings, type Applicant, type Board, type PostingListItem } from '../../../src/recruit/model/postingApi.ts'
 import { useRecruitStore } from '../../../src/recruit/viewmodel/recruitStore.ts'
 
 vi.mock('../../../src/recruit/model/postingApi.ts')
+vi.mock('../../../src/recruit/model/applicantApi.ts')
 
 const posting = (posting_id: string, can_view_applicants = true): PostingListItem => ({
   posting_id,
@@ -161,6 +163,83 @@ describe('recruitStore', () => {
 
     await state().loadBody()
     expect(state()).toMatchObject({ bodyState: 'ready', bodyError: null, bodyHtml: '<p>A</p>' })
+  })
+
+  describe('지원자 등록', () => {
+    const counts = { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 }
+    const input = { posting_id: 'A', name: '지원자A' } as NewApplicant
+    const added: Applicant = {
+      applicant_id: 7,
+      name: '지원자A',
+      stage: 'DOCUMENT',
+      interview_round: 1,
+      applied_on: '2026-12-25',
+      career_summary: '',
+      portfolio_link: null,
+      resume_link: null,
+      days_in_stage: 0,
+      is_overdue: false,
+    }
+    const documentCounts = () => state().postings.map((item) => item.stage_counts?.DOCUMENT)
+
+    beforeEach(() => {
+      vi.mocked(getPostings).mockResolvedValue(
+        ['A', 'B'].map((id) => ({ ...posting(id), stage_counts: counts, overdue_count: 0 })),
+      )
+      vi.mocked(createApplicant).mockResolvedValue(added)
+    })
+
+    it('보드에 넣고 그 공고 줄의 수를 보드와 같게 고친다', async () => {
+      await state().open()
+
+      await state().addApplicant(input)
+
+      expect(createApplicant).toHaveBeenCalledExactlyOnceWith(input)
+      expect(state().board?.applicants).toEqual([added])
+      expect(documentCounts()).toEqual([1, 0])
+      expect(state().postings[0].overdue_count).toBe(0)
+    })
+
+    it('실패하면 에러를 던지고 보드와 수는 그대로다', async () => {
+      await state().open()
+      vi.mocked(createApplicant).mockRejectedValueOnce(new ApiError(400, 'CODE', '거부'))
+
+      await expect(state().addApplicant(input)).rejects.toThrow('거부')
+
+      expect(state().board?.applicants).toEqual([])
+      expect(documentCounts()).toEqual([0, 0])
+    })
+
+    it('다른 공고를 펼친 뒤 늦게 온 결과는 새 보드에 넣지 않고 원래 줄의 수만 고친다', async () => {
+      await state().open()
+      const slow = deferred<Applicant>()
+      vi.mocked(createApplicant).mockReturnValueOnce(slow.promise)
+
+      const saving = state().addApplicant(input)
+      await state().togglePosting('B')
+      slow.resolve(added)
+      await saving
+
+      expect(state().board).toEqual(board('B'))
+      expect(documentCounts()).toEqual([1, 0])
+    })
+
+    it.each([
+      ['새로고침한', () => state().open()],
+      ['화면을 떠난', async () => state().leave()],
+    ])('%s 뒤 늦게 온 결과는 담지 않는다', async (_name, change) => {
+      await state().open()
+      const slow = deferred<Applicant>()
+      vi.mocked(createApplicant).mockReturnValueOnce(slow.promise)
+
+      const saving = state().addApplicant(input)
+      await change()
+      const before = state()
+      slow.resolve(added)
+      await saving
+
+      expect(state()).toBe(before)
+    })
   })
 
   it('다른 공고를 펼치면 먼저 것은 접히고 선택과 보드를 바꾼다', async () => {

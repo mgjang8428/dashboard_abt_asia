@@ -21,6 +21,24 @@ describe('ApplicantDetail', () => {
     expect(html).not.toContain('며칠째')
     expect(html).not.toContain('희망 연봉')
     expect(html).not.toContain('메모')
+    expect(html).not.toContain('이메일')
+  })
+
+  it('관리자에게 온 이메일을 보여주고, 희망 연봉은 만원으로 보여준다', () => {
+    const html = renderToStaticMarkup(
+      <ApplicantDetail applicant={{ ...applicant, email: 'a@example.com', desired_salary: '4500' }} />,
+    )
+
+    expect(html).toMatch(/이메일<\/dt><dd[^>]*>a@example.com<\/dd>/)
+    expect(html).toMatch(/희망 연봉<\/dt><dd[^>]*>4,500만원<\/dd>/)
+  })
+
+  it('차수는 면접요청과 면접완료에서만 보여준다', () => {
+    const render = (stage: Applicant['stage']) =>
+      renderToStaticMarkup(<ApplicantDetail applicant={{ ...applicant, stage }} />)
+
+    expect(render('INTERVIEW_DONE')).toContain('1차')
+    expect(render('EVALUATION')).not.toContain('1차')
   })
 
   it('값이 비어 있으면 "없음"으로, 글은 일반 텍스트로, 링크는 새 탭으로 보여준다', () => {
