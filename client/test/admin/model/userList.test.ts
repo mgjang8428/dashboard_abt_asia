@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { User } from '../../../src/admin/model/userApi.ts'
-import { countUsers, filterUsers, replaceUser, type UserFilter } from '../../../src/admin/model/userList.ts'
+import { addUser, countUsers, filterUsers, removeUser, replaceUser, type UserFilter } from '../../../src/admin/model/userList.ts'
 
 const user = (account_id: number, values: Partial<User> = {}): User => ({
   account_id,
@@ -83,5 +83,22 @@ describe('replaceUser', () => {
       ['ACTIVE', 4],
     ])
     expect(users[0].status).toBe('ACTIVE')
+  })
+})
+
+describe('addUser', () => {
+  it('원래 목록은 두고 새 사용자를 넣으며, 화면에서는 이름순에 놓인다', () => {
+    const added = addUser(users, user(5, { name: '강새로', type: 'CUSTOM' }))
+
+    const shown = filterUsers(added, { type: 'CUSTOM', search: '', status: 'ALL' })
+    expect(shown.map((found) => found.account_id)).toEqual([5, 4])
+    expect(users).toHaveLength(4)
+  })
+})
+
+describe('removeUser', () => {
+  it('계정 번호가 같은 한 명만 빼고 원래 목록은 둔다', () => {
+    expect(removeUser(users, 2).map((found) => found.account_id)).toEqual([1, 3, 4])
+    expect(users).toHaveLength(4)
   })
 })

@@ -10,9 +10,22 @@ interface Props {
   emptyMessage: string
   onChangeRole: (user: User, roleId: number) => void
   onChangeStatus: (user: User, status: AccountStatus) => void
+  /** 수정과 삭제는 임의 사용자 탭에만 있다. */
+  onEdit: (user: User) => void
+  onDelete: (user: User) => void
 }
 
-function UserTable({ type, users, roles, savingIds, emptyMessage, onChangeRole, onChangeStatus }: Props) {
+function UserTable({
+  type,
+  users,
+  roles,
+  savingIds,
+  emptyMessage,
+  onChangeRole,
+  onChangeStatus,
+  onEdit,
+  onDelete,
+}: Props) {
   const isEmployee = type === 'EMPLOYEE'
   const columns = [
     '성명',
@@ -34,19 +47,25 @@ function UserTable({ type, users, roles, savingIds, emptyMessage, onChangeRole, 
             {columns.map((column) => (
               <th key={column}>{column}</th>
             ))}
+            {!isEmployee && (
+              <th>
+                <span className="sr-only">수정, 삭제</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
           {users.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="py-6 text-center text-gray-500">
+              <td colSpan={columns.length + (isEmployee ? 0 : 1)} className="py-6 text-center text-gray-500">
                 {emptyMessage}
               </td>
             </tr>
           ) : (
             users.map((user) => {
-              // 자기 자신의 권한과 상태는 바꿀 수 없다
-              const locked = user.is_me || savingIds.includes(user.account_id)
+              const saving = savingIds.includes(user.account_id)
+              // 자기 자신의 권한과 상태는 바꿀 수 없고, 삭제할 수도 없다
+              const locked = user.is_me || saving
               return (
                 <tr key={user.account_id}>
                   <td className="font-medium text-gray-900">
@@ -97,6 +116,28 @@ function UserTable({ type, users, roles, savingIds, emptyMessage, onChangeRole, 
                     </span>
                   </td>
                   {!isEmployee && <td>{user.created_at.slice(0, 10)}</td>}
+                  {!isEmployee && (
+                    <td>
+                      <span className="inline-flex gap-2">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => onEdit(user)}
+                          className="border border-gray-300 bg-white px-3 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                        >
+                          수정
+                        </button>
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() => onDelete(user)}
+                          className="border border-gray-300 bg-white px-3 py-1 text-xs text-red-700 hover:bg-red-50"
+                        >
+                          삭제
+                        </button>
+                      </span>
+                    </td>
+                  )}
                 </tr>
               )
             })

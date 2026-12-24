@@ -2,6 +2,7 @@ import type { UserType } from '../model/userApi.ts'
 import type { UserFilter } from '../model/userList.ts'
 import { useUserManage } from '../viewmodel/useUserManage.ts'
 import ConfirmDialog from './ConfirmDialog.tsx'
+import UserFormDialog from './UserFormDialog.tsx'
 import UserTable from './UserTable.tsx'
 
 const tabs: { type: UserType; label: string; emptyMessage: string }[] = [
@@ -26,6 +27,11 @@ function UserManagePage() {
     saveError,
     setStatus,
     setRole,
+    remove,
+    formTarget,
+    openForm,
+    closeForm,
+    applySaved,
     confirmation,
     confirm,
     cancelConfirm,
@@ -85,6 +91,11 @@ function UserManagePage() {
                 <option value="ACTIVE">활성</option>
                 <option value="BLOCKED">차단</option>
               </select>
+              {tab === 'CUSTOM' && (
+                <button type="button" onClick={() => openForm(null)}>
+                  임의 사용자 등록
+                </button>
+              )}
             </div>
           </div>
 
@@ -102,8 +113,14 @@ function UserManagePage() {
             emptyMessage={counts[tab] === 0 ? tabs.find(({ type }) => type === tab)!.emptyMessage : '검색 결과가 없습니다'}
             onChangeRole={setRole}
             onChangeStatus={setStatus}
+            onEdit={openForm}
+            onDelete={remove}
           />
         </>
+      )}
+
+      {formTarget && (
+        <UserFormDialog user={formTarget.user} roles={roles} onSaved={applySaved} onClose={closeForm} />
       )}
 
       {confirmation && <ConfirmDialog {...confirmation} onConfirm={confirm} onCancel={cancelConfirm} />}

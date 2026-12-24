@@ -2,6 +2,8 @@ import type { AccountStatus, User, UserType } from './userApi.ts'
 
 /** 관리자 권한의 번호. */
 export const ADMIN_ROLE_ID = 1
+/** 일반 권한의 번호. 등록할 때 처음 골라 두는 값이다. */
+export const GENERAL_ROLE_ID = 4
 
 export interface UserFilter {
   type: UserType
@@ -28,4 +30,14 @@ export function countUsers(users: User[], type: UserType): number {
 /** 바뀐 사용자 한 명만 바꿔 넣은 새 목록. */
 export function replaceUser(users: User[], changed: User): User[] {
   return users.map((user) => (user.account_id === changed.account_id ? changed : user))
+}
+
+/** 새로 만든 사용자를 넣은 새 목록. 화면은 이름순으로 다시 정렬한다. */
+export function addUser(users: User[], added: User): User[] {
+  return [...users, added]
+}
+
+/** 삭제한 사용자를 뺀 새 목록. */
+export function removeUser(users: User[], accountId: number): User[] {
+  return users.filter((user) => user.account_id !== accountId)
 }

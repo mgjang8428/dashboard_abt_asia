@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ApiError } from '../../api/apiError.ts'
-import { changeRole, changeStatus, getUsers, type AccountStatus, type Role, type User, type UserType } from '../model/userApi.ts'
-import { ADMIN_ROLE_ID, countUsers, filterUsers, replaceUser, type UserFilter } from '../model/userList.ts'
+import { changeRole, changeStatus, deleteUser, getUsers, type AccountStatus, type Role, type User, type UserType } from '../model/userApi.ts'
+import {
+  ADMIN_ROLE_ID,
+  addUser,
+  countUsers,
+  filterUsers,
+  removeUser,
+  replaceUser,
+  type UserFilter,
+} from '../model/userList.ts'
+import { toErrorMessage } from './errorMessage.ts'
 
 /** 한 번 더 확인받을 동작. */
 export interface Confirmation {
@@ -25,6 +33,9 @@ export function useUserManage() {
   const [savingIds, setSavingIds] = useState<number[]>([])
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
+
+  /** 열려 있는 입력 창. user가 null이면 등록, 아니면 그 사용자의 수정이다. */
+  const [formTarget, setFormTarget] = useState<{ user: User | null } | null>(null)
 
   useEffect(() => {
     let ignored = false
@@ -51,17 +62,16 @@ export function useUserManage() {
     setAttempt((value) => value + 1)
   }
 
-  /** 성공하면 응답으로 온 사용자만 바꿔 넣고, 실패하면 값은 두고 서버의 안내를 보여준다. */
-  async function save(user: User, request: () => Promise<User>) {
+  /** 성공하면 그 사용자만 목록에 반영하고, 실패하면 목록은 두고 서버의 안내를 보여준다. */
+  async function save<T>(user: User, request: () => Promise<T>, apply: (users: User[], result: T) => User[]) {
     setSaveError(null)
     setSavingIds((ids) => [...ids, user.account_id])
     try {
-      const changed = await request()
-      setUsers((current) => replaceUser(current, changed))
+      const result = await request()
+      setUsers((current) => apply(current, result))
     } catch (error) {
       console.error(error)
-      const message = error instanceof ApiError ? error.message : '저장하지 못했습니다. 다시 시도해 주세요'
-      setSaveError(`${user.name}: ${message}`)
+      setSaveError(`${user.name}: ${toErrorMessage(error)}`)
     } finally {
       setSavingIds((ids) => ids.filter((id) => id !== user.account_id))
     }
@@ -69,7 +79,7 @@ export function useUserManage() {
 
   /** 차단은 한 번 더 확인한다. */
   function setStatus(user: User, status: AccountStatus) {
-    const run = () => void save(user, () => changeStatus(user.account_id, status))
+    const run = () => void save(user, () => changeStatus(user.account_id, status), replaceUser)
     if (status !== 'BLOCKED') {
       return run()
     }
@@ -83,7 +93,7 @@ export function useUserManage() {
 
   /** 관리자 권한을 줄 때는 한 번 더 확인한다. */
   function setRole(user: User, roleId: number) {
-    const run = () => void save(user, () => changeRole(user.account_id, roleId))
+    const run = () => void save(user, () => changeRole(user.account_id, roleId), replaceUser)
     if (roleId !== ADMIN_ROLE_ID) {
       return run()
     }
@@ -93,6 +103,38 @@ export function useUserManage() {
       confirmLabel: '권한 주기',
       run,
     })
+  }
+
+  /** 삭제는 한 번 더 확인한다. */
+  function remove(user: User) {
+    setConfirmation({
+      title: '삭제하기',
+      message: `${user.name}(${user.email}) 사용자를 삭제할까요?`,
+      confirmLabel: '삭제하기',
+      run: () =>
+        void save(
+          user,
+          () => deleteUser(user.account_id),
+          (current) => removeUser(current, user.account_id),
+        ),
+    })
+  }
+
+  function openForm(user: User | null) {
+    setSaveError(null)
+    setFormTarget({ user })
+  }
+
+  /** 입력 창에서 저장한 사용자를 목록에 반영한다. */
+  function applySaved(saved: User) {
+    if (formTarget?.user) {
+      setUsers((current) => replaceUser(current, saved))
+      return
+    }
+    setUsers((current) => addUser(current, saved))
+    // 검색어나 상태 거르기 때문에 등록한 사람이 안 보이지 않게 한다
+    setSearch('')
+    setStatusFilter('ALL')
   }
 
   function confirm() {
@@ -116,6 +158,11 @@ export function useUserManage() {
     saveError,
     setStatus,
     setRole,
+    remove,
+    formTarget,
+    openForm,
+    closeForm: () => setFormTarget(null),
+    applySaved,
     confirmation,
     confirm,
     cancelConfirm: () => setConfirmation(null),

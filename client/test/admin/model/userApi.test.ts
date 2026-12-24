@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { changeRole, changeStatus, getUsers } from '../../../src/admin/model/userApi.ts'
+import { changeRole, changeStatus, createUser, deleteUser, getUsers, updateUser } from '../../../src/admin/model/userApi.ts'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
@@ -28,6 +28,27 @@ describe('userApi', () => {
 
     await expect(change()).resolves.toEqual({ account_id: 2 })
     expect(callServer).toHaveBeenCalledWith(expect.objectContaining({ method: 'PUT', url, data: body }))
+  })
+
+  const profile = { name: '김외부', email: 'guest@example.com', corporation: '', team: '', part: '' }
+
+  it.each([
+    ['등록', 'POST', () => createUser({ ...profile, role_id: 4 }), { ...profile, role_id: 4 }],
+    ['수정', 'PUT', () => updateUser({ ...profile, account_id: 2 }), { ...profile, account_id: 2 }],
+  ])('임의 사용자를 %s하고 그 사용자를 받는다', async (_name, method, send, body) => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { account_id: 2 } })
+
+    await expect(send()).resolves.toEqual({ account_id: 2 })
+    expect(callServer).toHaveBeenCalledWith(expect.objectContaining({ method, url: '/admin/users', data: body }))
+  })
+
+  it('삭제할 계정 번호를 문자열 params로 보낸다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: null })
+
+    await expect(deleteUser(2)).resolves.toBeUndefined()
+    expect(callServer).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'DELETE', url: '/admin/users', params: { account_id: '2' } }),
+    )
   })
 
   it('거부되면 서버의 안내를 담은 ApiError를 던진다', async () => {

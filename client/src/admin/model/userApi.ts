@@ -34,6 +34,26 @@ export interface UserList {
   roles: Role[]
 }
 
+/** 임의 사용자를 등록할 때 보내는 값. */
+export interface NewUser {
+  name: string
+  email: string
+  role_id: number
+  corporation: string
+  team: string
+  part: string
+}
+
+/** 임의 사용자를 수정할 때 보내는 값. 빈 값도 모두 보낸다. */
+export interface UserUpdate {
+  account_id: number
+  name: string
+  email: string
+  corporation: string
+  team: string
+  part: string
+}
+
 export async function getUsers(): Promise<UserList> {
   return (await api.get<UserList>('/admin/users')).data
 }
@@ -46,4 +66,19 @@ export async function changeStatus(accountId: number, status: AccountStatus): Pr
 /** 권한을 바꾸고, 바뀐 사용자를 받는다. */
 export async function changeRole(accountId: number, roleId: number): Promise<User> {
   return (await api.put<User>('/admin/users/role', { account_id: accountId, role_id: roleId })).data
+}
+
+/** 임의 사용자를 등록하고, 만든 사용자를 받는다. */
+export async function createUser(user: NewUser): Promise<User> {
+  return (await api.post<User>('/admin/users', user)).data
+}
+
+/** 임의 사용자의 정보를 바꾸고, 바뀐 사용자를 받는다. */
+export async function updateUser(user: UserUpdate): Promise<User> {
+  return (await api.put<User>('/admin/users', user)).data
+}
+
+/** 임의 사용자를 삭제한다. */
+export async function deleteUser(accountId: number): Promise<void> {
+  await api.delete('/admin/users', { account_id: String(accountId) })
 }
