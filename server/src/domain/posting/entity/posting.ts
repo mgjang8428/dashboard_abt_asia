@@ -1,0 +1,38 @@
+import type { Fields } from '../../../common/fields.ts'
+
+/** 링크로 보내도 되는 주소. `javascript:` 같은 주소가 화면에서 실행되지 않게 한다. */
+const WEB_LINK_PATTERN = /^https?:\/\//i
+
+/** 채용 공고. 1단계에서는 읽기만 한다. */
+export class Posting {
+    /** 원본(RAW)의 공고ID. 형식을 모르므로 숫자로 바꾸지 않는다. */
+    readonly posting_id: string
+    title: string
+    /** 값의 종류가 정해지지 않아 적힌 그대로 둔다. */
+    status: string
+    /** 공고 주소. 없으면 빈 문자열. */
+    link: string
+    readonly created_at: string
+    updated_at: string
+    deleted_at: string
+
+    constructor(fields: Fields<Posting>) {
+        this.posting_id = fields.posting_id
+        this.title = fields.title
+        this.status = fields.status
+        this.link = fields.link
+        this.created_at = fields.created_at
+        this.updated_at = fields.updated_at
+        this.deleted_at = fields.deleted_at
+    }
+
+    /** 삭제되지 않은 공고인지 확인한다. */
+    isActive(): boolean {
+        return this.deleted_at === ''
+    }
+
+    /** 화면에 보낼 공고 주소. `https://`나 `http://`로 시작하지 않으면 null. */
+    webLink(): string | null {
+        return WEB_LINK_PATTERN.test(this.link) ? this.link : null
+    }
+}

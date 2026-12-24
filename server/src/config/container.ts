@@ -25,6 +25,15 @@ import { RoleRepository } from '../domain/role/repository/roleRepository.ts'
 import { RoleService } from '../domain/role/service/roleService.ts'
 import { PropertySettingRepository, type SettingRepository } from '../domain/setting/repository/settingRepository.ts'
 import { SettingService } from '../domain/setting/service/settingService.ts'
+import { PostingRepository } from '../domain/posting/repository/postingRepository.ts'
+import { POSTING_HEADERS, PostingMapper } from '../domain/posting/repository/mapper/postingMapper.ts'
+import { PostingService } from '../domain/posting/service/postingService.ts'
+import { InvitationRepository } from '../domain/invitation/repository/invitationRepository.ts'
+import { INVITATION_HEADERS, InvitationMapper } from '../domain/invitation/repository/mapper/invitationMapper.ts'
+import { InvitationService } from '../domain/invitation/service/invitationService.ts'
+import { ApplicantRepository } from '../domain/applicant/repository/applicantRepository.ts'
+import { APPLICANT_HEADERS, ApplicantMapper } from '../domain/applicant/repository/mapper/applicantMapper.ts'
+import { ApplicantService } from '../domain/applicant/service/applicantService.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {
@@ -59,6 +68,18 @@ export interface Cradle {
     dailyLogMapper: DailyLogMapper
     dailyLogRepository: DailyLogRepository
     systemLogService: SystemLogService
+    postingSheet: SheetClient
+    postingMapper: PostingMapper
+    postingRepository: PostingRepository
+    postingService: PostingService
+    invitationSheet: SheetClient
+    invitationMapper: InvitationMapper
+    invitationRepository: InvitationRepository
+    invitationService: InvitationService
+    applicantSheet: SheetClient
+    applicantMapper: ApplicantMapper
+    applicantRepository: ApplicantRepository
+    applicantService: ApplicantService
 }
 
 /** 의존성을 모두 등록한 컨테이너를 만든다. 꺼낼 때 필요한 것을 만들어 연결하고, 한 번 만든 것은 다시 쓴다. */
@@ -95,6 +116,18 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         dailyLogMapper: asClass(DailyLogMapper).singleton(),
         dailyLogRepository: asClass(DailyLogRepository).singleton(),
         systemLogService: asClass(SystemLogService).singleton(),
+        postingSheet: asFunction(() => new GoogleSheetClient('공고', POSTING_HEADERS)).singleton(),
+        postingMapper: asClass(PostingMapper).singleton(),
+        postingRepository: asClass(PostingRepository).singleton(),
+        postingService: asClass(PostingService).singleton(),
+        invitationSheet: asFunction(() => new GoogleSheetClient('면접관_초대', INVITATION_HEADERS)).singleton(),
+        invitationMapper: asClass(InvitationMapper).singleton(),
+        invitationRepository: asClass(InvitationRepository).singleton(),
+        invitationService: asClass(InvitationService).singleton(),
+        applicantSheet: asFunction(() => new GoogleSheetClient('지원자', APPLICANT_HEADERS)).singleton(),
+        applicantMapper: asClass(ApplicantMapper).singleton(),
+        applicantRepository: asClass(ApplicantRepository).singleton(),
+        applicantService: asClass(ApplicantService).singleton(),
     })
 }
 
