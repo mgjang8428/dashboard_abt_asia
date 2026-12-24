@@ -2,22 +2,24 @@
 
 세션이 바뀌어도 이어서 작업할 수 있도록 현재 상태를 적는다. 작업 단위가 끝날 때마다 갱신하고, 끝난 내용은 짧게 줄인다. 결정의 이유는 `docs/decisions.md`, 기능 내용은 `docs/specs/`에 있으므로 여기에는 상태와 다음 할 일만 적는다.
 
-마지막 갱신: 2026-12-24 · 브랜치 `feature/login` (`feature/account` 위에서 만듦)
+마지막 갱신: 2026-12-24 · 브랜치 `feature/login`
 
-## 지금 하고 있는 것
+## 할 일 목록
 
-**계정·사용자 테이블** (`docs/specs/0001_account.md`, 상태 `구현 완료`)
+사용자가 할 것
 
-- 1~6단계 구현 완료, commit함(push 안 함). 테스트 59개, lint, 빌드 통과.
-- server 폴더를 도메인별(`account`, `user`)로 재구성하고, 이후 `api/`와 `domain/`으로 묶음. `*_by` 열과 `Actor`는 없앰. 번호는 repository가 저장할 때 매김. 의존성은 Awilix 컨테이너(`src/config/container.ts`)로 연결. entity, mapper, repository, service는 모두 클래스. 자세한 내용은 `docs/decisions.md` 참고.
-- 2026-12-23 완료 기준 12개 충족을 확인하고 명세를 `구현 완료`로 바꿈. 실제 GAS와 시트에서는 확인하지 않음(명세 범위 밖).
-- 나중에 정리할 것: 아직 부르는 곳이 없는 함수(사용자 `findByNum`, `softDelete`, `restore`, 사용자 `update`)는 일단 두고, 기능을 만든 뒤에도 쓰지 않으면 명세와 함께 지운다.
+- [ ] **develop 환경 세팅**: 아래 "develop 웹앱에 로그인 배포하기"의 "합치기 전" 항목. 끝나야 로그인을 develop에 합칠 수 있다
+- [ ] 정제 시트의 링크 공개 끄기 (실제 데이터를 넣기 전에)
+- [ ] feature 정제 시트 `직원`의 임시 성명을 실제 이름으로 바꾸기
+- [ ] 0004(사용자 관리) 명세 승인
+- [ ] 문서를 develop 기준 `docs/` 브랜치에서 작업할지 정하기 (검토 중. 정하기 전까지 지금 규칙을 따른다)
 
-## 준비해야 하는 것 (사용자 작업)
+그다음 할 것
 
-- [완료 2026-12-23] feature용 정제 시트에 `accounts`, `users`, `sequences` 탭과 헤더, 일반 텍스트 서식 준비. PK·FK는 `keys` 탭으로 관리하고 헤더 색(노랑·파랑)으로도 구분
-- 정제 시트의 링크 공개를 끄기 (실제 데이터를 넣기 전에)
-- 개인 GAS 프로젝트 스크립트 속성 `CLEANED_DATA_SHEETS` 설정
+- [ ] 환경 세팅이 끝나면 `feature/login` → `develop` PR
+- [ ] 0004 구현 → 0003(직원 수동 동기화) 승인과 구현
+
+나중에 정리할 것: 부르는 곳이 없는 server 함수는 기능을 만든 뒤에도 쓰지 않으면 명세와 함께 지운다.
 
 ## 시트 구조 변경 (완료, 2026-12-24)
 
@@ -47,7 +49,7 @@ feature와 develop은 GAS 프로젝트, 웹앱 주소, 스크립트 속성, 권�
 
 합치기
 
-- [ ] `feature/login` push (feature 웹앱에도 다시 배포된다)
+- [x] `feature/login` push (2026-12-24). 이후 커밋이 더 생기면 다시 push한다
 - [ ] base를 **`develop`** 으로 PR을 만들고 합친다. 합치는 순간 develop 웹앱에 자동 배포된다
 - [ ] GitHub Actions의 develop 배포가 성공했는지 확인
 
