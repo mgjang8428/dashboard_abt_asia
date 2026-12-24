@@ -2,9 +2,9 @@ import { container } from '../../config/container.ts'
 import { parseBoardRequest, toBoardResponse, toPostingListResponse } from '../dto/postingDto.ts'
 import type { Handler, RequestContext } from '../types.ts'
 
-/** 공고 목록을 돌려준다. 로그인한 사람은 모두 볼 수 있다. */
+/** 공고 목록을 돌려준다. 로그인한 사람은 모두 부를 수 있고, 나오는 공고와 값은 권한과 초대에 따라 다르다. */
 export const getAll: Handler = (_request, context) => {
-    const data = toPostingListResponse(container.cradle.postingService.findAll(toViewer(context)))
+    const data = toPostingListResponse(container.cradle.applicantService.findPostings(toViewer(context)))
     return { status: 200, data }
 }
 

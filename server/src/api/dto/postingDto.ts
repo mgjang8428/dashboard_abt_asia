@@ -1,6 +1,6 @@
 import { DomainError } from '../../common/errors.ts'
-import type { ApplicantResult, BoardResult } from '../../domain/applicant/dto/applicantDto.ts'
-import type { PostingListItemResult, PostingResult } from '../../domain/posting/dto/postingDto.ts'
+import type { ApplicantResult, BoardResult, PostingSummaryResult, StageCountsResult } from '../../domain/applicant/dto/applicantDto.ts'
+import type { PostingResult } from '../../domain/posting/dto/postingDto.ts'
 import type { ApiRequest } from '../types.ts'
 
 export interface BoardRequest {
@@ -19,6 +19,10 @@ export interface PostingListResponse {
     postings: (PostingResponse & {
         /** 이 사람이 보드를 볼 수 있는지. */
         can_view_applicants: boolean
+        /** 보드를 볼 수 있는 공고에만 있다. */
+        stage_counts?: StageCountsResult
+        /** 보드를 볼 수 있는 공고에만 있다. */
+        overdue_count?: number
     })[]
 }
 
@@ -57,9 +61,14 @@ export function parseBoardRequest({ params }: ApiRequest): BoardRequest {
     return { posting_id }
 }
 
-export function toPostingListResponse(postings: PostingListItemResult[]): PostingListResponse {
+export function toPostingListResponse(postings: PostingSummaryResult[]): PostingListResponse {
     return {
-        postings: postings.map((posting) => ({ ...toPostingResponse(posting), can_view_applicants: posting.can_view_applicants })),
+        postings: postings.map((posting) => ({
+            ...toPostingResponse(posting),
+            can_view_applicants: posting.can_view_applicants,
+            ...(posting.stage_counts !== undefined && { stage_counts: posting.stage_counts }),
+            ...(posting.overdue_count !== undefined && { overdue_count: posting.overdue_count }),
+        })),
     }
 }
 

@@ -8,6 +8,11 @@ const INTERVIEWER_ROLE_ID = 3
  */
 export type ViewScope = 'FULL' | 'WITH_SALARY' | 'WITHOUT_SALARY' | 'NONE'
 
+/** 공고 목록에서도 초대받은 공고만 보는 사람인지 확인한다. 면접관이 그렇다. */
+export function seesOnlyInvitedPostings(isAdmin: boolean, roleId: number): boolean {
+    return !isAdmin && roleId === INTERVIEWER_ROLE_ID
+}
+
 /** 관리자 여부, 권한 번호, 그 공고에 초대받았는지로 볼 수 있는 범위를 정한다. */
 export function decideViewScope(isAdmin: boolean, roleId: number, isInvited: boolean): ViewScope {
     if (isAdmin) {

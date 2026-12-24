@@ -11,6 +11,18 @@ export type ApplicantStage =
     | 'ON_HOLD'
     | 'REJECTED'
 
+/** 보드의 6칸에 해당하는 단계. 보류와 불합격은 아니다. */
+export const BOARD_STAGES = [
+    'DOCUMENT',
+    'INTERVIEW_REQUEST',
+    'INTERVIEW_DONE',
+    'EVALUATION',
+    'OFFER',
+    'HIRED',
+] as const satisfies readonly ApplicantStage[]
+
+export type BoardStage = typeof BOARD_STAGES[number]
+
 /** 단계별 기준일. 이 날수를 넘으면 늦은 것으로 본다. 없는 단계는 기준이 없다. */
 const OVERDUE_LIMITS: Partial<Record<ApplicantStage, number>> = {
     DOCUMENT: 2,

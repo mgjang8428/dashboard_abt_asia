@@ -1,6 +1,6 @@
 import type { ViewScope } from '../../invitation/dto/invitationDto.ts'
 import type { PostingResult } from '../../posting/dto/postingDto.ts'
-import type { Applicant, ApplicantStage } from '../entity/applicant.ts'
+import type { Applicant, ApplicantStage, BoardStage } from '../entity/applicant.ts'
 
 /** 보드를 보는 사람과 공고. */
 export interface FindBoardQuery {
@@ -33,6 +33,16 @@ export interface BoardResult {
     applicants: ApplicantResult[]
     /** 단계를 알 수 없어 뺀 인원 수. 전부 볼 수 있는 사람에게만 담는다. */
     excluded_count?: number
+}
+
+/** 칸별 인원 수. */
+export type StageCountsResult = Record<BoardStage, number>
+
+/** 목록의 공고 하나. 지원자를 볼 수 없는 공고에는 인원 수와 주황 개수 필드가 없다. */
+export interface PostingSummaryResult extends PostingResult {
+    can_view_applicants: boolean
+    stage_counts?: StageCountsResult
+    overdue_count?: number
 }
 
 /** 볼 수 있는 범위에 맞는 값만 담는다. */

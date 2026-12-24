@@ -1,10 +1,29 @@
 import { DomainError, ForbiddenError } from '../../../common/errors.ts'
 import type { Logger } from '../../../common/logger/logger.ts'
 import type { InvitationService } from '../../invitation/service/invitationService.ts'
+import type { FindPostingQuery, PostingViewResult } from '../../posting/dto/postingDto.ts'
 import type { PostingService } from '../../posting/service/postingService.ts'
-import { toApplicantResult, type ApplicantResult, type BoardResult, type FindBoardQuery } from '../dto/applicantDto.ts'
-import type { Applicant, ApplicantStage } from '../entity/applicant.ts'
+import {
+    toApplicantResult,
+    type ApplicantResult,
+    type BoardResult,
+    type FindBoardQuery,
+    type PostingSummaryResult,
+    type StageCountsResult,
+} from '../dto/applicantDto.ts'
+import { BOARD_STAGES, type Applicant, type ApplicantStage } from '../entity/applicant.ts'
 import type { ApplicantRepository } from '../repository/applicantRepository.ts'
+
+/** 목록에서 공고를 놓는 상태 순서. */
+const STATUS_ORDER: Record<PostingViewResult['status_group'], number> = { OPEN: 0, OTHER: 1, CLOSED: 2 }
+
+/** 공고 하나와, 순서를 정할 때만 쓰는 값. */
+interface SortablePosting {
+    summary: PostingSummaryResult
+    status_group: PostingViewResult['status_group']
+    /** 가장 오래 멈춘 주황 카드의 며칠째. 주황 카드가 없으면 0. */
+    oldest_overdue_days: number
+}
 
 export interface ApplicantServiceDeps {
     applicantRepository: ApplicantRepository
@@ -27,6 +46,28 @@ export class ApplicantService {
         this.invitationService = invitationService
         this.logger = logger
         this.now = now
+    }
+
+    /**
+     * 보는 사람의 공고 목록을 만든다. 지원자를 볼 수 있는 공고에는 인원 수와 주황 개수를 붙인다.
+     * 상태(진행, 그 외, 마감), 볼 수 있는 공고, 주황 개수, 가장 오래 멈춘 주황 카드, 등록시각 순이다.
+     */
+    findPostings(query: FindPostingQuery): PostingSummaryResult[] {
+        const postings = this.postingService.findAll(query)
+        // 볼 수 있는 공고가 없으면 지원자 탭을 읽지 않는다
+        const applicants = postings.some((posting) => posting.view_scope !== 'NONE')
+            ? this.groupByPosting(this.applicantRepository.findAll())
+            : new Map<string, Applicant[]>()
+        const today = this.now()
+        // 앞의 기준이 모두 같으면 postingService가 준 등록시각 최신순이 남는다
+        return postings
+            .map((posting) => this.summarize(posting, applicants.get(posting.posting_id) ?? [], today))
+            .sort((a, b) =>
+                STATUS_ORDER[a.status_group] - STATUS_ORDER[b.status_group]
+                || Number(b.summary.can_view_applicants) - Number(a.summary.can_view_applicants)
+                || (b.summary.overdue_count ?? 0) - (a.summary.overdue_count ?? 0)
+                || b.oldest_overdue_days - a.oldest_overdue_days)
+            .map(({ summary }) => summary)
     }
 
     /** 공고 하나의 지원자 보드를 보는 사람의 범위에 맞게 만든다. 볼 수 없으면 에러를 낸다. */
@@ -53,6 +94,45 @@ export class ApplicantService {
             applicants: this.sortByWaiting(staged.map((applicant) => toApplicantResult(applicant, scope, today))),
             ...(scope === 'FULL' && { excluded_count: applicants.length - staged.length }),
         }
+    }
+
+    private groupByPosting(applicants: Applicant[]): Map<string, Applicant[]> {
+        const groups = new Map<string, Applicant[]>()
+        for (const applicant of applicants) {
+            const group = groups.get(applicant.posting_id)
+            if (group) {
+                group.push(applicant)
+            } else {
+                groups.set(applicant.posting_id, [applicant])
+            }
+        }
+        return groups
+    }
+
+    /** 보드와 같은 변환을 거친 값으로 세어, 기준이 같고 보내지 않는 값은 개수와 순서에도 쓰지 않는다. */
+    private summarize({ view_scope, status_group, ...posting }: PostingViewResult, applicants: Applicant[], today: Date): SortablePosting {
+        if (view_scope === 'NONE') {
+            return { summary: { ...posting, can_view_applicants: false }, status_group, oldest_overdue_days: 0 }
+        }
+        const results = applicants
+            .filter((applicant) => this.hasStage(applicant))
+            .map((applicant) => toApplicantResult(applicant, view_scope, today))
+        const overdue = results.filter((result) => result.is_overdue)
+        return {
+            summary: {
+                ...posting,
+                can_view_applicants: true,
+                stage_counts: this.countStages(results),
+                overdue_count: overdue.length,
+            },
+            status_group,
+            oldest_overdue_days: Math.max(0, ...overdue.map((result) => result.days_in_stage ?? 0)),
+        }
+    }
+
+    private countStages(applicants: ApplicantResult[]): StageCountsResult {
+        return Object.fromEntries(BOARD_STAGES.map((stage) =>
+            [stage, applicants.filter((applicant) => applicant.stage === stage).length])) as StageCountsResult
     }
 
     /** 단계를 알 수 있는 지원자인지 확인한다. 알 수 없으면 번호만 로그에 남긴다. */

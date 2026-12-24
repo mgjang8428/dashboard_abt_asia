@@ -75,13 +75,13 @@ describe('postingController', () => {
     const applicant = (data: BoardResponse, id: number) => data.applicants.find((item) => item.applicant_id === id)!
 
     describe('GET /postings', () => {
-        it('네 권한 모두 삭제되지 않은 공고를 보고, 초대받은 공고만 지원자를 볼 수 있다', () => {
+        it('네 권한 모두 200이고 삭제된 공고가 없다. 초대받은 공고만 지원자를 볼 수 있고, 면접관은 그 공고만 본다', () => {
             const cases: [number, string[], [string, boolean][]][] = [
-                [1, [], [['P-2', true], ['P-1', true]]],
+                [1, [], [['P-1', true], ['P-2', true]]],
                 [2, ['P-1'], [['P-1', true], ['P-2', false]]],
-                [3, ['P-1'], [['P-1', true], ['P-2', false]]],
-                [3, [], [['P-2', false], ['P-1', false]]],
-                [4, ['P-1'], [['P-2', false], ['P-1', false]]],
+                [3, ['P-1'], [['P-1', true]]],
+                [3, [], []],
+                [4, ['P-1'], [['P-1', false], ['P-2', false]]],
             ]
             for (const [roleId, invitedTo, expected] of cases) {
                 const response = getPostings(login(roleId, invitedTo))
@@ -97,8 +97,16 @@ describe('postingController', () => {
 
             expect(data).toEqual({
                 postings: [
-                    { posting_id: 'P-2', title: '공고2', status: '', link: null, can_view_applicants: true },
-                    { posting_id: 'P-1', title: '공고1', status: '진행', link: 'https://example.com/p1', can_view_applicants: true },
+                    {
+                        posting_id: 'P-1', title: '공고1', status: '진행', link: 'https://example.com/p1', can_view_applicants: true,
+                        stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 1, HIRED: 0 },
+                        overdue_count: 1,
+                    },
+                    {
+                        posting_id: 'P-2', title: '공고2', status: '', link: null, can_view_applicants: true,
+                        stage_counts: { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 1, OFFER: 0, HIRED: 0 },
+                        overdue_count: 0,
+                    },
                 ],
             })
         })

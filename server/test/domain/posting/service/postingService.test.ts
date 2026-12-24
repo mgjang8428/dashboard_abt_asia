@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { createTestContainer, insertEmployee, insertInvitation, insertPosting } from '../../../support/fakes.ts'
 
 describe('postingService', () => {
-    it('지원자를 볼 수 있는 공고를 먼저, 그 안에서는 등록시각 최신순으로 돌려준다', () => {
+    it.each([
+        [3, [['P-2', 'WITHOUT_SALARY'], ['P-1', 'WITHOUT_SALARY']]],
+        [2, [['P-4', 'NONE'], ['P-3', 'NONE'], ['P-2', 'WITH_SALARY'], ['P-1', 'WITH_SALARY']]],
+        [4, [['P-4', 'NONE'], ['P-3', 'NONE'], ['P-2', 'NONE'], ['P-1', 'NONE']]],
+    ])('권한 %i의 목록을 등록시각 최신순으로 돌려주고, 면접관은 초대받은 공고만 담는다', (roleId, expected) => {
         const { cradle } = createTestContainer()
         const employeeId = insertEmployee(cradle)
         insertPosting(cradle, { posting_id: 'P-1', created_at: '2026-12-01T00:00:00+09:00' })
@@ -12,10 +16,23 @@ describe('postingService', () => {
         insertInvitation(cradle, 'P-1', employeeId)
         insertInvitation(cradle, 'P-2', employeeId)
 
-        const postings = cradle.postingService.findAll({ is_admin: false, role_id: 3, employee_id: employeeId })
+        const postings = cradle.postingService.findAll({ is_admin: false, role_id: roleId, employee_id: employeeId })
 
-        expect(postings.map((posting) => [posting.posting_id, posting.can_view_applicants]))
-            .toEqual([['P-2', true], ['P-1', true], ['P-4', false], ['P-3', false]])
+        expect(postings.map((posting) => [posting.posting_id, posting.view_scope])).toEqual(expected)
+    })
+
+    it.each([
+        ['진행', 'OPEN'],
+        ['진행'.normalize('NFD'), 'OPEN'],
+        ['마감', 'CLOSED'],
+        ['마감'.normalize('NFD'), 'CLOSED'],
+        ['작성중', 'OTHER'],
+        ['', 'OTHER'],
+    ])('상태 "%s"는 %s로 구분한다', (status, expected) => {
+        const { cradle } = createTestContainer()
+        insertPosting(cradle, { posting_id: 'P-1', status })
+
+        expect(cradle.postingService.findAll({ is_admin: true, role_id: 1, employee_id: 1 })[0].status_group).toBe(expected)
     })
 
     it.each([

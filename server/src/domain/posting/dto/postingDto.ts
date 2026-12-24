@@ -1,4 +1,5 @@
-import type { Posting } from '../entity/posting.ts'
+import type { ViewScope } from '../../invitation/dto/invitationDto.ts'
+import type { Posting, PostingStatusGroup } from '../entity/posting.ts'
 
 /** 공고 목록을 보는 사람. */
 export interface FindPostingQuery {
@@ -16,9 +17,11 @@ export interface PostingResult {
     link: string | null
 }
 
-export interface PostingListItemResult extends PostingResult {
-    /** 보는 사람이 이 공고의 지원자를 볼 수 있는지. */
-    can_view_applicants: boolean
+/** 목록에 나오는 공고. 보는 사람에 따라 달라지는 값을 함께 담는다. */
+export interface PostingViewResult extends PostingResult {
+    /** 보는 사람이 이 공고의 지원자를 어디까지 볼 수 있는지. */
+    view_scope: ViewScope
+    status_group: PostingStatusGroup
 }
 
 export function toPostingResult(posting: Posting): PostingResult {
