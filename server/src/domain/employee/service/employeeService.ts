@@ -31,6 +31,11 @@ export class EmployeeService {
         })
     }
 
+    /** 삭제되지 않은 직원을 모두 찾는다. */
+    findAll(): EmployeeResult[] {
+        return this.employeeRepository.findAll().map(toEmployeeResult)
+    }
+
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
     findById(employeeId: number): EmployeeResult | null {
         return this.toResult(this.employeeRepository.findById(employeeId))

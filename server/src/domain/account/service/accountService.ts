@@ -2,13 +2,22 @@ import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
 import type { EmployeeService } from '../../employee/service/employeeService.ts'
-import { toAccountResult, type AccountResult, type CreateAccountCommand } from '../dto/accountDto.ts'
+import type { RoleService } from '../../role/service/roleService.ts'
+import {
+    toAccountResult,
+    type AccountResult,
+    type ChangeRoleCommand,
+    type ChangeStatusCommand,
+    type CreateAccountCommand,
+    type UserResult,
+} from '../dto/accountDto.ts'
 import { Account } from '../entity/account.ts'
 import type { AccountRepository } from '../repository/accountRepository.ts'
 
 export interface AccountServiceDeps {
     accountRepository: AccountRepository
     employeeService: EmployeeService
+    roleService: RoleService
     lock: Lock
     now: () => Date
 }
@@ -16,12 +25,14 @@ export interface AccountServiceDeps {
 export class AccountService {
     private readonly accountRepository: AccountRepository
     private readonly employeeService: EmployeeService
+    private readonly roleService: RoleService
     private readonly lock: Lock
     private readonly now: () => Date
 
-    constructor({ accountRepository, employeeService, lock, now }: AccountServiceDeps) {
+    constructor({ accountRepository, employeeService, roleService, lock, now }: AccountServiceDeps) {
         this.accountRepository = accountRepository
         this.employeeService = employeeService
+        this.roleService = roleService
         this.lock = lock
         this.now = now
     }
@@ -33,6 +44,15 @@ export class AccountService {
             this.assertEmployeeLinkable(account.employee_id)
             this.assertEmailUnique(account.email)
             return toAccountResult(this.accountRepository.insert(account))
+        })
+    }
+
+    /** 삭제되지 않은 사용자를 모두 찾는다. 직원이 삭제된 계정은 뺀다. */
+    findAllUsers(): UserResult[] {
+        const employees = new Map(this.employeeService.findAll().map((employee) => [employee.employee_id, employee]))
+        return this.accountRepository.findAll().flatMap((account) => {
+            const employee = employees.get(account.employee_id)
+            return employee ? [{ account: toAccountResult(account), employee }] : []
         })
     }
 
@@ -62,6 +82,21 @@ export class AccountService {
         })
     }
 
+    /** 상태를 바꾼다. 자기 자신은 바꿀 수 없다. 이미 같은 상태면 저장하지 않는다. */
+    changeStatus({ account_id, status, requester_id }: ChangeStatusCommand): UserResult {
+        this.assertNotSelf(account_id, requester_id)
+        return this.changeUser(account_id, (account) => account.changeStatus(status, this.timestamp()))
+    }
+
+    /** 권한을 바꾼다. 자기 자신은 바꿀 수 없고, 없는 권한이면 에러를 낸다. 이미 같은 권한이면 저장하지 않는다. */
+    changeRole({ account_id, role_id, requester_id }: ChangeRoleCommand): UserResult {
+        this.assertNotSelf(account_id, requester_id)
+        return this.changeUser(account_id, (account) => {
+            this.assertRoleExists(role_id)
+            return account.changeRole(role_id, this.timestamp())
+        })
+    }
+
     /** 행은 남기고 삭제 상태로 바꾼다. */
     softDelete(accountId: number): AccountResult {
         return this.lock.run(() => {
@@ -85,6 +120,21 @@ export class AccountService {
         })
     }
 
+    /** 삭제되지 않은 사용자의 계정을 바꾼다. change가 false를 반환하면 저장하지 않는다. */
+    private changeUser(accountId: number, change: (account: Account) => boolean): UserResult {
+        return this.lock.run(() => {
+            const account = this.getActive(accountId)
+            const employee = this.employeeService.findById(account.employee_id)
+            if (!employee) {
+                throw new DomainError(`삭제된 사용자입니다: ${accountId}`)
+            }
+            if (change(account)) {
+                this.accountRepository.update(account)
+            }
+            return { account: toAccountResult(account), employee }
+        })
+    }
+
     /** 삭제된 계정까지 포함해 가져온다. 없으면 에러를 낸다. */
     private getWithDeleted(accountId: number): Account {
         const account = this.accountRepository.findByIdWithDeleted(accountId)
@@ -101,6 +151,20 @@ export class AccountService {
             throw new DomainError(`삭제된 계정입니다: ${accountId}`)
         }
         return account
+    }
+
+    /** 관리자가 자기 자신을 바꾸려고 하면 에러를 낸다. 관리자가 아무도 없게 되는 것을 막는다. */
+    private assertNotSelf(accountId: number, requesterId: number): void {
+        if (accountId === requesterId) {
+            throw new DomainError('자기 자신의 상태와 권한은 바꿀 수 없습니다')
+        }
+    }
+
+    /** 없거나 삭제된 권한이면 에러를 낸다. */
+    private assertRoleExists(roleId: number): void {
+        if (!this.roleService.findById(roleId)) {
+            throw new DomainError(`없는 권한입니다: ${roleId}`)
+        }
     }
 
     /** 직원이 없거나 삭제됐거나, 이미 다른 계정이 있으면 에러를 낸다. */

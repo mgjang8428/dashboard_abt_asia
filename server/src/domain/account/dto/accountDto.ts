@@ -1,3 +1,4 @@
+import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
 import type { Account, AccountStatus } from '../entity/account.ts'
 
 export interface CreateAccountCommand {
@@ -5,6 +6,20 @@ export interface CreateAccountCommand {
     employee_id: number
     email: string
     role_id: number
+}
+
+export interface ChangeStatusCommand {
+    account_id: number
+    status: AccountStatus
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
+}
+
+export interface ChangeRoleCommand {
+    account_id: number
+    role_id: number
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
 }
 
 /** 저장된 계정. */
@@ -21,6 +36,12 @@ export interface AccountResult {
     updated_at: string
     /** 비어 있으면 유효한 계정, 값이 있으면 소프트 삭제된 계정. */
     deleted_at: string
+}
+
+/** 사용자. 계정과 그 계정을 쓰는 직원을 합친 것이다. */
+export interface UserResult {
+    account: AccountResult
+    employee: EmployeeResult
 }
 
 /** 저장된 계정에만 쓴다. 저장하기 전에는 번호가 없다. */

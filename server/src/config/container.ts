@@ -15,6 +15,9 @@ import { SessionService } from '../domain/auth/service/sessionService.ts'
 import { EMPLOYEE_HEADERS, EmployeeMapper } from '../domain/employee/repository/mapper/employeeMapper.ts'
 import { EmployeeRepository } from '../domain/employee/repository/employeeRepository.ts'
 import { EmployeeService } from '../domain/employee/service/employeeService.ts'
+import { ROLE_HEADERS, RoleMapper } from '../domain/role/repository/mapper/roleMapper.ts'
+import { RoleRepository } from '../domain/role/repository/roleRepository.ts'
+import { RoleService } from '../domain/role/service/roleService.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {
@@ -29,6 +32,10 @@ export interface Cradle {
     employeeMapper: EmployeeMapper
     employeeRepository: EmployeeRepository
     employeeService: EmployeeService
+    roleSheet: SheetClient
+    roleMapper: RoleMapper
+    roleRepository: RoleRepository
+    roleService: RoleService
     googleOAuthRepository: GoogleOAuthRepository
     tokenGenerator: TokenGenerator
     accessTokenRepository: AccessTokenRepository
@@ -53,6 +60,10 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         employeeMapper: asClass(EmployeeMapper).singleton(),
         employeeRepository: asClass(EmployeeRepository).singleton(),
         employeeService: asClass(EmployeeService).singleton(),
+        roleSheet: asFunction(() => new GoogleSheetClient('권한', ROLE_HEADERS)).singleton(),
+        roleMapper: asClass(RoleMapper).singleton(),
+        roleRepository: asClass(RoleRepository).singleton(),
+        roleService: asClass(RoleService).singleton(),
         googleOAuthRepository: asClass(HttpGoogleOAuthRepository).singleton(),
         tokenGenerator: asClass(GasTokenGenerator).singleton(),
         accessTokenRepository: asClass(CacheAccessTokenRepository).singleton(),

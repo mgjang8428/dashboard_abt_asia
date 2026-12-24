@@ -21,6 +21,11 @@ export class AccountRepository {
         return this.accountMapper.toEntity(this.accountSheet.insert(ACCOUNT_COLUMNS.account_id, this.accountMapper.toRecord(account)))
     }
 
+    /** 삭제되지 않은 계정을 모두 찾는다. */
+    findAll(): Account[] {
+        return this.findAllWithDeleted().filter((account) => account.isActive())
+    }
+
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
     findById(accountId: number): Account | null {
         return this.findActive((account) => account.account_id === accountId)
@@ -28,7 +33,7 @@ export class AccountRepository {
 
     /** 삭제된 계정까지 포함해 번호로 찾는다. 없으면 null. */
     findByIdWithDeleted(accountId: number): Account | null {
-        return this.findAll().find((account) => account.account_id === accountId) ?? null
+        return this.findAllWithDeleted().find((account) => account.account_id === accountId) ?? null
     }
 
     /** 직원 번호로 찾는다. 없거나 삭제됐으면 null. */
@@ -52,12 +57,12 @@ export class AccountRepository {
     }
 
     /** 삭제된 계정까지 포함해 모두 읽는다. */
-    private findAll(): Account[] {
+    private findAllWithDeleted(): Account[] {
         return this.accountSheet.read().rows.map((row) => this.accountMapper.toEntity(row.record))
     }
 
     /** 삭제되지 않은 계정 중 조건에 맞는 첫 번째를 찾는다. */
     private findActive(match: (account: Account) => boolean): Account | null {
-        return this.findAll().find((account) => account.isActive() && match(account)) ?? null
+        return this.findAll().find(match) ?? null
     }
 }

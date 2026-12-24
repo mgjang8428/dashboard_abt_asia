@@ -18,8 +18,8 @@ export class Account {
     readonly email: string
     /** Google 계정 고유 ID. 로그인한 적이 없으면 빈 문자열. */
     sub: string
-    readonly status: AccountStatus
-    readonly role_id: number
+    status: AccountStatus
+    role_id: number
     readonly created_at: string
     updated_at: string
     deleted_at: string
@@ -66,6 +66,26 @@ export class Account {
         }
         this.sub = trimmed
         this.updated_at = at
+    }
+
+    /** 상태를 바꾸고 수정 시각을 기록한다. 이미 같은 상태면 그대로 두고 false를 반환한다. */
+    changeStatus(status: AccountStatus, at: string): boolean {
+        if (this.status === status) {
+            return false
+        }
+        this.status = status
+        this.updated_at = at
+        return true
+    }
+
+    /** 권한을 바꾸고 수정 시각을 기록한다. 이미 같은 권한이면 그대로 두고 false를 반환한다. */
+    changeRole(roleId: number, at: string): boolean {
+        if (this.role_id === roleId) {
+            return false
+        }
+        this.role_id = roleId
+        this.updated_at = at
+        return true
     }
 
     /** 삭제 시각을 기록한다. */

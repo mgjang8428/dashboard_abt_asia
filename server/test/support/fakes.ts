@@ -13,6 +13,7 @@ import type { GoogleOAuthRepository } from '../../src/domain/auth/repository/goo
 import type { AccessTokenOwner, AccessTokenRepository } from '../../src/domain/auth/repository/accessTokenRepository.ts'
 import { SESSION_HEADERS } from '../../src/domain/auth/repository/mapper/sessionMapper.ts'
 import type { TokenGenerator } from '../../src/domain/auth/repository/tokenGenerator.ts'
+import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/mapper/roleMapper.ts'
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
@@ -143,6 +144,15 @@ export function fakeTokenGenerator(): TokenGenerator {
     }
 }
 
+/** 권한 4개(1 관리자, 2 C레벨, 3 면접관, 4 일반)가 들어 있는 가짜 권한 시트. */
+export function fakeRoleSheet(): SheetClient {
+    const sheet = fakeSheetClient(ROLE_HEADERS)
+    for (const name of ['관리자', 'C레벨', '면접관', '일반']) {
+        sheet.insert(ROLE_COLUMNS.role_id, { [ROLE_COLUMNS.name]: name, [ROLE_COLUMNS.created_at]: '', [ROLE_COLUMNS.updated_at]: '', [ROLE_COLUMNS.deleted_at]: '' })
+    }
+    return sheet
+}
+
 /** 직원 한 명을 시트에 바로 넣고 번호를 반환한다. 시계는 흐르지 않는다. */
 export function insertEmployee({ employeeSheet, employeeMapper }: Cradle, name = '홍길동'): number {
     const employee = Employee.create({ employee_no: '', name, corporation: '', team: '', part: '', joined_on: '' }, '')
@@ -174,9 +184,16 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         lock: asValue(fakeLock()),
         accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS)),
         employeeSheet: asValue(fakeSheetClient(EMPLOYEE_HEADERS)),
+        roleSheet: asValue(fakeRoleSheet()),
         googleOAuthRepository: asValue(fakeGoogleOAuth()),
         accessTokenRepository: asValue(fakeAccessTokenRepository()),
         tokenGenerator: asValue(fakeTokenGenerator()),
         sessionSheet: asValue(fakeSheetClient(SESSION_HEADERS)),
     })
+}
+
+/** 시트에서 권한을 소프트 삭제한다. */
+export function deleteRole({ roleSheet }: Cradle, roleId: number): void {
+    const row = roleSheet.read().rows.find(({ record }) => record[ROLE_COLUMNS.role_id] === String(roleId))!
+    roleSheet.update(ROLE_COLUMNS.role_id, { ...row.record, [ROLE_COLUMNS.deleted_at]: '2026-12-22T10:00:00+09:00' })
 }

@@ -14,11 +14,11 @@ const EMPLOYEE_PROFILE_FIELDS = [
 /** 직원 정보 중 생성·수정할 수 있는 값. */
 type EmployeeProfile = Pick<Employee, (typeof EMPLOYEE_PROFILE_FIELDS)[number]>
 
-/** 직원. 접근을 허용한 외부인도 사번 없이 여기에 등록한다. */
+/** 직원. 임의 사용자도 사번 없이 여기에 등록한다. */
 export class Employee {
     /** 저장하기 전에는 null. 번호는 저장할 때 repository가 매긴다. */
     readonly employee_id: number | null
-    /** 사번. 외부인이면 빈 문자열. */
+    /** 사번. 임의 사용자면 빈 문자열. */
     employee_no: string
     name: string
     corporation: string
@@ -87,6 +87,11 @@ export class Employee {
     /** 삭제되지 않은 직원인지 확인한다. */
     isActive(): boolean {
         return this.deleted_at === ''
+    }
+
+    /** 임의 사용자(사번 없이 관리자가 등록한 사람)인지 확인한다. */
+    isCustom(): boolean {
+        return this.employee_no === ''
     }
 
     /** 직원 한 명만 보고 알 수 있는 규칙을 확인한다. 이름은 필수다. */
