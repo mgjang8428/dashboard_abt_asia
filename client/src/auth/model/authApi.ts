@@ -5,6 +5,8 @@ import { tokenStore, type Tokens } from '../../api/tokenStore.ts'
 export interface Me {
   email: string
   is_admin: boolean
+  /** 권한의 이름. 권한 탭에 없으면 null. */
+  role_name: string | null
   /** 직원 정보가 삭제됐으면 null. */
   employee: {
     name: string

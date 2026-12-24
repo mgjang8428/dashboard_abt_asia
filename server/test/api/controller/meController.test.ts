@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { container } from '../../../src/config/container.ts'
 import { serverApi } from '../../../src/main.ts'
-import { registerFakes } from '../../support/fakes.ts'
+import { deleteRole, registerFakes } from '../../support/fakes.ts'
 
 describe('meController', () => {
     let employeeId: number
@@ -33,6 +33,7 @@ describe('meController', () => {
             data: {
                 email: 'fred@example.com',
                 is_admin: false,
+                role_name: '일반',
                 employee: { name: '프레드', corporation: '법인', team: '팀', part: '파트' },
             },
         })
@@ -42,7 +43,7 @@ describe('meController', () => {
         container.cradle.employeeService.softDelete(employeeId)
 
         expect(serverApi({ method: 'GET', url: '/me', token }))
-            .toEqual({ status: 200, data: { email: 'fred@example.com', is_admin: false, employee: null } })
+            .toEqual({ status: 200, data: { email: 'fred@example.com', is_admin: false, role_name: '일반', employee: null } })
     })
 
     it('관리자면 is_admin이 true다', () => {
@@ -50,7 +51,13 @@ describe('meController', () => {
         const admin = accountService.create({ employee_id: createEmployee('관리자'), email: 'admin@example.com', role_id: 1 })
 
         expect(serverApi({ method: 'GET', url: '/me', token: sessionService.create(admin.account_id).accessToken }))
-            .toMatchObject({ status: 200, data: { email: 'admin@example.com', is_admin: true } })
+            .toMatchObject({ status: 200, data: { email: 'admin@example.com', is_admin: true, role_name: '관리자' } })
+    })
+
+    it('권한 탭에 없는 권한이면 role_name이 null이다', () => {
+        deleteRole(container.cradle, 4)
+
+        expect(serverApi({ method: 'GET', url: '/me', token })).toMatchObject({ status: 200, data: { role_name: null } })
     })
 
     it('로그인하지 않으면 401이다', () => {

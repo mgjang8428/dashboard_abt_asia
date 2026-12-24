@@ -9,10 +9,15 @@ function MainPage() {
   return (
     <>
       <header className="flex items-center justify-between gap-4 border-b border-gray-200 bg-white px-6 py-3">
-        <div className="flex items-center gap-4">
-          <button type="button" onClick={goHome} aria-label="처음 화면" className="bg-transparent p-0 hover:bg-transparent">
-            <img src={logo} alt="로고" className="h-5 w-auto" />
-          </button>
+        <button
+          type="button"
+          onClick={goHome}
+          aria-label="처음 화면"
+          className="shrink-0 bg-transparent p-0 hover:bg-transparent"
+        >
+          <img src={logo} alt="로고" className="h-5 w-auto" />
+        </button>
+        <div className="flex min-w-0 items-center gap-4">
           {me?.is_admin && (
             <button
               type="button"
@@ -23,10 +28,15 @@ function MainPage() {
               관리
             </button>
           )}
-        </div>
-        <div className="flex min-w-0 items-center gap-4">
           <div className="flex min-w-0 flex-col text-right leading-tight">
-            <span className="truncate font-medium text-gray-900">{me?.employee?.name ?? me?.email} 님</span>
+            <span className="flex min-w-0 items-center justify-end gap-1.5">
+              <span className="truncate font-medium text-gray-900">{me?.employee?.name ?? me?.email} 님</span>
+              {me?.role_name && (
+                <span className="shrink-0 rounded-xs bg-gray-100 px-1.5 py-0.5 text-xs font-semibold text-gray-700">
+                  {me.role_name}
+                </span>
+              )}
+            </span>
             <span className="truncate text-xs text-gray-500">{me?.email}</span>
           </div>
           <button
