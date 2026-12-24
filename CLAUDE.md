@@ -8,7 +8,8 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 - **새 라이브러리는 임의로 추가하지 않는다.** `npm install`로 의존성(dependencies, devDependencies 모두)을 추가하거나 버전을 바꾸기 전에 무엇을, 왜 추가하는지 사용자에게 설명하고 확인을 받는다. 기존 라이브러리나 표준 API로 해결할 수 있으면 그쪽을 먼저 쓴다.
 - **작업량이 많으면 한 번에 다 하지 않는다.** 먼저 작업을 단계로 나눠 무엇을 어떤 순서로 할지 사용자에게 알리고, 한 단계씩 진행한다. 각 단계가 끝나면 결과를 공유하고 다음 단계로 넘어간다.
 - **push는 곧 배포다.** 원격 저장소로 push하면 GitHub Actions가 빌드해서 GAS에 자동 배포한다. 사용자가 요청하지 않으면 push하지 않는다.
-  - `feature/jmg/**` 브랜치 push → `feature` environment 웹앱에 배포 (`.github/workflows/deploy-feature-jmg.yml`). 다른 사람은 자기 배포 설정(`deploy-feature-[이름].yml`)을 추가해야 배포된다
+  - `feature/jmg/**` 브랜치 push → `feature` environment 웹앱에 배포 (`.github/workflows/deploy-feature-jmg.yml`)
+  - `feature/kjw/**` 브랜치 push → `feature-kjw` environment 웹앱에 배포 (`.github/workflows/deploy-feature-kjw.yml`). 다른 사람은 자기 배포 설정(`deploy-feature-[이름].yml`)을 추가해야 배포된다
   - `develop` 브랜치 push → `develop` environment 웹앱에 배포 (`.github/workflows/deploy-develop.yml`)
 - **`develop`에는 PR로만 합친다.** `main`, `develop`에서 직접 커밋하거나 push하지 않는다. GitHub 설정이 허용하더라도 하지 않는다. PR의 base는 `develop`이고, 사용자가 요청할 때만 만들고 합친다.
 - **기능 개발은 브랜치를 만들고 시작한다.** 이름은 `feature/[이름]/[기능명]`이다(예: `feature/jmg/project-list`).
