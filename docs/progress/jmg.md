@@ -4,7 +4,7 @@
 
 ## 할 일
 
-- [ ] `feature/jmg/branch-rule` push, `develop`에 합치기
+- [x] 브랜치 규칙, 팀 작업 규칙, 배포 설정을 `develop`에 합치기 (2026-12-24, `feature-fin/jmg/branch-rule`)
 - [ ] develop 웹앱에서 시스템 로그와 시스템 설정 확인
 - [ ] 정제 시트의 링크 공개 끄기 (실제 데이터를 넣기 전에)
 - [ ] feature 정제 시트 `직원`의 임시 성명을 실제 이름으로 바꾸기

@@ -8,7 +8,7 @@
 
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
-| [`jmg`](progress/jmg.md) | `feature/jmg/branch-rule` | 브랜치 규칙, 팀 작업 규칙, 배포 설정 | 커밋함, push 안 함 (2026-12-24) |
+| [`jmg`](progress/jmg.md) | | | 팀 작업 규칙을 `develop`에 합침 (2026-12-24). 다음 작업 정하는 중 |
 | [`kjw`](progress/kjw.md) | | | |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
