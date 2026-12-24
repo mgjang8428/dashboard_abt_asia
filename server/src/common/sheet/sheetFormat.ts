@@ -1,5 +1,16 @@
 import { formatDateTime } from '../dateTime.ts'
 
+/** 번호 칸의 값이 정수가 아님. */
+export class InvalidCellError extends Error {
+    readonly column: string
+
+    constructor(column: string, value: string) {
+        super(`${column} 값이 숫자가 아닙니다: '${value}'`)
+        this.name = 'InvalidCellError'
+        this.column = column
+    }
+}
+
 /** 시트 한 행을 헤더 이름 → 문자열 값으로 바꾼 것. */
 export type SheetRecord = Record<string, string>
 
@@ -10,6 +21,7 @@ export interface SheetRow {
 }
 
 export interface SheetTable {
+    sheetName: string
     /** 시트 1행의 헤더. 시트에 있는 순서 그대로. */
     headers: string[]
     rows: SheetRow[]
@@ -57,7 +69,7 @@ export function parseSheetTable(sheetName: string, values: unknown[][], required
             rows.push({ rowNumber: index + 2, record })
         }
     })
-    return { headers, rows }
+    return { sheetName, headers, rows }
 }
 
 /** record를 시트 헤더 순서대로 놓고, 이어진 열끼리 묶는다. record에 없는 열은 건드리지 않도록 뺀다. */
@@ -82,7 +94,7 @@ export function toCellGroups(headers: readonly string[], record: SheetRecord): C
 export function toNum(value: string, column: string): number {
     const num = Number(value)
     if (value === '' || !Number.isInteger(num)) {
-        throw new Error(`${column} 값이 숫자가 아닙니다: '${value}'`)
+        throw new InvalidCellError(column, value)
     }
     return num
 }

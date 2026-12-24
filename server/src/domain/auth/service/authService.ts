@@ -1,4 +1,5 @@
 import { ForbiddenError } from '../../../common/errors.ts'
+import type { Lock } from '../../../common/lock/scriptLock.ts'
 import type { AccountResult } from '../../account/dto/accountDto.ts'
 import type { AccountService } from '../../account/service/accountService.ts'
 import type { TokenResult } from '../dto/authDto.ts'
@@ -10,6 +11,7 @@ export interface AuthServiceDeps {
     googleOAuthRepository: GoogleOAuthRepository
     sessionService: SessionService
     accountService: AccountService
+    lock: Lock
     now: () => Date
 }
 
@@ -17,12 +19,14 @@ export class AuthService {
     private readonly googleOAuthRepository: GoogleOAuthRepository
     private readonly sessionService: SessionService
     private readonly accountService: AccountService
+    private readonly lock: Lock
     private readonly now: () => Date
 
-    constructor({ googleOAuthRepository, sessionService, accountService, now }: AuthServiceDeps) {
+    constructor({ googleOAuthRepository, sessionService, accountService, lock, now }: AuthServiceDeps) {
         this.googleOAuthRepository = googleOAuthRepository
         this.sessionService = sessionService
         this.accountService = accountService
+        this.lock = lock
         this.now = now
     }
 
@@ -57,12 +61,23 @@ export class AuthService {
             this.assertNotBlocked(linked)
             return linked
         }
+        // 거부할 요청은 잠금을 기다리지 않게 먼저 확인한다
+        this.findLinkableAccount(idToken)
+        return this.lock.run(() => {
+            // 기다리는 동안 관리자가 메일을 바꾸거나 차단했을 수 있으므로 다시 찾는다
+            const { account_id } = this.findLinkableAccount(idToken)
+            return this.accountService.saveSub(account_id, idToken.sub)
+        })
+    }
+
+    /** 메일이 같고 아직 로그인한 적이 없는 활성 계정을 찾는다. 없으면 에러를 낸다. */
+    private findLinkableAccount(idToken: IdToken): AccountResult {
         const account = this.accountService.findByEmail(idToken.email)
         if (!account || account.sub !== '') {
             throw this.notRegistered(idToken)
         }
         this.assertNotBlocked(account)
-        return this.accountService.saveSub(account.account_id, idToken.sub)
+        return account
     }
 
     /** 차단된 계정이면 에러를 낸다. */

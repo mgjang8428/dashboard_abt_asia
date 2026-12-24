@@ -13,13 +13,15 @@ import type { GoogleOAuthRepository } from '../../src/domain/auth/repository/goo
 import type { AccessTokenOwner, AccessTokenRepository } from '../../src/domain/auth/repository/accessTokenRepository.ts'
 import { SESSION_HEADERS } from '../../src/domain/auth/repository/mapper/sessionMapper.ts'
 import type { TokenGenerator } from '../../src/domain/auth/repository/tokenGenerator.ts'
+import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/mapper/roleMapper.ts'
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
-export function fakeSheetClient(headers: readonly string[]): SheetClient {
+export function fakeSheetClient(headers: readonly string[], sheetName = '시트'): SheetClient {
     const records: SheetRecord[] = []
     let lastNum = 0
     const read = (): SheetTable => ({
+        sheetName,
         headers: [...headers],
         rows: records.map((record, index) => ({ rowNumber: index + 2, record: { ...record } })),
     })
@@ -45,34 +47,48 @@ export function fakeSheetClient(headers: readonly string[]): SheetClient {
     }
 }
 
-/** 잠금 없이 바로 실행하고, 몇 번 잠금을 걸었는지 센다. */
-export function fakeLock(): Lock & { count: number } {
-    const lock = {
+/** 실제로 잠그지 않고 바로 실행하는 가짜 잠금. */
+export interface FakeLock extends Lock {
+    /** 잠금을 건 횟수. 잠금 안에서 다시 건 것은 세지 않는다. */
+    count: number
+    /** 지금 잠금 안인지. */
+    locked: boolean
+}
+
+export function fakeLock(): FakeLock {
+    const lock: FakeLock = {
         count: 0,
+        locked: false,
         run<T>(task: () => T): T {
+            if (lock.locked) {
+                return task()
+            }
             lock.count += 1
-            return task()
+            lock.locked = true
+            try {
+                return task()
+            } finally {
+                lock.locked = false
+            }
         },
     }
     return lock
 }
 
+/** 다음에 잠금을 얻기 직전에 다른 요청이 먼저 끝난 상황을 만든다. */
+export function beforeNextLock(lock: Lock, other: () => void): void {
+    const run = lock.run
+    vi.spyOn(lock, 'run').mockImplementationOnce((task) => {
+        other()
+        return run(task)
+    })
+}
+
 /** 이후의 시트 접근마다 잠금 안이었는지 기록한다. */
 export function watchLock(sheet: SheetClient, lock: Lock) {
     const calls: { method: keyof SheetClient, locked: boolean }[] = []
-    let depth = 0
-    const run = lock.run.bind(lock)
-    vi.spyOn(lock, 'run').mockImplementation(<T>(task: () => T): T => run(() => {
-        depth += 1
-        try {
-            return task()
-        } finally {
-            depth -= 1
-        }
-    }))
-
     const { insert, read, update, delete: remove } = sheet
-    const record = (method: keyof SheetClient) => calls.push({ method, locked: depth > 0 })
+    const record = (method: keyof SheetClient) => calls.push({ method, locked: (lock as FakeLock).locked })
     vi.spyOn(sheet, 'insert').mockImplementation((numColumn, row) => {
         record('insert')
         return insert(numColumn, row)
@@ -143,6 +159,15 @@ export function fakeTokenGenerator(): TokenGenerator {
     }
 }
 
+/** 권한 4개(1 관리자, 2 C레벨, 3 면접관, 4 일반)가 들어 있는 가짜 권한 시트. */
+export function fakeRoleSheet(): SheetClient {
+    const sheet = fakeSheetClient(ROLE_HEADERS, '권한')
+    for (const name of ['관리자', 'C레벨', '면접관', '일반']) {
+        sheet.insert(ROLE_COLUMNS.role_id, { [ROLE_COLUMNS.name]: name, [ROLE_COLUMNS.created_at]: '', [ROLE_COLUMNS.updated_at]: '', [ROLE_COLUMNS.deleted_at]: '' })
+    }
+    return sheet
+}
+
 /** 직원 한 명을 시트에 바로 넣고 번호를 반환한다. 시계는 흐르지 않는다. */
 export function insertEmployee({ employeeSheet, employeeMapper }: Cradle, name = '홍길동'): number {
     const employee = Employee.create({ employee_no: '', name, corporation: '', team: '', part: '', joined_on: '' }, '')
@@ -151,8 +176,8 @@ export function insertEmployee({ employeeSheet, employeeMapper }: Cradle, name =
 }
 
 /** 새 직원과 그 직원의 계정을 만든다. */
-export function createAccount(cradle: Cradle, email: string): AccountResult {
-    return cradle.accountService.create({ employee_id: insertEmployee(cradle), email, role_id: 4 })
+export function createAccount(cradle: Cradle, email: string, roleId = 4): AccountResult {
+    return cradle.accountService.create({ employee_id: insertEmployee(cradle), email, role_id: roleId })
 }
 
 /** 시트에서 계정의 상태를 직접 바꾼다. */
@@ -172,11 +197,18 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
     return container.register({
         now: asValue(fakeClock()),
         lock: asValue(fakeLock()),
-        accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS)),
-        employeeSheet: asValue(fakeSheetClient(EMPLOYEE_HEADERS)),
+        accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS, '직원_계정')),
+        employeeSheet: asValue(fakeSheetClient(EMPLOYEE_HEADERS, '직원')),
+        roleSheet: asValue(fakeRoleSheet()),
         googleOAuthRepository: asValue(fakeGoogleOAuth()),
         accessTokenRepository: asValue(fakeAccessTokenRepository()),
         tokenGenerator: asValue(fakeTokenGenerator()),
         sessionSheet: asValue(fakeSheetClient(SESSION_HEADERS)),
     })
+}
+
+/** 시트에서 권한을 소프트 삭제한다. */
+export function deleteRole({ roleSheet }: Cradle, roleId: number): void {
+    const row = roleSheet.read().rows.find(({ record }) => record[ROLE_COLUMNS.role_id] === String(roleId))!
+    roleSheet.update(ROLE_COLUMNS.role_id, { ...row.record, [ROLE_COLUMNS.deleted_at]: '2026-12-22T10:00:00+09:00' })
 }

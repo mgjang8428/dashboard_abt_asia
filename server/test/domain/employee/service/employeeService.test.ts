@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { DomainError } from '../../../../src/common/errors.ts'
 import type { CreateEmployeeCommand, UpdateEmployeeCommand } from '../../../../src/domain/employee/dto/employeeDto.ts'
-import type { Employee } from '../../../../src/domain/employee/entity/employee.ts'
+import { toEmployeeResult, type EmployeeResult } from '../../../../src/domain/employee/dto/employeeDto.ts'
 import type { EmployeeService } from '../../../../src/domain/employee/service/employeeService.ts'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import type { Lock } from '../../../../src/common/lock/scriptLock.ts'
@@ -21,7 +21,7 @@ function profile(overrides: UpdateEmployeeCommand = {}): CreateEmployeeCommand {
 
 describe('employeeService', () => {
     /** 삭제된 행을 포함한 시트의 모든 행. */
-    let rows: () => Employee[]
+    let rows: () => EmployeeResult[]
     let service: EmployeeService
     let sheet: SheetClient
     let lock: Lock
@@ -31,7 +31,7 @@ describe('employeeService', () => {
         const { employeeSheet, employeeMapper } = container.cradle
         sheet = employeeSheet
         lock = container.cradle.lock
-        rows = () => employeeSheet.read().rows.map((row) => employeeMapper.toEntity(row.record))
+        rows = () => employeeSheet.read().rows.map((row) => toEmployeeResult(employeeMapper.toEntity(row.record)))
         service = container.cradle.employeeService
     })
 
@@ -51,7 +51,7 @@ describe('employeeService', () => {
         })
 
         it('name이 없으면 에러가 난다', () => {
-            expect(() => service.create(profile({ name: '  ' }))).toThrow('name은 필수입니다')
+            expect(() => service.create(profile({ name: '  ' }))).toThrow('성명은 필수입니다')
             expect(rows()).toHaveLength(0)
         })
 

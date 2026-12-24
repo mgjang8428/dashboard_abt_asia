@@ -1,6 +1,7 @@
 import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
+import { toInvalidRowsMessage } from '../../../common/sheet/rowReader.ts'
 import { toEmployeeResult, type CreateEmployeeCommand, type UpdateEmployeeCommand, type EmployeeResult } from '../dto/employeeDto.ts'
 import { Employee } from '../entity/employee.ts'
 import type { EmployeeRepository } from '../repository/employeeRepository.ts'
@@ -26,9 +27,15 @@ export class EmployeeService {
     create(command: CreateEmployeeCommand): EmployeeResult {
         return this.lock.run(() => {
             const employee = Employee.create(command, this.timestamp())
+            this.assertAllRowsReadable()
             this.assertEmployeeNoUnique(employee)
             return toEmployeeResult(this.employeeRepository.insert(employee))
         })
+    }
+
+    /** 삭제되지 않은 직원을 모두 찾는다. */
+    findAll(): EmployeeResult[] {
+        return this.employeeRepository.findAll().map(toEmployeeResult)
     }
 
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
@@ -92,7 +99,15 @@ export class EmployeeService {
     private assertEmployeeNoUnique(employee: Employee): void {
         const sameEmployee = this.employeeRepository.findByEmployeeNo(employee.employee_no)
         if (sameEmployee && sameEmployee.employee_id !== employee.employee_id) {
-            throw new DomainError(`이미 사용 중인 employee_no입니다: ${employee.employee_no}`)
+            throw new DomainError(`이미 사용 중인 사번입니다: ${employee.employee_no}`)
+        }
+    }
+
+    /** 읽을 수 없는 행이 있으면 번호와 사번이 겹치는지 알 수 없으므로 에러를 낸다. */
+    private assertAllRowsReadable(): void {
+        const invalidRows = this.employeeRepository.findInvalidRows()
+        if (invalidRows.length > 0) {
+            throw new DomainError(toInvalidRowsMessage(invalidRows))
         }
     }
 

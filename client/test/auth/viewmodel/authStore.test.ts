@@ -8,7 +8,7 @@ import { useAuthStore } from '../../../src/auth/viewmodel/authStore.ts'
 vi.mock('../../../src/api/callServer.ts')
 vi.mock('../../../src/auth/model/loginRedirect.ts')
 
-const me = { email: 'fred@example.com', employee: null }
+const me = { email: 'fred@example.com', is_admin: false, role_name: '일반', employee: null }
 const tokens = { accessToken: 'a', refreshToken: 'r' }
 const error = (status: number, message: string): ApiResponse => ({ status, data: { code: 'CODE', message } })
 

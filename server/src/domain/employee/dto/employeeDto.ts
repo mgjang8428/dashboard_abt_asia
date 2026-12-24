@@ -1,7 +1,7 @@
 import type { Employee } from '../entity/employee.ts'
 
 export interface CreateEmployeeCommand {
-    /** 사번. 외부인이면 빈 문자열. */
+    /** 사번. 임의 사용자면 빈 문자열. */
     employee_no: string
     name: string
     corporation: string
@@ -23,6 +23,8 @@ export interface EmployeeResult {
     team: string
     part: string
     joined_on: string
+    /** 임의 사용자(사번 없이 관리자가 등록한 사람)인지. */
+    is_custom: boolean
     created_at: string
     updated_at: string
     /** 비어 있으면 유효한 직원, 값이 있으면 소프트 삭제된 직원. */
@@ -39,6 +41,7 @@ export function toEmployeeResult(employee: Employee): EmployeeResult {
         team: employee.team,
         part: employee.part,
         joined_on: employee.joined_on,
+        is_custom: employee.isCustom(),
         created_at: employee.created_at,
         updated_at: employee.updated_at,
         deleted_at: employee.deleted_at,
