@@ -53,12 +53,13 @@ export interface BoardResponse {
     excluded_count?: number
 }
 
-export function parseBoardRequest({ params }: ApiRequest): BoardRequest {
-    const posting_id: unknown = params?.posting_id
-    if (typeof posting_id !== 'string' || posting_id === '') {
-        throw new DomainError('posting_id이(가) 올바르지 않습니다')
-    }
-    return { posting_id }
+export function parseBoardRequest(request: ApiRequest): BoardRequest {
+    return { posting_id: requirePostingId(request) }
+}
+
+/** 본문을 볼 공고의 공고_id. */
+export function parsePostingBodyRequest(request: ApiRequest): string {
+    return requirePostingId(request)
 }
 
 export function toPostingListResponse(postings: PostingSummaryResult[]): PostingListResponse {
@@ -80,6 +81,14 @@ export function toBoardResponse({ posting, interviewers, applicants, excluded_co
         applicants: applicants.map(toApplicantResponse),
         ...(excluded_count !== undefined && { excluded_count }),
     }
+}
+
+function requirePostingId({ params }: ApiRequest): string {
+    const posting_id: unknown = params?.posting_id
+    if (typeof posting_id !== 'string' || posting_id === '') {
+        throw new DomainError('posting_id이(가) 올바르지 않습니다')
+    }
+    return posting_id
 }
 
 function toPostingResponse({ posting_id, title, status, link }: PostingResult): PostingResponse {

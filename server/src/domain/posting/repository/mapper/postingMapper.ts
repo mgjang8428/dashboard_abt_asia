@@ -2,7 +2,7 @@ import type { Fields } from '../../../../common/fields.ts'
 import type { SheetRecord } from '../../../../common/sheet/sheetFormat.ts'
 import { Posting } from '../../entity/posting.ts'
 
-/** 엔티티의 값 이름 → `공고` 탭의 열 이름. `본문_html`은 쓰지 않는다. */
+/** 엔티티의 값 이름 → `공고` 탭의 열 이름. */
 export const POSTING_COLUMNS = {
     posting_id: '공고_id',
     title: '공고명',
@@ -13,7 +13,11 @@ export const POSTING_COLUMNS = {
     deleted_at: '삭제시각',
 } as const satisfies Record<keyof Fields<Posting>, string>
 
-export const POSTING_HEADERS = Object.values(POSTING_COLUMNS)
+/** 본문은 셀이 커서 엔티티에 담지 않고, 볼 때만 그 행에서 읽는다. */
+export const POSTING_BODY_COLUMN = '본문_html'
+
+/** `공고` 탭에 꼭 있어야 하는 헤더. */
+export const POSTING_HEADERS = [...Object.values(POSTING_COLUMNS), POSTING_BODY_COLUMN]
 
 export class PostingMapper {
     /** 시트 행을 공고로 바꾼다. */

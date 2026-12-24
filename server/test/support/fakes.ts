@@ -20,7 +20,7 @@ import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/map
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
 import { APPLICANT_COLUMNS, APPLICANT_HEADERS } from '../../src/domain/applicant/repository/mapper/applicantMapper.ts'
 import { INVITATION_COLUMNS, INVITATION_HEADERS } from '../../src/domain/invitation/repository/mapper/invitationMapper.ts'
-import { POSTING_COLUMNS, POSTING_HEADERS } from '../../src/domain/posting/repository/mapper/postingMapper.ts'
+import { POSTING_BODY_COLUMN, POSTING_COLUMNS, POSTING_HEADERS } from '../../src/domain/posting/repository/mapper/postingMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
 export function fakeSheetClient(headers: readonly string[], sheetName = '시트'): SheetClient {
@@ -268,8 +268,11 @@ function toSheetRecord<T extends Record<string, string>>(columns: T, values: Par
 }
 
 /** 공고 한 행을 시트에 바로 넣는다. */
-export function insertPosting({ postingSheet }: Cradle, values: Partial<Record<keyof typeof POSTING_COLUMNS, string>>): void {
-    postingSheet.append(toSheetRecord(POSTING_COLUMNS, values))
+export function insertPosting(
+    { postingSheet }: Cradle,
+    { body_html = '', ...values }: Partial<Record<keyof typeof POSTING_COLUMNS | 'body_html', string>>,
+): void {
+    postingSheet.append({ ...toSheetRecord(POSTING_COLUMNS, values), [POSTING_BODY_COLUMN]: body_html })
 }
 
 /** 지원자 한 행을 시트에 바로 넣는다. */

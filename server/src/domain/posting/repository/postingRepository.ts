@@ -1,6 +1,12 @@
 import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
 import type { Posting } from '../entity/posting.ts'
-import { POSTING_HEADERS, type PostingMapper } from './mapper/postingMapper.ts'
+import { POSTING_BODY_COLUMN, POSTING_COLUMNS, type PostingMapper } from './mapper/postingMapper.ts'
+
+/** 공고와 그 공고가 적힌 시트의 행 번호. */
+export interface PostingRow {
+    rowNumber: number
+    posting: Posting
+}
 
 export interface PostingRepositoryDeps {
     postingSheet: SheetClient
@@ -18,19 +24,42 @@ export class PostingRepository {
 
     /** 삭제되지 않은 공고를 시트 순서대로 읽는다. 공고_id가 빈 행은 빼고, 같은 공고_id가 여러 행이면 첫 행만 쓴다. */
     findAll(): Posting[] {
-        const postings = new Map<string, Posting>()
-        // 본문_html은 셀이 커서 필요한 열만 읽는다
-        for (const { record } of this.postingSheet.readColumns(POSTING_HEADERS)) {
-            const posting = this.postingMapper.toEntity(record)
-            if (posting.isActive() && posting.posting_id !== '' && !postings.has(posting.posting_id)) {
-                postings.set(posting.posting_id, posting)
-            }
-        }
-        return [...postings.values()]
+        return this.findRows().map(({ posting }) => posting)
     }
 
     /** 공고_id로 찾는다. 없거나 삭제됐으면 null. */
     findById(postingId: string): Posting | null {
-        return this.findAll().find((posting) => posting.posting_id === postingId) ?? null
+        return this.findRowById(postingId)?.posting ?? null
+    }
+
+    /** 공고_id로 행 번호까지 찾는다. 없거나 삭제됐으면 null. */
+    findRowById(postingId: string): PostingRow | null {
+        return this.findRows().find(({ posting }) => posting.posting_id === postingId) ?? null
+    }
+
+    /**
+     * 그 행의 본문만 읽는다. 행을 찾은 뒤 시트가 바뀌어 그 행이 이 공고가 아니게 됐으면,
+     * 다른 공고의 본문을 주지 않도록 null.
+     */
+    findBody({ rowNumber, posting }: PostingRow): string | null {
+        const [row] = this.postingSheet.readRows([rowNumber])
+        if (!row) {
+            return null
+        }
+        const current = this.postingMapper.toEntity(row.record)
+        return current.isActive() && current.posting_id === posting.posting_id ? row.record[POSTING_BODY_COLUMN] : null
+    }
+
+    /** findAll의 규칙으로 고른 공고와 행 번호. */
+    private findRows(): PostingRow[] {
+        const rows = new Map<string, PostingRow>()
+        // 본문_html은 셀이 커서 필요한 열만 읽는다
+        for (const { rowNumber, record } of this.postingSheet.readColumns(Object.values(POSTING_COLUMNS))) {
+            const posting = this.postingMapper.toEntity(record)
+            if (posting.isActive() && posting.posting_id !== '' && !rows.has(posting.posting_id)) {
+                rows.set(posting.posting_id, { rowNumber, posting })
+            }
+        }
+        return [...rows.values()]
     }
 }
