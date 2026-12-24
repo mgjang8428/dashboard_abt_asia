@@ -1,4 +1,5 @@
 import { DomainError } from '../../../common/errors.ts'
+import { APPLICANT_STAGES, type ApplicantStage } from '../../../domain/applicant/entity/applicant.ts'
 import type { ApiRequest } from '../../types.ts'
 
 export interface CreateApplicantRequest {
@@ -11,6 +12,12 @@ export interface CreateApplicantRequest {
     portfolio_link: string
     desired_salary: string
     memo: string
+}
+
+export interface MoveApplicantRequest {
+    applicant_id: number
+    updated_at: string
+    stage: ApplicantStage
 }
 
 /** 값의 규칙은 엔티티가 확인하고, 여기서는 모두 문자열인지만 본다. 선택 항목은 빈 문자열로 받는다. */
@@ -29,10 +36,35 @@ export function parseCreateApplicantRequest({ data }: ApiRequest): CreateApplica
     }
 }
 
+export function parseMoveApplicantRequest({ data }: ApiRequest): MoveApplicantRequest {
+    const body = (data ?? {}) as Record<string, unknown>
+    return {
+        applicant_id: requireId(body.applicant_id, 'applicant_id'),
+        updated_at: requireText(body.updated_at, 'updated_at'),
+        stage: requireStage(body.stage),
+    }
+}
+
 /** 문자열인지 확인한다. 빈 문자열은 허용한다. */
 function requireText(value: unknown, name: string): string {
     if (typeof value !== 'string') {
         throw new DomainError(`${name}이(가) 올바르지 않습니다`)
     }
     return value
+}
+
+/** 1 이상의 정수인지 확인한다. */
+function requireId(value: unknown, name: string): number {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+        throw new DomainError(`${name}이(가) 올바르지 않습니다`)
+    }
+    return value
+}
+
+function requireStage(value: unknown): ApplicantStage {
+    const stage = APPLICANT_STAGES.find((candidate) => candidate === value)
+    if (!stage) {
+        throw new DomainError('stage이(가) 올바르지 않습니다')
+    }
+    return stage
 }

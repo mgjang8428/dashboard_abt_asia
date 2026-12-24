@@ -2,15 +2,18 @@ import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError } from '../../../common/errors.ts'
 import type { Fields } from '../../../common/fields.ts'
 
-export type ApplicantStage =
-    | 'DOCUMENT'
-    | 'INTERVIEW_REQUEST'
-    | 'INTERVIEW_DONE'
-    | 'EVALUATION'
-    | 'OFFER'
-    | 'HIRED'
-    | 'ON_HOLD'
-    | 'REJECTED'
+export const APPLICANT_STAGES = [
+    'DOCUMENT',
+    'INTERVIEW_REQUEST',
+    'INTERVIEW_DONE',
+    'EVALUATION',
+    'OFFER',
+    'HIRED',
+    'ON_HOLD',
+    'REJECTED',
+] as const
+
+export type ApplicantStage = typeof APPLICANT_STAGES[number]
 
 /** 보드의 6칸에 해당하는 단계. 보류와 불합격은 아니다. */
 export const BOARD_STAGES = [
@@ -154,6 +157,22 @@ export class Applicant {
         return limit !== undefined && days !== null && days > limit
     }
 
+    /**
+     * 단계를 옮기고 옮긴 시각, 면접 차수, 수정 시각을 바꾼다. 이미 그 단계면 그대로 두고 false를 반환한다.
+     * 다른 값이 등록 규칙에 맞지 않아도 옮길 수 있다.
+     * historyRound는 이력에 남은 가장 최근 차수로, 지금 차수가 비어 있을 때 쓴다.
+     */
+    moveTo(stage: ApplicantStage, historyRound: number | null, at: string): boolean {
+        if (this.stage === stage) {
+            return false
+        }
+        this.interview_round = nextInterviewRound(this.stage, stage, this.interview_round ?? historyRound)
+        this.stage = stage
+        this.stage_changed_at = at
+        this.updated_at = at
+        return true
+    }
+
     /** 삭제 시각을 기록한다. */
     softDelete(at: string): void {
         this.deleted_at = at
@@ -168,6 +187,18 @@ export class Applicant {
     resumeWebLink(): string | null {
         return toWebLink(this.resume_link)
     }
+}
+
+/**
+ * 옮긴 뒤의 면접 차수. 면접요청과 면접완료에만 차수가 있다.
+ * 면접을 본 뒤(면접완료, 평가) 다시 면접요청으로 가면 다음 차수다. 마지막 차수를 모르면 1차로 본다.
+ */
+function nextInterviewRound(from: ApplicantStage | null, to: ApplicantStage, lastRound: number | null): number | null {
+    const round = lastRound ?? 1
+    if (to === 'INTERVIEW_REQUEST') {
+        return from === 'INTERVIEW_DONE' || from === 'EVALUATION' ? round + 1 : round
+    }
+    return to === 'INTERVIEW_DONE' ? round : null
 }
 
 function normalizeProfile(profile: ApplicantProfile): ApplicantProfile {

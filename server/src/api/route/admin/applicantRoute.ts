@@ -3,4 +3,5 @@ import type { Routes } from '../../types.ts'
 
 export const applicantRoutes: Routes = {
     'POST /admin/applicants': applicantController.create,
+    'PUT /admin/applicants/stage': applicantController.move,
 }

@@ -75,6 +75,49 @@ describe('Applicant', () => {
         })
     })
 
+    describe('옮기기', () => {
+        const AT = '2026-12-22T10:00:00+09:00'
+
+        it.each<[ApplicantStage | null, ApplicantStage, number | null, number | null, number | null]>([
+            // 출발, 도착, 지금 차수, 이력의 차수, 옮긴 뒤 차수
+            ['INTERVIEW_DONE', 'INTERVIEW_REQUEST', 1, null, 2],
+            ['INTERVIEW_DONE', 'INTERVIEW_REQUEST', null, null, 2],
+            ['EVALUATION', 'INTERVIEW_REQUEST', null, 2, 3],
+            ['EVALUATION', 'INTERVIEW_REQUEST', null, null, 2],
+            ['DOCUMENT', 'INTERVIEW_REQUEST', null, null, 1],
+            ['ON_HOLD', 'INTERVIEW_REQUEST', null, 2, 2],
+            [null, 'INTERVIEW_REQUEST', null, null, 1],
+            ['INTERVIEW_REQUEST', 'INTERVIEW_DONE', 2, 1, 2],
+            ['INTERVIEW_REQUEST', 'INTERVIEW_DONE', null, null, 1],
+            ['EVALUATION', 'INTERVIEW_DONE', null, 3, 3],
+            ['DOCUMENT', 'INTERVIEW_DONE', null, null, 1],
+            ['INTERVIEW_DONE', 'EVALUATION', 2, 2, null],
+            ['INTERVIEW_REQUEST', 'DOCUMENT', 2, 2, null],
+            ['INTERVIEW_REQUEST', 'OFFER', 2, 2, null],
+            ['INTERVIEW_REQUEST', 'HIRED', 2, 2, null],
+            ['INTERVIEW_DONE', 'ON_HOLD', 2, 2, null],
+            ['INTERVIEW_DONE', 'REJECTED', 2, 2, null],
+        ])('%s → %s (지금 %s, 이력 %s)이면 차수는 %s다', (from, to, current, history, expected) => {
+            const applicant = createApplicant({ stage: from, interview_round: current })
+
+            expect(applicant.moveTo(to, history, AT)).toBe(true)
+            expect(applicant).toMatchObject({ stage: to, interview_round: expected, stage_changed_at: AT, updated_at: AT })
+        })
+
+        it('같은 단계면 아무것도 바꾸지 않는다', () => {
+            const applicant = createApplicant({ stage: 'INTERVIEW_REQUEST', interview_round: null })
+
+            expect(applicant.moveTo('INTERVIEW_REQUEST', 2, AT)).toBe(false)
+            expect(applicant).toMatchObject({ interview_round: null, stage_changed_at: '', updated_at: '' })
+        })
+
+        it('다른 값이 등록 규칙에 맞지 않아도 옮긴다', () => {
+            const applicant = createApplicant({ name: '', applied_on: '어제', resume_link: 'javascript:alert(1)', desired_salary: '협의' })
+
+            expect(applicant.moveTo('OFFER', null, AT)).toBe(true)
+        })
+    })
+
     it('웹 주소가 아닌 링크는 null이다', () => {
         const applicant = createApplicant({ portfolio_link: 'javascript:alert(1)', resume_link: 'https://example.com/r' })
 

@@ -3,6 +3,12 @@ import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
 import type { Applicant } from '../entity/applicant.ts'
 import { APPLICANT_COLUMNS, type ApplicantMapper } from './mapper/applicantMapper.ts'
 
+/** 지원자와 그 지원자가 적힌 시트의 행 번호. */
+export interface ApplicantRow {
+    rowNumber: number
+    applicant: Applicant
+}
+
 export interface ApplicantRepositoryDeps {
     applicantSheet: SheetClient
     applicantMapper: ApplicantMapper
@@ -36,9 +42,34 @@ export class ApplicantRepository {
         return this.findAll().filter((applicant) => applicant.posting_id === postingId)
     }
 
+    /**
+     * 번호로 삭제되지 않은 지원자와 행 번호를 찾는다. 없으면 null.
+     * 같은 번호의 삭제된 행이 위에 있어도 유효한 행을 찾는다.
+     */
+    findRowById(applicantId: number): ApplicantRow | null {
+        const row = this.applicantSheet.read().rows.find(({ record }) =>
+            Number(record[APPLICANT_COLUMNS.applicant_id]) === applicantId && record[APPLICANT_COLUMNS.deleted_at] === '')
+        return row ? { rowNumber: row.rowNumber, applicant: this.applicantMapper.toEntity(row.record) } : null
+    }
+
     /** 번호 칸이 잘못돼 읽을 수 없는 행을 찾는다. 탭이나 헤더가 없으면 에러를 낸다. */
     findInvalidRows(): InvalidRow[] {
         return this.readRows().invalidRows
+    }
+
+    /**
+     * 단계를 옮길 때 바뀌는 칸만 적는다. 번호로 찾으면 같은 번호의 삭제된 행에 쓸 수 있어 행 번호로 쓴다.
+     * 행 번호는 바뀔 수 있으므로 찾기부터 한 잠금 안에서 부른다.
+     */
+    updateStage({ rowNumber, applicant }: ApplicantRow): void {
+        const record = this.applicantMapper.toRecord(applicant)
+        const columns = [
+            APPLICANT_COLUMNS.stage,
+            APPLICANT_COLUMNS.stage_changed_at,
+            APPLICANT_COLUMNS.interview_round,
+            APPLICANT_COLUMNS.updated_at,
+        ]
+        this.applicantSheet.updateRow(rowNumber, Object.fromEntries(columns.map((column) => [column, record[column]])))
     }
 
     /** `삭제시각` 칸만 적는다. */

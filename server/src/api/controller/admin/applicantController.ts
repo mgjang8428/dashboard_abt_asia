@@ -1,5 +1,5 @@
 import { container } from '../../../config/container.ts'
-import { parseCreateApplicantRequest } from '../../dto/admin/applicantDto.ts'
+import { parseCreateApplicantRequest, parseMoveApplicantRequest } from '../../dto/admin/applicantDto.ts'
 import { toApplicantResponse } from '../../dto/postingDto.ts'
 import type { Handler } from '../../types.ts'
 
@@ -9,4 +9,10 @@ import type { Handler } from '../../types.ts'
 export const create: Handler = (request, context) => {
     const command = { ...parseCreateApplicantRequest(request), requester_id: context.account!.account_id }
     return { status: 200, data: toApplicantResponse(container.cradle.applicantService.create(command)) }
+}
+
+/** 지원자를 다른 단계로 옮긴다. */
+export const move: Handler = (request, context) => {
+    const command = { ...parseMoveApplicantRequest(request), requester_id: context.account!.account_id }
+    return { status: 200, data: toApplicantResponse(container.cradle.applicantService.move(command)) }
 }

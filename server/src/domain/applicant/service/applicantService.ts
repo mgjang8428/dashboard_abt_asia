@@ -13,16 +13,29 @@ import {
     type BoardResult,
     type CreateApplicantCommand,
     type FindBoardQuery,
+    type MoveApplicantCommand,
     type PostingSummaryResult,
     type StageCountsResult,
 } from '../dto/applicantDto.ts'
 import { Applicant, BOARD_STAGES, type ApplicantStage } from '../entity/applicant.ts'
 import { StageHistory } from '../entity/stageHistory.ts'
-import type { ApplicantRepository } from '../repository/applicantRepository.ts'
+import type { ApplicantRepository, ApplicantRow } from '../repository/applicantRepository.ts'
 import type { StageHistoryRepository } from '../repository/stageHistoryRepository.ts'
 
 /** 목록에서 공고를 놓는 상태 순서. */
 const STATUS_ORDER: Record<PostingViewResult['status_group'], number> = { OPEN: 0, OTHER: 1, CLOSED: 2 }
+
+/** 로그에 적는 단계 이름. */
+const STAGE_LABELS: Record<ApplicantStage, string> = {
+    DOCUMENT: '서류접수',
+    INTERVIEW_REQUEST: '면접요청',
+    INTERVIEW_DONE: '면접완료',
+    EVALUATION: '평가',
+    OFFER: '오퍼레터',
+    HIRED: '입사확정',
+    ON_HOLD: '보류',
+    REJECTED: '불합격',
+}
 
 /** 공고 하나와, 순서를 정할 때만 쓰는 값. */
 interface SortablePosting {
@@ -151,6 +164,41 @@ export class ApplicantService {
         }
     }
 
+    /**
+     * 지원자를 다른 단계로 옮기고 단계 이력을 한 행 남긴다. 이미 그 단계면 아무것도 쓰지 않는다.
+     * 마감 공고의 지원자도 옮길 수 있다. 관리자가 보드에서 받는 모양으로 돌려준다.
+     */
+    move({ applicant_id, updated_at, stage, requester_id }: MoveApplicantCommand): ApplicantResult {
+        const { applicant, message } = this.runAsAdmin(requester_id, () => {
+            this.assertAllRowsReadable()
+            const row = this.getRow(applicant_id)
+            const { applicant } = row
+            if (applicant.updated_at !== updated_at) {
+                throw new DomainError('다른 사람이 먼저 바꿨습니다. 새로고침해 주세요')
+            }
+            const previous = applicant.stage
+            const at = formatDateTime(this.now())
+            if (!applicant.moveTo(stage, this.findLastRound(applicant_id), at)) {
+                return { applicant, message: null }
+            }
+            // 지원자를 고치지 못하면 되돌릴 수 있게 이력을 먼저 쓴다
+            const history = this.stageHistoryRepository.insert(
+                StageHistory.create(applicant_id, stage, applicant.interview_round, at))
+            try {
+                this.applicantRepository.updateStage(row)
+            } catch (error) {
+                this.cancelHistory(history, at)
+                throw error
+            }
+            const from = previous === null ? '알 수 없음' : STAGE_LABELS[previous]
+            return { applicant, message: `단계 이동: 지원자 ${applicant_id}번, ${from} → ${STAGE_LABELS[stage]}` }
+        })
+        if (message) {
+            this.logger.info(message)
+        }
+        return toApplicantResult(applicant as Applicant & { stage: ApplicantStage }, 'FULL', this.now())
+    }
+
     /** 잠금 안에서 요청한 사람이 아직 활성 관리자인지 다시 확인하고 실행한다. 잠금을 기다리는 동안 권한을 잃을 수 있다. */
     private runAsAdmin<T>(requesterId: number, task: () => T): T {
         return this.lock.run(() => {
@@ -179,6 +227,34 @@ export class ApplicantService {
             this.applicantRepository.softDelete(applicant)
         } catch {
             this.logger.error(`지원자 ${applicant.applicant_id}번: 단계 이력 저장에 실패했고 되돌리지 못했습니다. 시트에서 삭제시각을 적어 주세요`)
+        }
+    }
+
+    /** 삭제되지 않은 지원자를 가져온다. 없거나 삭제됐거나, 공고가 삭제됐으면 에러를 낸다. */
+    private getRow(applicantId: number): ApplicantRow {
+        const row = this.applicantRepository.findRowById(applicantId)
+        if (!row) {
+            throw new DomainError('지원자가 없습니다')
+        }
+        if (!this.postingService.findById(row.applicant.posting_id)) {
+            throw new DomainError('공고가 없습니다')
+        }
+        return row
+    }
+
+    /** 이력에 차수가 있는 가장 최근 기록의 차수. 없으면 null. */
+    private findLastRound(applicantId: number): number | null {
+        return this.stageHistoryRepository.findByApplicantId(applicantId)
+            .find((history) => history.interview_round !== null)?.interview_round ?? null
+    }
+
+    /** 지원자를 옮기지 못한 이력을 삭제 상태로 바꾼다. 그것도 실패하면 사람이 고칠 수 있게 번호를 남긴다. */
+    private cancelHistory(history: StageHistory, at: string): void {
+        try {
+            history.softDelete(at)
+            this.stageHistoryRepository.softDelete(history)
+        } catch {
+            this.logger.error(`지원자 ${history.applicant_id}번: 단계 이동에 실패했고 이력을 되돌리지 못했습니다. 시트에서 삭제시각을 적어 주세요`)
         }
     }
 

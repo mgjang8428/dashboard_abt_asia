@@ -36,4 +36,14 @@ export class StageHistory {
             deleted_at: '',
         })
     }
+
+    /** 삭제되지 않은 기록인지 확인한다. */
+    isActive(): boolean {
+        return this.deleted_at === ''
+    }
+
+    /** 삭제 시각을 기록한다. */
+    softDelete(at: string): void {
+        this.deleted_at = at
+    }
 }
