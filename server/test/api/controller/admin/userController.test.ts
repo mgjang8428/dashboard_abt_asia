@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UserListResponse, UserResponse } from '../../../../src/api/dto/admin/userDto.ts'
 import type { ApiResponse } from '../../../../src/api/types.ts'
+import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import { container, type Cradle } from '../../../../src/config/container.ts'
 import { serverApi } from '../../../../src/main.ts'
 import { deleteRole, registerFakes, watchLock, type FakeLock } from '../../../support/fakes.ts'
@@ -294,6 +295,69 @@ describe('userController', () => {
 
         it.each([undefined, '2', 0, 1.5, null])('권한 번호의 형식이 잘못되면(%j) 400이다', (roleId) => {
             expect(put('/admin/users/role', { account_id: createUser('프레드'), role_id: roleId }).status).toBe(400)
+        })
+    })
+
+    describe('시트에 잘못된 행이 있을 때', () => {
+        const input = { name: '제인', email: 'jane@example.com', corporation: '', team: '', part: '' }
+
+        beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => {}))
+        afterEach(() => vi.restoreAllMocks())
+
+        /** 시트에서 한 칸을 직접 바꾼다. rowNumber는 시트의 행 번호다. */
+        function breakCell(sheet: SheetClient, rowNumber: number, column: string, value: string): void {
+            const read = sheet.read.bind(sheet)
+            vi.spyOn(sheet, 'read').mockImplementation(() => {
+                const table = read()
+                table.rows.find((row) => row.rowNumber === rowNumber)!.record[column] = value
+                return table
+            })
+        }
+
+        it.each(['계정_id', '직원_id', '권한_id'])('직원_계정의 %s가 비면 그 사람만 빠지고, 등록과 메일 변경만 거부한다', (column) => {
+            const broken = createUser('고장')
+            const accountId = createUser('프레드')
+            const brokenToken = login(broken)
+            const userToken = login(accountId)
+            breakCell(cradle.accountSheet, 3, column, '')
+            const before = sheets()
+
+            expect(serverApi({ method: 'GET', url: '/me', token: brokenToken }).status).toBe(401)
+            expect(serverApi({ method: 'GET', url: '/me', token: userToken }).status).toBe(200)
+            expect(getList().users.map((user) => user.account_id)).toEqual([adminId, accountId])
+
+            const message = expect.stringContaining(`'직원_계정' 탭에 잘못된 값이 있어 저장할 수 없습니다. 시트에서 고친 뒤 다시 시도해 주세요: 3행의 ${column}`)
+            expect(serverApi({ method: 'POST', url: '/admin/users', data: { ...input, role_id: 4 }, token })).toMatchObject({ status: 400, data: { message } })
+            expect(put('/admin/users', { ...input, account_id: accountId })).toMatchObject({ status: 400, data: { message } })
+            expect(sheets()).toEqual(before)
+
+            const { email } = find(accountId)
+            expect(put('/admin/users', { ...input, email, account_id: accountId }).status).toBe(200)
+            expect(put('/admin/users/status', { account_id: accountId, status: 'BLOCKED' }).status).toBe(200)
+            expect(cradle.accountService.saveSub(accountId, 'google-sub-1').sub).toBe('google-sub-1')
+            expect(serverApi({ method: 'DELETE', url: '/admin/users', params: { account_id: String(accountId) }, token }).status).toBe(200)
+        })
+
+        it('직원의 직원_id가 잘못되면 그 사람만 빠지고 등록을 거부한다', () => {
+            createUser('고장')
+            const accountId = createUser('프레드')
+            breakCell(cradle.employeeSheet, 3, '직원_id', 'abc')
+            const before = sheets()
+
+            expect(getList().users.map((user) => user.account_id)).toEqual([adminId, accountId])
+            expect(serverApi({ method: 'POST', url: '/admin/users', data: { ...input, role_id: 4 }, token }))
+                .toMatchObject({ status: 400, data: { message: expect.stringContaining('3행의 직원_id') } })
+            expect(sheets()).toEqual(before)
+            expect(put('/admin/users', { ...input, account_id: accountId }).status).toBe(200)
+        })
+
+        it('권한의 권한_id가 잘못되면 그 권한만 고를 수 없다', () => {
+            const accountId = createUser('프레드')
+            breakCell(cradle.roleSheet, 4, '권한_id', '')
+
+            expect(getList().roles.map((role) => role.role_id)).toEqual([1, 2, 4])
+            expect(put('/admin/users/role', { account_id: accountId, role_id: 3 }).status).toBe(400)
+            expect(put('/admin/users/role', { account_id: accountId, role_id: 2 }).status).toBe(200)
         })
     })
 

@@ -58,7 +58,7 @@ export class Account {
     static normalizeEmail(email: string): string {
         const normalized = email.trim().toLowerCase()
         if (normalized === '') {
-            throw new DomainError('email은 필수입니다')
+            throw new DomainError('메일은 필수입니다')
         }
         if (!EMAIL_PATTERN.test(normalized)) {
             throw new DomainError(`메일 형식이 아닙니다: ${normalized}`)

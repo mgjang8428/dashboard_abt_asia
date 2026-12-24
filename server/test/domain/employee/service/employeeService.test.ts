@@ -51,7 +51,7 @@ describe('employeeService', () => {
         })
 
         it('name이 없으면 에러가 난다', () => {
-            expect(() => service.create(profile({ name: '  ' }))).toThrow('name은 필수입니다')
+            expect(() => service.create(profile({ name: '  ' }))).toThrow('성명은 필수입니다')
             expect(rows()).toHaveLength(0)
         })
 

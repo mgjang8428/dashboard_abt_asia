@@ -74,7 +74,7 @@ describe('accountService', () => {
         })
 
         it('빈 메일이면 에러가 난다', () => {
-            expect(() => create('  ')).toThrow('email은 필수입니다')
+            expect(() => create('  ')).toThrow('메일은 필수입니다')
             expect(rows()).toHaveLength(0)
         })
     })

@@ -97,7 +97,7 @@ export class Employee {
     /** 직원 한 명만 보고 알 수 있는 규칙을 확인한다. 이름은 필수다. */
     private assertValid(): void {
         if (this.name === '') {
-            throw new DomainError('name은 필수입니다')
+            throw new DomainError('성명은 필수입니다')
         }
     }
 }

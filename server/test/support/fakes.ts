@@ -17,10 +17,11 @@ import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/map
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
-export function fakeSheetClient(headers: readonly string[]): SheetClient {
+export function fakeSheetClient(headers: readonly string[], sheetName = '시트'): SheetClient {
     const records: SheetRecord[] = []
     let lastNum = 0
     const read = (): SheetTable => ({
+        sheetName,
         headers: [...headers],
         rows: records.map((record, index) => ({ rowNumber: index + 2, record: { ...record } })),
     })
@@ -151,7 +152,7 @@ export function fakeTokenGenerator(): TokenGenerator {
 
 /** 권한 4개(1 관리자, 2 C레벨, 3 면접관, 4 일반)가 들어 있는 가짜 권한 시트. */
 export function fakeRoleSheet(): SheetClient {
-    const sheet = fakeSheetClient(ROLE_HEADERS)
+    const sheet = fakeSheetClient(ROLE_HEADERS, '권한')
     for (const name of ['관리자', 'C레벨', '면접관', '일반']) {
         sheet.insert(ROLE_COLUMNS.role_id, { [ROLE_COLUMNS.name]: name, [ROLE_COLUMNS.created_at]: '', [ROLE_COLUMNS.updated_at]: '', [ROLE_COLUMNS.deleted_at]: '' })
     }
@@ -187,8 +188,8 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
     return container.register({
         now: asValue(fakeClock()),
         lock: asValue(fakeLock()),
-        accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS)),
-        employeeSheet: asValue(fakeSheetClient(EMPLOYEE_HEADERS)),
+        accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS, '직원_계정')),
+        employeeSheet: asValue(fakeSheetClient(EMPLOYEE_HEADERS, '직원')),
         roleSheet: asValue(fakeRoleSheet()),
         googleOAuthRepository: asValue(fakeGoogleOAuth()),
         accessTokenRepository: asValue(fakeAccessTokenRepository()),

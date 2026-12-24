@@ -1,3 +1,4 @@
+import type { InvalidRow, RowReader } from '../../../common/sheet/rowReader.ts'
 import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
 import type { Account } from '../entity/account.ts'
 import { ACCOUNT_COLUMNS, type AccountMapper } from './mapper/accountMapper.ts'
@@ -5,15 +6,18 @@ import { ACCOUNT_COLUMNS, type AccountMapper } from './mapper/accountMapper.ts'
 export interface AccountRepositoryDeps {
     accountSheet: SheetClient
     accountMapper: AccountMapper
+    rowReader: RowReader
 }
 
 export class AccountRepository {
     private readonly accountSheet: SheetClient
     private readonly accountMapper: AccountMapper
+    private readonly rowReader: RowReader
 
-    constructor({ accountSheet, accountMapper }: AccountRepositoryDeps) {
+    constructor({ accountSheet, accountMapper, rowReader }: AccountRepositoryDeps) {
         this.accountSheet = accountSheet
         this.accountMapper = accountMapper
+        this.rowReader = rowReader
     }
 
     /** 다음 번호를 매겨 저장하고, 번호가 붙은 결과를 반환한다. */
@@ -51,6 +55,11 @@ export class AccountRepository {
         return sub === '' ? null : this.findActive((account) => account.sub === sub)
     }
 
+    /** 번호 칸이 잘못돼 읽을 수 없는 행을 찾는다. 다른 조회에서는 이 행을 건너뛴다. */
+    findInvalidRows(): InvalidRow[] {
+        return this.readRows().invalidRows
+    }
+
     /** 번호가 같은 행을 덮어쓴다. */
     update(account: Account): void {
         this.accountSheet.update(ACCOUNT_COLUMNS.account_id, this.accountMapper.toRecord(account))
@@ -58,7 +67,12 @@ export class AccountRepository {
 
     /** 삭제된 계정까지 포함해 모두 읽는다. */
     private findAllWithDeleted(): Account[] {
-        return this.accountSheet.read().rows.map((row) => this.accountMapper.toEntity(row.record))
+        return this.readRows().entities
+    }
+
+    /** 탭을 읽어 엔티티와 읽을 수 없는 행으로 나눈다. */
+    private readRows() {
+        return this.rowReader.read(this.accountSheet.read(), (record) => this.accountMapper.toEntity(record))
     }
 
     /** 삭제되지 않은 계정 중 조건에 맞는 첫 번째를 찾는다. */

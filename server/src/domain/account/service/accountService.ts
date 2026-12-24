@@ -1,6 +1,7 @@
 import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
+import { toInvalidRowsMessage } from '../../../common/sheet/rowReader.ts'
 import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
 import type { EmployeeService } from '../../employee/service/employeeService.ts'
 import type { RoleService } from '../../role/service/roleService.ts'
@@ -237,10 +238,14 @@ export class AccountService {
         }
     }
 
-    /** 이미 사용 중인 메일이면 에러를 낸다. */
+    /** 이미 사용 중인 메일이면 에러를 낸다. 읽을 수 없는 행이 있으면 그 행의 메일과 겹치는지 알 수 없으므로 에러를 낸다. */
     private assertEmailUnique(email: string): void {
+        const invalidRows = this.accountRepository.findInvalidRows()
+        if (invalidRows.length > 0) {
+            throw new DomainError(toInvalidRowsMessage(invalidRows))
+        }
         if (this.accountRepository.findByEmail(email)) {
-            throw new DomainError(`이미 사용 중인 email입니다: ${email}`)
+            throw new DomainError(`이미 사용 중인 메일입니다: ${email}`)
         }
     }
 
