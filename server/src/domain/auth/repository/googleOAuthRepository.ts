@@ -1,4 +1,4 @@
-import { UnauthenticatedError } from '../../../common/errors.ts'
+import { ConfigError, UnauthenticatedError } from '../../../common/errors.ts'
 import { IdToken } from '../entity/idToken.ts'
 
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
@@ -62,7 +62,7 @@ export class HttpGoogleOAuthRepository implements GoogleOAuthRepository {
     private getProperty(name: string): string {
         const value = PropertiesService.getScriptProperties().getProperty(name)
         if (!value) {
-            throw new Error(`스크립트 속성 ${name}가 없습니다`)
+            throw new ConfigError(`스크립트 속성 ${name}가 없습니다`)
         }
         return value
     }

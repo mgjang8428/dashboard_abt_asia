@@ -1,6 +1,7 @@
 import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError, ForbiddenError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
+import type { Logger } from '../../../common/logger/logger.ts'
 import { toInvalidRowsMessage } from '../../../common/sheet/rowReader.ts'
 import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
 import type { EmployeeService } from '../../employee/service/employeeService.ts'
@@ -16,8 +17,14 @@ import {
     type UpdateCustomUserCommand,
     type UserResult,
 } from '../dto/accountDto.ts'
-import { Account } from '../entity/account.ts'
+import { Account, type AccountStatus } from '../entity/account.ts'
 import type { AccountRepository } from '../repository/accountRepository.ts'
+
+/** 로그에 적는 상태 이름. */
+const STATUS_LABELS: Record<AccountStatus, string> = { ACTIVE: '활성', BLOCKED: '차단' }
+
+/** 사용자 정보 수정 로그에 적는 직원 항목 이름. */
+const PROFILE_LABELS = { name: '성명', corporation: '법인명', team: '팀', part: '파트' } as const
 
 export interface AccountServiceDeps {
     accountRepository: AccountRepository
@@ -25,6 +32,7 @@ export interface AccountServiceDeps {
     roleService: RoleService
     lock: Lock
     now: () => Date
+    logger: Logger
 }
 
 export class AccountService {
@@ -33,13 +41,15 @@ export class AccountService {
     private readonly roleService: RoleService
     private readonly lock: Lock
     private readonly now: () => Date
+    private readonly logger: Logger
 
-    constructor({ accountRepository, employeeService, roleService, lock, now }: AccountServiceDeps) {
+    constructor({ accountRepository, employeeService, roleService, lock, now, logger }: AccountServiceDeps) {
         this.accountRepository = accountRepository
         this.employeeService = employeeService
         this.roleService = roleService
         this.lock = lock
         this.now = now
+        this.logger = logger
     }
 
     /** 새 계정을 만든다. 없는 직원이거나, 직원에게 이미 계정이 있거나, 사용 중인 메일이면 에러를 낸다. */
@@ -54,7 +64,7 @@ export class AccountService {
 
     /** 임의 사용자의 직원과 계정을 함께 만든다. 잘못된 값이면 둘 다 만들지 않는다. */
     createCustomUser({ email, role_id, requester_id, ...profile }: CreateCustomUserCommand): UserResult {
-        return this.runAsAdmin(requester_id, () => {
+        const user = this.runAsAdmin(requester_id, () => {
             // 직원만 남지 않도록 계정에 넣을 값을 먼저 모두 확인한다
             const normalizedEmail = Account.normalizeEmail(email)
             this.assertEmailUnique(normalizedEmail)
@@ -63,6 +73,8 @@ export class AccountService {
             const account = Account.create({ employee_id: employee.employee_id, email: normalizedEmail, role_id }, this.timestamp())
             return { account: toAccountResult(this.accountRepository.insert(account)), employee }
         })
+        this.logger.info(`사용자 등록: 계정 ${user.account.account_id}번`)
+        return user
     }
 
     /** 삭제되지 않은 사용자를 모두 찾는다. 직원이 삭제된 계정은 뺀다. */
@@ -102,7 +114,7 @@ export class AccountService {
 
     /** 임의 사용자의 정보를 바꾼다. 로그인한 적이 있으면 메일은 바꿀 수 없다. 바뀐 탭만 저장한다. */
     updateCustomUser({ account_id, email, name, corporation, team, part, requester_id }: UpdateCustomUserCommand): UserResult {
-        return this.runAsAdmin(requester_id, () => {
+        const { user, changed } = this.runAsAdmin(requester_id, () => {
             const { account, employee } = this.getCustomUser(account_id)
             const emailChanged = account.changeEmail(email, this.timestamp())
             if (emailChanged) {
@@ -113,14 +125,28 @@ export class AccountService {
             if (emailChanged) {
                 this.accountRepository.update(account)
             }
-            return { account: toAccountResult(account), employee: updated }
+            const fields = Object.keys(PROFILE_LABELS) as (keyof typeof PROFILE_LABELS)[]
+            const changed: string[] = fields.filter((field) => employee[field] !== updated[field]).map((field) => PROFILE_LABELS[field])
+            if (emailChanged) {
+                changed.push('메일')
+            }
+            return { user: { account: toAccountResult(account), employee: updated }, changed }
         })
+        if (changed.length > 0) {
+            this.logger.info(`사용자 수정: 계정 ${account_id}번, ${changed.join(', ')}`)
+        }
+        return user
     }
 
     /** 상태를 바꾼다. 자기 자신은 바꿀 수 없다. 이미 같은 상태면 저장하지 않는다. */
     changeStatus({ account_id, status, requester_id }: ChangeStatusCommand): UserResult {
         this.assertNotSelf(account_id, requester_id, '자기 자신의 상태는 바꿀 수 없습니다')
-        return this.changeUser(account_id, requester_id, (account) => account.changeStatus(status, this.timestamp()))
+        return this.changeUser(account_id, requester_id, (account) => {
+            const previous = account.status
+            return account.changeStatus(status, this.timestamp())
+                ? `상태 변경: 계정 ${account_id}번, ${STATUS_LABELS[previous]} → ${STATUS_LABELS[status]}`
+                : null
+        })
     }
 
     /** 권한을 바꾼다. 자기 자신은 바꿀 수 없고, 없는 권한이면 에러를 낸다. 이미 같은 권한이면 저장하지 않는다. */
@@ -128,7 +154,13 @@ export class AccountService {
         this.assertNotSelf(account_id, requester_id, '자기 자신의 권한은 바꿀 수 없습니다')
         return this.changeUser(account_id, requester_id, (account) => {
             this.assertRoleExists(role_id)
-            return account.changeRole(role_id, this.timestamp())
+            const previous = account.role_id
+            if (!account.changeRole(role_id, this.timestamp())) {
+                return null
+            }
+            const names = new Map(this.roleService.findAll().map((role) => [role.role_id, role.name]))
+            // 이전 권한은 그 사이 삭제됐을 수 있다
+            return `권한 변경: 계정 ${account_id}번, ${names.get(previous) ?? '없는 권한'} → ${names.get(role_id)}`
         })
     }
 
@@ -151,6 +183,7 @@ export class AccountService {
             this.softDelete(account_id)
             this.employeeService.softDelete(employee.employee_id)
         })
+        this.logger.info(`사용자 삭제: 계정 ${account_id}번`)
     }
 
     /** 삭제된 계정을 되살린다. 그 사이 직원이 삭제됐거나 중복이 생겼으면 에러를 낸다. */
@@ -174,21 +207,27 @@ export class AccountService {
         return this.lock.run(() => {
             const requester = this.accountRepository.findById(requesterId)
             if (!requester || requester.status !== 'ACTIVE' || !requester.isAdmin()) {
+                this.logger.warn('관리자 API 접근 거부')
                 throw new ForbiddenError('관리자만 사용할 수 있습니다')
             }
             return task()
         })
     }
 
-    /** 삭제되지 않은 사용자의 계정을 바꾼다. change가 false를 반환하면 저장하지 않는다. */
-    private changeUser(accountId: number, requesterId: number, change: (account: Account) => boolean): UserResult {
-        return this.runAsAdmin(requesterId, () => {
+    /** 삭제되지 않은 사용자의 계정을 바꾼다. change는 남길 로그를 반환하고, 바꾼 것이 없어 null이면 저장하지 않는다. */
+    private changeUser(accountId: number, requesterId: number, change: (account: Account) => string | null): UserResult {
+        const { user, message } = this.runAsAdmin(requesterId, () => {
             const { account, employee } = this.getUser(accountId)
-            if (change(account)) {
+            const message = change(account)
+            if (message) {
                 this.accountRepository.update(account)
             }
-            return { account: toAccountResult(account), employee }
+            return { user: { account: toAccountResult(account), employee }, message }
         })
+        if (message) {
+            this.logger.info(message)
+        }
+        return user
     }
 
     /** 임의 사용자의 계정과 직원을 가져온다. 사번이 있는 직원이면 에러를 낸다. */

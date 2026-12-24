@@ -1,5 +1,6 @@
 import { UnauthenticatedError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
+import type { Logger } from '../../../common/logger/logger.ts'
 import type { AccountResult } from '../../account/dto/accountDto.ts'
 import type { AccountService } from '../../account/service/accountService.ts'
 import type { TokenResult } from '../dto/authDto.ts'
@@ -15,6 +16,7 @@ export interface SessionServiceDeps {
     accountService: AccountService
     lock: Lock
     now: () => Date
+    logger: Logger
 }
 
 export class SessionService {
@@ -24,6 +26,7 @@ export class SessionService {
     private readonly accountService: AccountService
     private readonly lock: Lock
     private readonly now: () => Date
+    private readonly logger: Logger
 
     constructor(deps: SessionServiceDeps) {
         this.sessionRepository = deps.sessionRepository
@@ -32,6 +35,7 @@ export class SessionService {
         this.accountService = deps.accountService
         this.lock = deps.lock
         this.now = deps.now
+        this.logger = deps.logger
     }
 
     /** 세션을 만들고 두 토큰을 발급한다. 만료된 세션은 이때 함께 지운다. */
@@ -73,6 +77,7 @@ export class SessionService {
         if (owner) {
             this.accessTokenRepository.delete(tokenHash)
             this.lock.run(() => this.sessionRepository.delete(owner.sessionId))
+            this.logger.info('로그아웃')
         }
     }
 

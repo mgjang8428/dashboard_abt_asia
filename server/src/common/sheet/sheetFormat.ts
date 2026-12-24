@@ -1,4 +1,5 @@
 import { formatDateTime } from '../dateTime.ts'
+import { ConfigError } from '../errors.ts'
 
 /** 번호 칸의 값이 정수가 아님. */
 export class InvalidCellError extends Error {
@@ -54,7 +55,7 @@ export function parseSheetTable(sheetName: string, values: unknown[][], required
     const headers = (values[0] ?? []).map((cell) => cellToString(cell).normalize('NFC'))
     const missing = requiredHeaders.filter((header) => !headers.includes(header))
     if (missing.length > 0) {
-        throw new Error(`'${sheetName}' 탭에 헤더가 없습니다: ${missing.join(', ')}`)
+        throw new ConfigError(`'${sheetName}' 탭에 헤더가 없습니다: ${missing.join(', ')}`)
     }
 
     const rows: SheetRow[] = []

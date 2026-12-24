@@ -7,7 +7,7 @@ import type { AuthService } from '../../../../src/domain/auth/service/authServic
 import type { TokenResult } from '../../../../src/domain/auth/dto/authDto.ts'
 import type { SessionService } from '../../../../src/domain/auth/service/sessionService.ts'
 import type { Cradle } from '../../../../src/config/container.ts'
-import { beforeNextLock, createAccount, createTestContainer, writeStatus, type fakeGoogleOAuth } from '../../../support/fakes.ts'
+import { beforeNextLock, createAccount, createTestContainer, takeLogs, writeStatus, type fakeGoogleOAuth } from '../../../support/fakes.ts'
 
 describe('authService', () => {
     let cradle: Cradle
@@ -55,6 +55,74 @@ describe('authService', () => {
         expect(rows()).toEqual(before)
         expect(sessions().length).toBe(sessionCount)
     }
+
+    describe('로그', () => {
+        beforeEach(() => {
+            for (const method of ['info', 'warn'] as const) {
+                vi.spyOn(console, method).mockImplementation(() => {})
+            }
+        })
+
+        /** 로그인해 보고 남은 로그를 꺼낸다. */
+        function loginLogs(fields: Partial<IdToken> = {}): [string, string][] {
+            cradle.logger.take()
+            try {
+                login(fields)
+            } catch (error) {
+                expect(error).toBeInstanceOf(ForbiddenError)
+            }
+            return takeLogs(cradle)
+        }
+
+        it('첫 로그인과 다음 로그인 모두 INFO 하나만 남긴다', () => {
+            expect(loginLogs()).toEqual([['INFO', '로그인']])
+            expect(loginLogs()).toEqual([['INFO', '로그인']])
+        })
+
+        it.each([
+            ['등록되지 않은 메일', { email: 'nobody@example.com' }, '로그인 거부: 등록되지 않은 계정'],
+            ['확인하지 않은 메일', { email_verified: false }, '로그인 거부: ID 토큰 확인 실패(email_verified)'],
+            ['여러 항목이 잘못된 토큰', { aud: 'other', exp: 1 }, '로그인 거부: ID 토큰 확인 실패(aud, exp)'],
+        ])('%s은 WARN 하나만 남긴다', (_name, fields, message) => {
+            expect(loginLogs(fields)).toEqual([['WARN', message]])
+        })
+
+        it('다른 sub가 저장된 계정은 등록되지 않은 계정으로 남긴다', () => {
+            login()
+
+            expect(loginLogs({ sub: 'google-sub-2' })).toEqual([['WARN', '로그인 거부: 등록되지 않은 계정']])
+        })
+
+        it.each([false, true])('차단된 계정은 WARN 하나만 남긴다 (로그인한 적 %s)', (loggedIn) => {
+            if (loggedIn) {
+                login()
+            }
+            writeStatus(cradle, account.account_id, '차단')
+
+            expect(loginLogs()).toEqual([['WARN', '로그인 거부: 차단된 계정']])
+        })
+
+        it('첫 로그인을 저장하기 직전에 차단되면 WARN 하나만 남긴다', () => {
+            beforeNextLock(cradle.lock, () => writeStatus(cradle, account.account_id, '차단'))
+
+            expect(loginLogs()).toEqual([['WARN', '로그인 거부: 차단된 계정']])
+        })
+
+        it('code 교환에 실패하면 남기지 않는다', () => {
+            cradle.logger.take()
+
+            expect(() => service.login('wrong')).toThrow(UnauthenticatedError)
+            expect(takeLogs(cradle)).toEqual([])
+        })
+
+        it('세션 저장에 실패하면 로그인 로그가 없다', () => {
+            vi.spyOn(cradle.sessionSheet, 'insert').mockImplementation(() => { throw new Error('저장 실패') })
+            cradle.logger.take()
+
+            expect(() => login()).toThrow('저장 실패')
+            expect(takeLogs(cradle)).toEqual([])
+        })
+    })
 
     describe('login', () => {
         it('첫 로그인이면 메일로 찾아(대소문자 무시) sub를 저장하고 세션을 만든다', () => {
@@ -142,7 +210,7 @@ describe('authService', () => {
             const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
             expectRejected({ email_verified: false })
-            expect(warn).toHaveBeenCalledWith('ID 토큰 확인 실패: email_verified')
+            expect(warn).toHaveBeenCalledWith('로그인 거부: ID 토큰 확인 실패(email_verified)')
         })
 
         it('다른 클라이언트의 토큰이나 만료된 토큰은 거부한다', () => {

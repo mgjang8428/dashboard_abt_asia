@@ -1,5 +1,6 @@
 import { ForbiddenError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
+import type { Logger } from '../../../common/logger/logger.ts'
 import type { AccountResult } from '../../account/dto/accountDto.ts'
 import type { AccountService } from '../../account/service/accountService.ts'
 import type { TokenResult } from '../dto/authDto.ts'
@@ -13,6 +14,7 @@ export interface AuthServiceDeps {
     accountService: AccountService
     lock: Lock
     now: () => Date
+    logger: Logger
 }
 
 export class AuthService {
@@ -21,13 +23,15 @@ export class AuthService {
     private readonly accountService: AccountService
     private readonly lock: Lock
     private readonly now: () => Date
+    private readonly logger: Logger
 
-    constructor({ googleOAuthRepository, sessionService, accountService, lock, now }: AuthServiceDeps) {
+    constructor({ googleOAuthRepository, sessionService, accountService, lock, now, logger }: AuthServiceDeps) {
         this.googleOAuthRepository = googleOAuthRepository
         this.sessionService = sessionService
         this.accountService = accountService
         this.lock = lock
         this.now = now
+        this.logger = logger
     }
 
     /** Google 로그인 화면의 주소를 만든다. */
@@ -39,15 +43,16 @@ export class AuthService {
     login(code: string): TokenResult {
         const idToken = this.googleOAuthRepository.exchangeCode(code)
         this.assertTrusted(idToken)
-        return this.sessionService.create(this.findOrLinkAccount(idToken).account_id)
+        const tokens = this.sessionService.create(this.findOrLinkAccount(idToken).account_id)
+        this.logger.info('로그인')
+        return tokens
     }
 
     /** 믿을 수 없는 ID 토큰이면 에러를 낸다. 이유는 항목 이름만 로그에 남긴다. */
     private assertTrusted(idToken: IdToken): void {
         const invalid = idToken.findInvalidFields(this.googleOAuthRepository.getClientId(), this.now())
         if (invalid.length > 0) {
-            console.warn(`ID 토큰 확인 실패: ${invalid.join(', ')}`)
-            throw this.notRegistered(idToken)
+            throw this.notRegistered(idToken, `ID 토큰 확인 실패(${invalid.join(', ')})`)
         }
     }
 
@@ -83,11 +88,14 @@ export class AuthService {
     /** 차단된 계정이면 에러를 낸다. */
     private assertNotBlocked(account: AccountResult): void {
         if (account.status !== 'ACTIVE') {
+            this.logger.warn('로그인 거부: 차단된 계정')
             throw new ForbiddenError(`차단된 계정입니다: ${account.email}`)
         }
     }
 
-    private notRegistered(idToken: IdToken): ForbiddenError {
+    /** 거부를 로그에 남기고 던질 에러를 만든다. 로그에는 메일 없이 이유만 적는다. */
+    private notRegistered(idToken: IdToken, reason = '등록되지 않은 계정'): ForbiddenError {
+        this.logger.warn(`로그인 거부: ${reason}`)
         return new ForbiddenError(`등록되지 않은 계정입니다: ${idToken.email}`)
     }
 }

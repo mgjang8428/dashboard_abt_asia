@@ -30,6 +30,14 @@ export class NotFoundError extends Error {
     }
 }
 
+/** 시트 구성이나 스크립트 속성이 잘못됨. 메시지는 시트의 로그에도 남으므로 셀 값, 메일, 토큰, 시트 ID를 넣지 않는다. */
+export class ConfigError extends Error {
+    constructor(message: string) {
+        super(message)
+        this.name = 'ConfigError'
+    }
+}
+
 /** 동기화 종류. 새 동기화를 만들면 여기에 추가한다. */
 export type SyncName = 'employee'
 
