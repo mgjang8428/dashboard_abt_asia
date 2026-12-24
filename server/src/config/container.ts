@@ -23,6 +23,8 @@ import { SystemLogService } from '../domain/log/service/systemLogService.ts'
 import { ROLE_HEADERS, RoleMapper } from '../domain/role/repository/mapper/roleMapper.ts'
 import { RoleRepository } from '../domain/role/repository/roleRepository.ts'
 import { RoleService } from '../domain/role/service/roleService.ts'
+import { PropertySettingRepository, type SettingRepository } from '../domain/setting/repository/settingRepository.ts'
+import { SettingService } from '../domain/setting/service/settingService.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {
@@ -51,6 +53,8 @@ export interface Cradle {
     sessionRepository: SessionRepository
     sessionService: SessionService
     authService: AuthService
+    settingRepository: SettingRepository
+    settingService: SettingService
     logSheet: SheetClient
     dailyLogMapper: DailyLogMapper
     dailyLogRepository: DailyLogRepository
@@ -85,6 +89,8 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         sessionRepository: asClass(SessionRepository).singleton(),
         sessionService: asClass(SessionService).singleton(),
         authService: asClass(AuthService).singleton(),
+        settingRepository: asClass(PropertySettingRepository).singleton(),
+        settingService: asClass(SettingService).singleton(),
         logSheet: asFunction(() => new GoogleSheetClient('시스템_로그', DAILY_LOG_HEADERS)).singleton(),
         dailyLogMapper: asClass(DailyLogMapper).singleton(),
         dailyLogRepository: asClass(DailyLogRepository).singleton(),

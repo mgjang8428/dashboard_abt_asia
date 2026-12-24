@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LogLevel, Logger } from '../../../../src/common/logger/logger.ts'
 import type { Cradle } from '../../../../src/config/container.ts'
 import type { SystemLogService } from '../../../../src/domain/log/service/systemLogService.ts'
+import { SystemSetting } from '../../../../src/domain/setting/entity/systemSetting.ts'
 import { createTestContainer, watchLock, type FakeLock } from '../../../support/fakes.ts'
 
 describe('systemLogService', () => {
@@ -49,6 +50,32 @@ describe('systemLogService', () => {
 
     it('남길 로그가 없으면 시트와 잠금을 건드리지 않는다', () => {
         const read = vi.spyOn(cradle.logSheet, 'readColumns')
+        service.save('GET /me')
+        expect(read).not.toHaveBeenCalled()
+        expect((cradle.lock as FakeLock).count).toBe(0)
+    })
+
+    it.each([
+        [false, false, ['WARN', 'ERROR']],
+        [false, true, ['INFO', 'WARN', 'ERROR']],
+        [true, false, ['DEBUG', 'WARN', 'ERROR']],
+        [true, true, ['DEBUG', 'INFO', 'WARN', 'ERROR']],
+    ])('DEBUG %s, INFO %s이면 켠 레벨과 WARN, ERROR만 저장한다', (log_debug, log_info, levels) => {
+        cradle.settingRepository.update(new SystemSetting({ log_debug, log_info }))
+        logger.debug('가')
+        logger.info('나')
+        logger.warn('다')
+        logger.error('라')
+        service.save('GET /me')
+        expect(view('2026-12-24').logs.map(({ level }) => level).reverse()).toEqual(levels)
+        // 시트에 남기지 않는 레벨도 GAS 실행 기록에는 남는다
+        expect(console.log).toHaveBeenCalledWith('가')
+        expect(console.info).toHaveBeenCalledWith('나')
+    })
+
+    it('끈 레벨만 있으면 시트와 잠금을 건드리지 않는다', () => {
+        const read = vi.spyOn(cradle.logSheet, 'readColumns')
+        logger.debug('가')
         service.save('GET /me')
         expect(read).not.toHaveBeenCalled()
         expect((cradle.lock as FakeLock).count).toBe(0)
@@ -146,6 +173,7 @@ describe('systemLogService', () => {
     }
 
     it('나눠 불러온 것을 이으면 빠지거나 겹치지 않고, 건수는 언제나 그날 전체다', () => {
+        cradle.settingRepository.update(new SystemSetting({ log_debug: true, log_info: true }))
         for (let i = 0; i < 1_500; i += 1) {
             if (i % 700 === 3) {
                 logger.error(`${i}`)

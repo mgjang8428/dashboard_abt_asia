@@ -1,8 +1,9 @@
 import type { Lock } from '../../../common/lock/scriptLock.ts'
-import type { Logger } from '../../../common/logger/logger.ts'
+import type { Logger, LogRecord } from '../../../common/logger/logger.ts'
 import type { DailyLogResult, FindDailyLogQuery } from '../dto/logDto.ts'
 import { DailyLog, toLogCounts, type DailyLogIndex, type LogEntry } from '../entity/dailyLog.ts'
 import type { DailyLogRepository } from '../repository/dailyLogRepository.ts'
+import type { SettingService } from '../../setting/service/settingService.ts'
 
 /** 로그를 쓰려고 응답이 오래 늦어지지 않게, 다른 작업보다 짧게 기다린다. */
 const LOCK_WAIT_MS = 3_000
@@ -16,34 +17,31 @@ const KEEP_DAYS = 30
 export interface SystemLogServiceDeps {
     logger: Logger
     dailyLogRepository: DailyLogRepository
+    settingService: SettingService
     lock: Lock
 }
 
 export class SystemLogService {
     private readonly logger: Logger
     private readonly dailyLogRepository: DailyLogRepository
+    private readonly settingService: SettingService
     private readonly lock: Lock
 
-    constructor({ logger, dailyLogRepository, lock }: SystemLogServiceDeps) {
+    constructor({ logger, dailyLogRepository, settingService, lock }: SystemLogServiceDeps) {
         this.logger = logger
         this.dailyLogRepository = dailyLogRepository
+        this.settingService = settingService
         this.lock = lock
     }
 
     /** 요청 하나에서 모인 로그를 한 번에 저장한다. 실패해도 에러를 내지 않고 GAS 실행 기록에만 남긴다. */
     save(api: string): void {
-        const entriesByDate = new Map<string, LogEntry[]>()
-        for (const { created_at, level, message } of this.logger.take()) {
-            const date = created_at.slice(0, 10)
-            const entry = {
-                time: created_at.slice(11, 19), level, api: api.slice(0, MAX_API_LENGTH), message: message.slice(0, MAX_MESSAGE_LENGTH),
-            }
-            entriesByDate.set(date, [...entriesByDate.get(date) ?? [], entry])
-        }
-        if (entriesByDate.size === 0) {
-            return
-        }
+        const records = this.logger.take()
         try {
+            const entriesByDate = this.toEntriesByDate(this.filterBySetting(records), api)
+            if (entriesByDate.size === 0) {
+                return
+            }
             this.lock.run(() => {
                 const newDates = [...entriesByDate].filter(([date, entries]) => this.append(date, entries)).map(([date]) => date)
                 // 새 로그를 잃지 않게 저장을 마친 뒤에 지운다
@@ -80,6 +78,28 @@ export class SystemLogService {
         if (this.lock.run(() => this.dailyLogRepository.deleteByDate(date)) > 0) {
             this.logger.warn(`로그 삭제: ${date}`)
         }
+    }
+
+    /** 설정에서 끈 레벨을 뺀다. WARN과 ERROR는 항상 남긴다. */
+    private filterBySetting(records: LogRecord[]): LogRecord[] {
+        if (records.every(({ level }) => level === 'WARN' || level === 'ERROR')) {
+            return records
+        }
+        const { log_debug, log_info } = this.settingService.find()
+        return records.filter(({ level }) => (level !== 'DEBUG' || log_debug) && (level !== 'INFO' || log_info))
+    }
+
+    /** 날짜별로 나눠 셀에 넣을 모양으로 바꾼다. */
+    private toEntriesByDate(records: LogRecord[], api: string): Map<string, LogEntry[]> {
+        const entriesByDate = new Map<string, LogEntry[]>()
+        for (const { created_at, level, message } of records) {
+            const date = created_at.slice(0, 10)
+            const entry = {
+                time: created_at.slice(11, 19), level, api: api.slice(0, MAX_API_LENGTH), message: message.slice(0, MAX_MESSAGE_LENGTH),
+            }
+            entriesByDate.set(date, [...entriesByDate.get(date) ?? [], entry])
+        }
+        return entriesByDate
     }
 
     /** 그날의 마지막 묶음에 덧붙인다. 셀이 넘치거나 읽을 수 없으면 다음 순번으로 새 묶음을 만든다. 그날의 첫 로그였으면 true를 반환한다. */

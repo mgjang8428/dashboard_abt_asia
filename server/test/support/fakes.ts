@@ -14,6 +14,8 @@ import type { AccessTokenOwner, AccessTokenRepository } from '../../src/domain/a
 import { SESSION_HEADERS } from '../../src/domain/auth/repository/mapper/sessionMapper.ts'
 import type { TokenGenerator } from '../../src/domain/auth/repository/tokenGenerator.ts'
 import { DAILY_LOG_HEADERS } from '../../src/domain/log/repository/mapper/dailyLogMapper.ts'
+import { SystemSetting } from '../../src/domain/setting/entity/systemSetting.ts'
+import type { SettingRepository } from '../../src/domain/setting/repository/settingRepository.ts'
 import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/mapper/roleMapper.ts'
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
 
@@ -166,6 +168,17 @@ export function fakeAccessTokenRepository(): AccessTokenRepository & { owners: M
     }
 }
 
+/** 메모리에 두는 가짜 설정 저장소. 처음에는 DEBUG를 끄고 INFO를 켠다. */
+export function fakeSettingRepository(): SettingRepository {
+    let saved = { log_debug: false, log_info: true }
+    return {
+        find: () => new SystemSetting(saved),
+        update({ log_debug, log_info }) {
+            saved = { log_debug, log_info }
+        },
+    }
+}
+
 /** 부를 때마다 다른 값을 만드는 가짜 토큰 생성기. 해시에는 원문이 그대로 드러나지 않는다. */
 export function fakeTokenGenerator(): TokenGenerator {
     let count = 0
@@ -220,6 +233,7 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         accessTokenRepository: asValue(fakeAccessTokenRepository()),
         tokenGenerator: asValue(fakeTokenGenerator()),
         sessionSheet: asValue(fakeSheetClient(SESSION_HEADERS)),
+        settingRepository: asValue(fakeSettingRepository()),
         logSheet: asValue(fakeSheetClient(DAILY_LOG_HEADERS, '시스템_로그')),
     })
 }
