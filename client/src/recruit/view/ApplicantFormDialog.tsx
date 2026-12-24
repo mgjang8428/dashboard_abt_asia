@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useStore } from 'zustand'
+import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import ConfirmDialog from '../../admin/view/ConfirmDialog.tsx'
 import type { NewApplicant } from '../model/applicantApi.ts'
-import { koreanDate, MAX_LENGTHS, type ApplicantForm } from '../model/applicantForm.ts'
-import { createApplicantFormStore } from '../viewmodel/applicantFormStore.ts'
+import type { ApplicantForm } from '../model/applicantForm.ts'
+import { useApplicantForm } from '../viewmodel/useApplicantForm.ts'
 
 interface Props {
   postingId: string
@@ -27,13 +26,22 @@ const labelStyle = 'flex min-w-0 flex-col gap-1'
 /** 지원자 등록 창. 그리면 바로 열린다. */
 function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [today] = useState(() => koreanDate(new Date()))
-  const [store] = useState(() => createApplicantFormStore({ postingId, names, today, save: onSave }))
-  const form = useStore(store, (s) => s.form)
-  const saving = useStore(store, (s) => s.saving)
-  const error = useStore(store, (s) => s.error)
-  const confirming = useStore(store, (s) => s.confirming)
-  const done = useStore(store, (s) => s.done)
+  const {
+    today,
+    maxLengths,
+    form,
+    saving,
+    error,
+    confirming,
+    done,
+    isDone,
+    change,
+    submit,
+    confirmDuplicate,
+    requestClose,
+    confirmDiscard,
+    cancelConfirm,
+  } = useApplicantForm({ postingId, names, onSave })
 
   useEffect(() => {
     if (!ref.current?.open) {
@@ -47,13 +55,13 @@ function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    void store.getState().submit()
+    submit()
   }
 
   /** 입력 칸의 공통 속성. */
   const field = (name: keyof ApplicantForm) => ({
     value: form[name],
-    onChange: (event: { target: { value: string } }) => store.getState().change(name, event.target.value),
+    onChange: (event: { target: { value: string } }) => change(name, event.target.value),
     disabled: saving,
   })
 
@@ -64,13 +72,13 @@ function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
         aria-label="지원자 등록"
         onCancel={(event) => {
           event.preventDefault()
-          store.getState().requestClose()
+          requestClose()
         }}
         // Esc를 거듭 누르면 브라우저가 막기를 무시하고 닫으므로 다시 연다
         onClose={() => {
-          if (store.getState().done) return onClose()
+          if (isDone()) return onClose()
           ref.current?.showModal()
-          store.getState().requestClose()
+          requestClose()
         }}
         className="w-full max-w-2xl"
       >
@@ -80,11 +88,11 @@ function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
           <Section title="기본 정보">
             <label className={labelStyle}>
               이름 *
-              <input required maxLength={MAX_LENGTHS.name} {...field('name')} />
+              <input required maxLength={maxLengths.name} {...field('name')} />
             </label>
             <label className={labelStyle}>
               이메일
-              <input type="email" maxLength={MAX_LENGTHS.email} {...field('email')} />
+              <input type="email" maxLength={maxLengths.email} {...field('email')} />
             </label>
           </Section>
 
@@ -94,7 +102,7 @@ function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
                 경력 요약
                 <textarea
                   rows={4}
-                  maxLength={MAX_LENGTHS.career_summary}
+                  maxLength={maxLengths.career_summary}
                   aria-describedby="applicant-career-hint"
                   {...field('career_summary')}
                 />
@@ -117,18 +125,18 @@ function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
             </label>
             <label className={labelStyle}>
               이력서 링크
-              <input placeholder="https://" maxLength={MAX_LENGTHS.resume_link} {...field('resume_link')} />
+              <input placeholder="https://" maxLength={maxLengths.resume_link} {...field('resume_link')} />
             </label>
             <label className={labelStyle}>
               포트폴리오 링크
-              <input placeholder="https://" maxLength={MAX_LENGTHS.portfolio_link} {...field('portfolio_link')} />
+              <input placeholder="https://" maxLength={maxLengths.portfolio_link} {...field('portfolio_link')} />
             </label>
           </Section>
 
           <Section title="메모">
             <label className={`${labelStyle} sm:col-span-2`}>
               한 줄 메모
-              <input maxLength={MAX_LENGTHS.memo} {...field('memo')} />
+              <input maxLength={maxLengths.memo} {...field('memo')} />
             </label>
           </Section>
 
@@ -142,7 +150,7 @@ function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
             <button
               type="button"
               disabled={saving}
-              onClick={() => store.getState().requestClose()}
+              onClick={requestClose}
               className="border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
             >
               취소
@@ -160,8 +168,8 @@ function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
           title="같은 이름의 지원자"
           message={`이 공고에 ${form.name.trim()} 지원자가 이미 있습니다. 그래도 등록할까요?`}
           confirmLabel="등록하기"
-          onConfirm={() => void store.getState().confirmDuplicate()}
-          onCancel={() => store.getState().cancelConfirm()}
+          onConfirm={confirmDuplicate}
+          onCancel={cancelConfirm}
         />
       )}
       {confirming === 'discard' && (
@@ -169,8 +177,8 @@ function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
           title="등록 취소"
           message="저장하지 않은 내용이 사라집니다"
           confirmLabel="닫기"
-          onConfirm={() => store.getState().confirmDiscard()}
-          onCancel={() => store.getState().cancelConfirm()}
+          onConfirm={confirmDiscard}
+          onCancel={cancelConfirm}
         />
       )}
     </>

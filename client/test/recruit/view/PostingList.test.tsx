@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { PostingListItem } from '../../../src/recruit/model/postingApi.ts'
 import PostingList from '../../../src/recruit/view/PostingList.tsx'
+import { toPostingRow } from '../../../src/recruit/viewmodel/boardDisplay.ts'
 
 const posting: PostingListItem = {
   posting_id: 'A',
@@ -16,7 +17,7 @@ const hidden: PostingListItem = { posting_id: 'B', title: '공고 B', status: '�
 
 const render = (postings: PostingListItem[], expandedId: string | null = null) =>
   renderToStaticMarkup(
-    <PostingList postings={postings} expandedId={expandedId} onToggle={() => {}}>
+    <PostingList postings={postings.map(toPostingRow)} expandedId={expandedId} onToggle={() => {}}>
       펼친 내용
     </PostingList>,
   )

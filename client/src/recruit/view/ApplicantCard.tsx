@@ -1,19 +1,14 @@
-import { cardDaysText, roundText } from '../model/board.ts'
-import type { Applicant } from '../model/postingApi.ts'
+import type { Card } from '../viewmodel/boardDisplay.ts'
 
 interface Props {
-  applicant: Applicant
+  card: Card
   selected: boolean
-  /** 기다리는 사람. 없으면 셋째 줄을 보여주지 않는다. */
-  waiting?: string | null
-  /** 여러 단계를 묶은 칸에서 보여줄 단계 이름. */
-  stageLabel?: string
   onToggle: (applicantId: number) => void
 }
 
-function ApplicantCard({ applicant, selected, waiting, stageLabel, onToggle }: Props) {
-  const round = roundText(applicant)
-  const tone = applicant.is_overdue
+function ApplicantCard({ card, selected, onToggle }: Props) {
+  const { applicant_id, name, round, stageLabel, daysText, waiting, overdue } = card
+  const tone = overdue
     ? 'bg-orange-100 text-amber-900 hover:bg-orange-200'
     : 'bg-white text-gray-700 hover:bg-gray-50'
   const border = selected ? 'border-[#9E1F24] ring-1 ring-[#9E1F24]' : 'border-gray-200'
@@ -21,16 +16,16 @@ function ApplicantCard({ applicant, selected, waiting, stageLabel, onToggle }: P
   return (
     <button
       type="button"
-      onClick={() => onToggle(applicant.applicant_id)}
+      onClick={() => onToggle(applicant_id)}
       aria-pressed={selected}
       className={`flex w-full flex-col items-start gap-0.5 border px-3 py-2 text-left font-normal wrap-anywhere ${tone} ${border}`}
     >
       <span>
-        <span className="font-bold">{applicant.name}</span>
+        <span className="font-bold">{name}</span>
         {round && <span className="ml-1.5 text-xs font-semibold">{round}</span>}
       </span>
       {stageLabel && <span className="text-xs font-semibold">{stageLabel}</span>}
-      <span className="text-xs">{cardDaysText(applicant)}</span>
+      <span className="text-xs">{daysText}</span>
       {waiting && <span className="text-xs">대기: {waiting}</span>}
     </button>
   )

@@ -7,7 +7,7 @@ const body = '<base target="_self"><script>alert(1)</script>'
 
 describe('PostingBodyFrame', () => {
   it('sandbox에는 새 탭 열기만 있고 allow-scripts와 allow-same-origin이 없다', () => {
-    const html = renderToStaticMarkup(<PostingBodyFrame bodyHtml={body} />)
+    const html = renderToStaticMarkup(<PostingBodyFrame srcDoc={toSrcDoc(body)} />)
 
     expect(html.match(/sandbox="([^"]*)"/)?.[1]).toBe('allow-popups allow-popups-to-escape-sandbox')
     expect(html).not.toContain('<script>')

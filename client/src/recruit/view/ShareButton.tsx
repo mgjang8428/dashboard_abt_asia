@@ -1,20 +1,14 @@
-import { useState } from 'react'
-import { useStore } from 'zustand'
-import { shareableLink } from '../model/copyText.ts'
-import { createShareStore } from '../viewmodel/shareStore.ts'
+import { useShare } from '../viewmodel/useShare.ts'
 
 /** 공고 주소를 복사한다. 주소가 없으면 막고 이유를 보여준다. */
 function ShareButton({ link }: { link: string | null }) {
-  const [store] = useState(createShareStore)
-  const status = useStore(store, (s) => s.status)
-  const share = useStore(store, (s) => s.share)
-  const address = shareableLink(link)
+  const { status, address, share } = useShare(link)
 
   return (
     <div className="flex flex-col items-end gap-1">
       <button
         type="button"
-        onClick={address ? () => void share(address) : undefined}
+        onClick={share}
         disabled={!address}
         className="border border-gray-300 bg-white px-3 py-1 text-xs text-gray-700 hover:bg-gray-50"
       >

@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest'
+import type { Applicant, PostingListItem } from '../../../src/recruit/model/postingApi.ts'
+import { toCardColumns, toClosedCard, toDetail, toPostingRow } from '../../../src/recruit/viewmodel/boardDisplay.ts'
+
+const applicant: Applicant = {
+  applicant_id: 1,
+  name: '지원자A',
+  stage: 'INTERVIEW_DONE',
+  interview_round: 2,
+  applied_on: '2026-12-01',
+  career_summary: '경력',
+  portfolio_link: null,
+  resume_link: 'https://example.com/resume',
+  days_in_stage: 8,
+  is_overdue: true,
+}
+
+const posting: PostingListItem = {
+  posting_id: 'A',
+  title: '공고 A',
+  status: '진행',
+  link: null,
+  can_view_applicants: true,
+  stage_counts: { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, EVALUATION: 1, OFFER: 2, HIRED: 1 },
+  overdue_count: 2,
+}
+
+const labels = (value: Applicant) => toDetail(value).items.map(({ label }) => label)
+
+describe('boardDisplay', () => {
+  it('공고 줄의 인원 수, 오래 멈춤, 상태 구분을 만든다', () => {
+    const row = toPostingRow(posting)
+
+    expect(row.counts.map(({ label, count }) => `${label} ${count}`).join(' · ')).toBe(
+      '서류 2 · 면접요청 0 · 면접완료 1 · 평가 1 · 오퍼 2 · 입사 1',
+    )
+    expect(row).toMatchObject({ statusKind: 'open', overdue: '오래 멈춤 2' })
+    expect(toPostingRow({ ...posting, stage_counts: undefined, overdue_count: 0 })).toMatchObject({
+      counts: [],
+      overdue: null,
+    })
+  })
+
+  it.each([
+    [' 마감 ', 'closed'],
+    ['진행'.normalize('NFD'), 'open'],
+    ['작성중', 'other'],
+  ])('상태 "%s"의 구분은 %s', (status, kind) => {
+    expect(toPostingRow({ ...posting, status }).statusKind).toBe(kind)
+  })
+
+  it('칸의 카드에 차수, 며칠째, 기다리는 사람, 주황 여부를 담는다', () => {
+    const columns = toCardColumns([applicant], ['면접관A'])
+
+    expect(columns).toHaveLength(6)
+    expect(columns[2].cards).toEqual([
+      {
+        applicant_id: 1,
+        name: '지원자A',
+        round: '2차',
+        stageLabel: null,
+        daysText: '8일째',
+        waiting: '면접관A',
+        overdue: true,
+      },
+    ])
+  })
+
+  it('보류와 불합격 카드에는 단계 이름을 담고 기다리는 사람이 없다', () => {
+    expect(toClosedCard({ ...applicant, stage: 'ON_HOLD', is_overdue: false })).toMatchObject({
+      stageLabel: '보류',
+      waiting: null,
+      round: null,
+      overdue: false,
+    })
+  })
+
+  it('상세 패널의 단계에는 차수를 붙인다', () => {
+    expect(toDetail(applicant).stageText).toBe('면접완료 · 2차')
+    expect(toDetail({ ...applicant, stage: 'EVALUATION' }).stageText).toBe('평가')
+  })
+
+  it('응답에 없는 값은 항목을 만들지 않는다', () => {
+    const { days_in_stage: _days, is_overdue: _overdue, ...hidden } = applicant
+
+    expect(labels(hidden)).toEqual(['지원일', '경력 요약', '이력서', '포트폴리오'])
+    expect(labels({ ...applicant, email: '', desired_salary: '', memo: '' })).toEqual([
+      '며칠째',
+      '이메일',
+      '지원일',
+      '경력 요약',
+      '이력서',
+      '포트폴리오',
+      '희망 연봉',
+      '메모',
+    ])
+  })
+
+  it('며칠째, 연봉, 링크를 보여줄 값으로 만든다', () => {
+    const { items } = toDetail({ ...applicant, desired_salary: '4500' })
+    const item = (label: string) => items.find((other) => other.label === label)
+
+    expect(item('며칠째')?.value).toBe('8일째')
+    expect(item('희망 연봉')?.value).toBe('4,500만원')
+    expect(item('이력서')).toMatchObject({ value: 'https://example.com/resume', isLink: true })
+    expect(item('포트폴리오')?.value).toBeNull()
+  })
+})

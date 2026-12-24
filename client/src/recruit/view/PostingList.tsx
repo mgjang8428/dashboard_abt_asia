@@ -1,21 +1,22 @@
 import { useId, type ReactNode } from 'react'
-import { overdueText, postingCounts } from '../model/board.ts'
-import type { PostingListItem } from '../model/postingApi.ts'
+import type { PostingRow } from '../viewmodel/boardDisplay.ts'
 import PostingLink from './PostingLink.tsx'
 import ShareButton from './ShareButton.tsx'
 
-const statusStyles: Record<string, string> = {
-  진행: 'bg-green-100 text-green-800',
-  마감: 'bg-gray-200 text-gray-600',
+const statusStyles: Record<PostingRow['statusKind'], string> = {
+  open: 'bg-green-100 text-green-800',
+  closed: 'bg-gray-200 text-gray-600',
+  other: 'border border-gray-300 text-gray-600',
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const style = statusStyles[status.normalize('NFC').trim()] ?? 'border border-gray-300 text-gray-600'
-  return status && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${style}`}>{status}</span>
+function StatusBadge({ posting: { status, statusKind } }: { posting: PostingRow }) {
+  return (
+    status && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${statusStyles[statusKind]}`}>{status}</span>
+  )
 }
 
 interface RowProps {
-  posting: PostingListItem
+  posting: PostingRow
   expanded: boolean
   onToggle: (postingId: string) => void
   /** 펼친 내용. */
@@ -25,7 +26,6 @@ interface RowProps {
 /** 누르면 아래에 내용이 펼쳐지는 공고 줄. 줄마다 열의 너비를 같게 해 세로로 맞춘다. */
 function ExpandableRow({ posting, expanded, onToggle, children }: RowProps) {
   const panelId = useId()
-  const overdue = overdueText(posting.overdue_count)
 
   function toggle(button: HTMLButtonElement) {
     onToggle(posting.posting_id)
@@ -51,10 +51,10 @@ function ExpandableRow({ posting, expanded, onToggle, children }: RowProps) {
           </span>
           <span className="min-w-0 text-base font-bold text-gray-900 wrap-anywhere">{posting.title}</span>
           <span className="justify-self-start">
-            <StatusBadge status={posting.status} />
+            <StatusBadge posting={posting} />
           </span>
           <span className="col-span-3 col-start-2 row-start-2 grid grid-cols-3 gap-y-1 tabular-nums sm:grid-cols-[repeat(3,6.5rem)] md:grid-cols-[4rem_5.75rem_5.75rem_4rem_4rem_4rem] xl:col-span-1 xl:col-start-4 xl:row-start-1">
-            {postingCounts(posting.stage_counts).map(({ stage, label, count }, index) => (
+            {posting.counts.map(({ stage, label, count }, index) => (
               <span
                 key={stage}
                 className={`whitespace-nowrap ${index > 0 ? "md:before:mr-2 md:before:text-gray-300 md:before:content-['·']" : ''} ${
@@ -66,9 +66,9 @@ function ExpandableRow({ posting, expanded, onToggle, children }: RowProps) {
             ))}
           </span>
           <span className="justify-self-start xl:col-start-5 xl:row-start-1">
-            {overdue && (
+            {posting.overdue && (
               <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-amber-900">
-                {overdue}
+                {posting.overdue}
               </span>
             )}
           </span>
@@ -86,7 +86,7 @@ function ExpandableRow({ posting, expanded, onToggle, children }: RowProps) {
 }
 
 interface Props {
-  postings: PostingListItem[]
+  postings: PostingRow[]
   expandedId: string | null
   onToggle: (postingId: string) => void
   /** 펼친 공고의 내용. */

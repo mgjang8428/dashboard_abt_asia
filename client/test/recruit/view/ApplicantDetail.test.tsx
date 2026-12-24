@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Applicant } from '../../../src/recruit/model/postingApi.ts'
 import ApplicantDetail from '../../../src/recruit/view/ApplicantDetail.tsx'
+import { toDetail } from '../../../src/recruit/viewmodel/boardDisplay.ts'
 
 const applicant: Applicant = {
   applicant_id: 1,
@@ -16,7 +17,7 @@ const applicant: Applicant = {
 
 describe('ApplicantDetail', () => {
   it('응답에 없는 값은 이름표도 만들지 않는다', () => {
-    const html = renderToStaticMarkup(<ApplicantDetail applicant={applicant} />)
+    const html = renderToStaticMarkup(<ApplicantDetail detail={toDetail(applicant)} />)
 
     expect(html).not.toContain('며칠째')
     expect(html).not.toContain('희망 연봉')
@@ -26,7 +27,7 @@ describe('ApplicantDetail', () => {
 
   it('관리자에게 온 이메일을 보여주고, 희망 연봉은 만원으로 보여준다', () => {
     const html = renderToStaticMarkup(
-      <ApplicantDetail applicant={{ ...applicant, email: 'a@example.com', desired_salary: '4500' }} />,
+      <ApplicantDetail detail={toDetail({ ...applicant, email: 'a@example.com', desired_salary: '4500' })} />,
     )
 
     expect(html).toMatch(/이메일<\/dt><dd[^>]*>a@example.com<\/dd>/)
@@ -35,7 +36,7 @@ describe('ApplicantDetail', () => {
 
   it('차수는 면접요청과 면접완료에서만 보여준다', () => {
     const render = (stage: Applicant['stage']) =>
-      renderToStaticMarkup(<ApplicantDetail applicant={{ ...applicant, stage }} />)
+      renderToStaticMarkup(<ApplicantDetail detail={toDetail({ ...applicant, stage })} />)
 
     expect(render('INTERVIEW_DONE')).toContain('1차')
     expect(render('EVALUATION')).not.toContain('1차')
@@ -43,7 +44,7 @@ describe('ApplicantDetail', () => {
 
   it('값이 비어 있으면 "없음"으로, 글은 일반 텍스트로, 링크는 새 탭으로 보여준다', () => {
     const html = renderToStaticMarkup(
-      <ApplicantDetail applicant={{ ...applicant, days_in_stage: null, desired_salary: '', memo: '' }} />,
+      <ApplicantDetail detail={toDetail({ ...applicant, days_in_stage: null, desired_salary: '', memo: '' })} />,
     )
 
     for (const label of ['며칠째', '희망 연봉', '메모']) {

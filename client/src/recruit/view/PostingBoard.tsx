@@ -1,6 +1,5 @@
 import type { NewApplicant } from '../model/applicantApi.ts'
-import type { BoardColumn } from '../model/board.ts'
-import type { Applicant, PostingListItem } from '../model/postingApi.ts'
+import type { Card, Column, Detail, PostingRow } from '../viewmodel/boardDisplay.ts'
 import type { RecruitState } from '../viewmodel/recruitStore.ts'
 import ApplicantDetail from './ApplicantDetail.tsx'
 import ClosedApplicants from './ClosedApplicants.tsx'
@@ -10,7 +9,7 @@ import RegisterApplicant from './RegisterApplicant.tsx'
 import StageBoard from './StageBoard.tsx'
 
 interface Props {
-  posting: PostingListItem
+  posting: PostingRow
   /** 지원자를 볼 수 있는 공고가 하나라도 있는지. */
   canViewAny: boolean
   /** 지원자를 등록할 수 있는지. */
@@ -19,16 +18,18 @@ interface Props {
   bodyOpen: boolean
   bodyState: RecruitState['bodyState']
   bodyError: string | null
-  bodyHtml: string | null
+  bodySrcDoc: string | null
   onRetryBody: () => void
   onToggleBody: () => void
   boardState: RecruitState['boardState']
   boardError: string | null
   board: RecruitState['board']
-  columns: BoardColumn[]
-  closed: Applicant[]
+  columns: Column[]
+  closed: Card[]
+  /** 이 공고의 지원자 이름. 등록할 때 같은 이름을 확인한다. */
+  names: string[]
   selectedId: number | null
-  selected: Applicant | undefined
+  detail: Detail | null
   onRetry: () => void
   onToggle: (applicantId: number) => void
 }
@@ -42,7 +43,7 @@ function PostingBoard({
   bodyOpen,
   bodyState,
   bodyError,
-  bodyHtml,
+  bodySrcDoc,
   onRetryBody,
   onToggleBody,
   boardState,
@@ -50,12 +51,13 @@ function PostingBoard({
   board,
   columns,
   closed,
+  names,
   selectedId,
-  selected,
+  detail,
   onRetry,
   onToggle,
 }: Props) {
-  const body = <PostingBody state={bodyState} error={bodyError} bodyHtml={bodyHtml} onRetry={onRetryBody} />
+  const body = <PostingBody state={bodyState} error={bodyError} srcDoc={bodySrcDoc} onRetry={onRetryBody} />
 
   // 볼 수 없는 공고의 링크는 공고 줄에 있다. 일반처럼 볼 수 있는 공고가 없으면 초대 안내를 하지 않는다
   if (!posting.can_view_applicants) {
@@ -113,7 +115,7 @@ function PostingBoard({
             {canRegister && (
               <RegisterApplicant
                 postingId={posting.posting_id}
-                names={board.applicants.map(({ name }) => name)}
+                names={names}
                 onSave={onAddApplicant}
               />
             )}
@@ -124,9 +126,9 @@ function PostingBoard({
             </p>
           )}
           {board.applicants.length === 0 && <p className="text-sm text-gray-500">아직 지원자가 없습니다</p>}
-          <StageBoard columns={columns} interviewers={board.interviewers} selectedId={selectedId} onToggle={onToggle} />
-          <ClosedApplicants applicants={closed} selectedId={selectedId} onToggle={onToggle} />
-          {selected && <ApplicantDetail applicant={selected} />}
+          <StageBoard columns={columns} selectedId={selectedId} onToggle={onToggle} />
+          <ClosedApplicants cards={closed} selectedId={selectedId} onToggle={onToggle} />
+          {detail && <ApplicantDetail detail={detail} />}
         </>
       )}
     </>

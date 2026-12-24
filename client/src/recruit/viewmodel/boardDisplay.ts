@@ -1,0 +1,132 @@
+import {
+  cardDaysText,
+  daysLabel,
+  isClosedPosting,
+  overdueText,
+  postingCounts,
+  roundText,
+  salaryText,
+  STAGE_LABELS,
+  toColumns,
+  waitingFor,
+} from '../model/board.ts'
+import type { Applicant, PostingListItem } from '../model/postingApi.ts'
+
+/** 화면에 그대로 보여줄 값을 만드는 순수 함수들. */
+
+/** 공고 줄. */
+export interface PostingRow {
+  posting_id: string
+  title: string
+  status: string
+  statusKind: 'open' | 'closed' | 'other'
+  link: string | null
+  can_view_applicants: boolean
+  /** 단계별 인원 수. 받지 못한 공고는 비어 있다. */
+  counts: ReturnType<typeof postingCounts>
+  /** 오래 멈춘 카드가 없으면 null. */
+  overdue: string | null
+}
+
+/** 지원자 카드. */
+export interface Card {
+  applicant_id: number
+  name: string
+  round: string | null
+  /** 여러 단계를 묶은 칸에서만 있다. */
+  stageLabel: string | null
+  daysText: string
+  /** 기다리는 사람. 없으면 셋째 줄을 보여주지 않는다. */
+  waiting: string | null
+  overdue: boolean
+}
+
+export interface Column {
+  stage: Applicant['stage']
+  label: string
+  description: string
+  cards: Card[]
+}
+
+/** 상세 패널의 한 항목. value가 비어 있으면 "없음"으로 보여준다. */
+export interface DetailItem {
+  label: string
+  value: string | null
+  /** value가 새 탭에서 여는 주소인지. */
+  isLink?: boolean
+}
+
+export interface Detail {
+  name: string
+  /** 단계와 차수. */
+  stageText: string
+  items: DetailItem[]
+}
+
+function statusKind(status: string): PostingRow['statusKind'] {
+  if (isClosedPosting(status)) return 'closed'
+  return status.normalize('NFC').trim() === '진행' ? 'open' : 'other'
+}
+
+export function toPostingRow(posting: PostingListItem): PostingRow {
+  const { posting_id, title, status, link, can_view_applicants } = posting
+  return {
+    posting_id,
+    title,
+    status,
+    statusKind: statusKind(status),
+    link,
+    can_view_applicants,
+    counts: postingCounts(posting.stage_counts),
+    overdue: overdueText(posting.overdue_count),
+  }
+}
+
+function toCard(applicant: Applicant, waiting: string | null, stageLabel: string | null): Card {
+  return {
+    applicant_id: applicant.applicant_id,
+    name: applicant.name,
+    round: roundText(applicant),
+    stageLabel,
+    daysText: cardDaysText(applicant),
+    waiting,
+    overdue: applicant.is_overdue ?? false,
+  }
+}
+
+/** 6칸과 각 칸의 카드. */
+export function toCardColumns(applicants: Applicant[], interviewers: string[]): Column[] {
+  return toColumns(applicants).map(({ stage, label, description, applicants: inStage }) => ({
+    stage,
+    label,
+    description,
+    cards: inStage.map((applicant) => toCard(applicant, waitingFor(applicant, interviewers), null)),
+  }))
+}
+
+/** 보류와 불합격 카드. 어느 쪽인지 표시한다. */
+export function toClosedCard(applicant: Applicant): Card {
+  return toCard(applicant, null, STAGE_LABELS[applicant.stage])
+}
+
+/** 상세 패널. 응답에 없는 값은 항목을 만들지 않는다. */
+export function toDetail(applicant: Applicant): Detail {
+  const { days_in_stage, desired_salary, memo, email } = applicant
+  const round = roundText(applicant)
+  const items: DetailItem[] = []
+  if (days_in_stage !== undefined) {
+    items.push({ label: '며칠째', value: days_in_stage === null ? null : daysLabel(days_in_stage) })
+  }
+  if (email !== undefined) items.push({ label: '이메일', value: email })
+  items.push(
+    { label: '지원일', value: applicant.applied_on },
+    { label: '경력 요약', value: applicant.career_summary },
+    { label: '이력서', value: applicant.resume_link, isLink: true },
+    { label: '포트폴리오', value: applicant.portfolio_link, isLink: true },
+  )
+  if (desired_salary !== undefined) items.push({ label: '희망 연봉', value: salaryText(desired_salary) })
+  if (memo !== undefined) items.push({ label: '메모', value: memo })
+
+  const stage = STAGE_LABELS[applicant.stage]
+  return { name: applicant.name, stageText: round ? `${stage} · ${round}` : stage, items }
+}

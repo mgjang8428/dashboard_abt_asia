@@ -15,7 +15,7 @@ function RecruitPage() {
     bodyOpen,
     bodyState,
     bodyError,
-    bodyHtml,
+    bodySrcDoc,
     retryBody,
     toggleBody,
     boardState,
@@ -23,8 +23,9 @@ function RecruitPage() {
     board,
     columns,
     closed,
+    names,
     selectedId,
-    selected,
+    detail,
     refresh,
     retryBoard,
     togglePosting,
@@ -73,7 +74,7 @@ function RecruitPage() {
               bodyOpen={bodyOpen}
               bodyState={bodyState}
               bodyError={bodyError}
-              bodyHtml={bodyHtml}
+              bodySrcDoc={bodySrcDoc}
               onRetryBody={retryBody}
               onToggleBody={toggleBody}
               boardState={boardState}
@@ -81,8 +82,9 @@ function RecruitPage() {
               board={board}
               columns={columns}
               closed={closed}
+              names={names}
               selectedId={selectedId}
-              selected={selected}
+              detail={detail}
               onRetry={retryBoard}
               onToggle={toggleApplicant}
             />

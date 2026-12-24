@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
 import type { NewApplicant } from '../model/applicantApi.ts'
-import { closedApplicants, isClosedPosting, toColumns } from '../model/board.ts'
+import { closedApplicants, isClosedPosting } from '../model/board.ts'
+import { toSrcDoc } from '../model/postingBody.ts'
+import { toCardColumns, toClosedCard, toDetail, toPostingRow } from './boardDisplay.ts'
 import { useRecruitStore } from './recruitStore.ts'
 
 /** 채용 공고 화면의 상태와 동작. 화면을 열면 불러오고, 떠나면 지원자 정보를 지운다. */
@@ -25,12 +27,16 @@ export function useRecruitPage() {
     return () => useRecruitStore.getState().leave()
   }, [])
 
-  const expanded = postings.find((posting) => posting.posting_id === expandedId)
+  const rows = postings.map(toPostingRow)
+  const expanded = rows.find((posting) => posting.posting_id === expandedId)
+  const selected = board?.applicants.find((applicant) => applicant.applicant_id === selectedId)
+  /** 본문을 받기 전에는 null, 비어 있으면 빈 문자열. */
+  const bodySrcDoc = bodyHtml === null ? null : bodyHtml.trim() === '' ? '' : toSrcDoc(bodyHtml)
 
   return {
     listState,
     listError,
-    postings,
+    postings: rows,
     /** 지원자를 볼 수 있는 공고가 하나라도 있는지. */
     canViewAny: postings.some((posting) => posting.can_view_applicants),
     expandedId,
@@ -40,14 +46,15 @@ export function useRecruitPage() {
     bodyOpen,
     bodyState,
     bodyError,
-    bodyHtml,
+    bodySrcDoc,
     boardState,
     boardError,
     board,
-    columns: board ? toColumns(board.applicants) : [],
-    closed: board ? closedApplicants(board.applicants) : [],
+    columns: board ? toCardColumns(board.applicants, board.interviewers) : [],
+    closed: board ? closedApplicants(board.applicants).map(toClosedCard) : [],
+    names: board ? board.applicants.map(({ name }) => name) : [],
     selectedId,
-    selected: board?.applicants.find((applicant) => applicant.applicant_id === selectedId),
+    detail: selected ? toDetail(selected) : null,
     refresh: () => void useRecruitStore.getState().open(),
     retryBoard: () => void useRecruitStore.getState().loadBoard(),
     retryBody: () => void useRecruitStore.getState().loadBody(),
