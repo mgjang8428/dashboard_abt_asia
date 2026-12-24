@@ -3,10 +3,6 @@ import type { ApplicantResult, BoardResult, PostingSummaryResult, StageCountsRes
 import type { PostingResult } from '../../domain/posting/dto/postingDto.ts'
 import type { ApiRequest } from '../types.ts'
 
-export interface BoardRequest {
-    posting_id: string
-}
-
 export interface PostingResponse {
     posting_id: string
     title: string
@@ -57,13 +53,13 @@ export interface BoardResponse {
     excluded_count?: number
 }
 
-export function parseBoardRequest(request: ApiRequest): BoardRequest {
-    return { posting_id: requirePostingId(request) }
-}
-
-/** 본문을 볼 공고의 공고_id. */
-export function parsePostingBodyRequest(request: ApiRequest): string {
-    return requirePostingId(request)
+/** 보드나 본문을 볼 공고의 공고_id. */
+export function parsePostingIdRequest({ params }: ApiRequest): string {
+    const posting_id: unknown = params?.posting_id
+    if (typeof posting_id !== 'string' || posting_id === '') {
+        throw new DomainError('posting_id이(가) 올바르지 않습니다')
+    }
+    return posting_id
 }
 
 export function toPostingListResponse(postings: PostingSummaryResult[]): PostingListResponse {
@@ -85,14 +81,6 @@ export function toBoardResponse({ posting, interviewers, applicants, excluded_co
         applicants: applicants.map(toApplicantResponse),
         ...(excluded_count !== undefined && { excluded_count }),
     }
-}
-
-function requirePostingId({ params }: ApiRequest): string {
-    const posting_id: unknown = params?.posting_id
-    if (typeof posting_id !== 'string' || posting_id === '') {
-        throw new DomainError('posting_id이(가) 올바르지 않습니다')
-    }
-    return posting_id
 }
 
 function toPostingResponse({ posting_id, title, status, link }: PostingResult): PostingResponse {
