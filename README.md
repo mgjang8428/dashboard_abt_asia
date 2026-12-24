@@ -93,14 +93,14 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
 |---|---|
 | `main` | 운영 기준 |
 | `develop` | 개발 기준. PR이 합쳐지면 develop 웹앱에 자동 배포 |
-| `feature/<작업 이름>` | 개인 작업 (예: `feature/project-list`). push하면 feature 웹앱에 자동 배포 |
+| `feature/[이름]/[기능명]` | 개인 작업 (예: `feature/jmg/project-list`). `[이름]`은 `jmg`, `kjw`, `pjh`, `yys` 중 자기 것. push하면 feature 웹앱에 자동 배포 |
 
 1. 최신 `develop`에서 새 브랜치를 만듭니다.
 
    ```bash
    git switch develop
    git pull
-   git switch -c feature/<작업 이름>
+   git switch -c feature/[이름]/[기능명]
    ```
 
 2. 작업한 뒤 코드 검사와 빌드가 성공하는지 확인하고 커밋합니다.
@@ -116,7 +116,7 @@ GAS에서 직접 확인하려면 필요합니다. 업로드하면 대상 프로�
 3. 브랜치를 push합니다.
 
    ```bash
-   git push -u origin feature/<작업 이름>
+   git push -u origin feature/[이름]/[기능명]
    ```
 
 4. GitHub에서 PR을 만듭니다. 합칠 대상(base)은 **`develop`** 으로 선택합니다.
