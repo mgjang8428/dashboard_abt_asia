@@ -75,7 +75,8 @@ describe('postingController', () => {
                     [2, ['P-1'], [['P-1', true], ['P-2', false]]],
                     [3, ['P-1'], [['P-1', true]]],
                     [3, [], []],
-                    [4, ['P-1'], [['P-1', false], ['P-2', false]]],
+                    [4, ['P-1'], [['P-1', true], ['P-2', false]]],
+                    [4, [], [['P-1', false], ['P-2', false]]],
                 ]
                 for (const [roleId, invitedTo, expected] of cases) {
                     const response = getPostings(login(roleId, invitedTo))
@@ -194,15 +195,12 @@ describe('postingController', () => {
                 }
             })
 
-            it.each([
-                ['일반', 4],
-                ['모르는 권한', 99],
-            ])('%s은 초대가 있어도, 공고가 없어도 403이다', (_name, roleId) => {
+            it('모르는 권한은 초대가 있어도, 공고가 없어도 403이다', () => {
                 // 권한 탭에 없는 번호는 계정을 만든 뒤 시트에서 바꾼다
                 const token = login(4, ['P-1'])
                 const { accountSheet } = container.cradle
                 const { record } = accountSheet.read().rows.at(-1)!
-                accountSheet.update('계정_id', { ...record, 권한_id: String(roleId) })
+                accountSheet.update('계정_id', { ...record, 권한_id: '99' })
 
                 expect(getBoard(token, 'P-1')).toEqual(FORBIDDEN)
                 expect(getBoard(token, 'P-없음')).toEqual(FORBIDDEN)
@@ -400,12 +398,14 @@ describe('postingController', () => {
             addApplicant('P-2', '서류접수', 3)
             const base = ['posting_id', 'title', 'status', 'link', 'can_view_applicants']
 
-            for (const posting of list(login(4, ['P-1']))) {
+            for (const posting of list(login(4))) {
                 expect(Object.keys(posting)).toEqual(base)
             }
-            const [invited, notInvited] = list(login(2, ['P-1']))
-            expect(Object.keys(invited)).toEqual([...base, 'stage_counts', 'overdue_count'])
-            expect(Object.keys(notInvited)).toEqual(base)
+            for (const roleId of [2, 4]) {
+                const [invited, notInvited] = list(login(roleId, ['P-1']))
+                expect(Object.keys(invited)).toEqual([...base, 'stage_counts', 'overdue_count'])
+                expect(Object.keys(notInvited)).toEqual(base)
+            }
             for (const token of [login(1), login(3, ['P-1', 'P-2'])]) {
                 for (const posting of list(token)) {
                     expect(Object.keys(posting)).toEqual([...base, 'stage_counts', 'overdue_count'])
@@ -453,7 +453,7 @@ describe('postingController', () => {
             addPosting('P-2', '진행', 2)
             addPosting('P-3', '진행', 3)
             const hidden = addApplicant('P-1', '서류접수', 0)
-            const tokens = [login(2, ['P-3']), login(4, ['P-1'])]
+            const tokens = [login(2, ['P-3']), login(4, ['P-3'])]
             const before = tokens.map(list)
 
             changeStageChangedAt(hidden, 30)
@@ -494,7 +494,7 @@ describe('postingController', () => {
                 expect(read).toHaveBeenCalledTimes(1)
             }
             read.mockClear()
-            for (const token of [login(2), login(3), login(4, ['P-1'])]) {
+            for (const token of [login(2), login(3), login(4)]) {
                 list(token)
             }
             expect(read).not.toHaveBeenCalled()

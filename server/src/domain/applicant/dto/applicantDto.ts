@@ -1,4 +1,4 @@
-import type { ViewScope } from '../../invitation/dto/invitationDto.ts'
+import type { InterviewerResult, ViewScope } from '../../invitation/dto/invitationDto.ts'
 import type { PostingResult } from '../../posting/dto/postingDto.ts'
 import type { Applicant, ApplicantProfile, ApplicantStage, BoardStage } from '../entity/applicant.ts'
 
@@ -48,6 +48,8 @@ export interface ApplicantResult {
 export interface BoardResult {
     posting: PostingResult
     interviewers: string[]
+    /** interviewers와 같은 사람, 같은 순서. 전부 볼 수 있는 사람에게만 담는다. */
+    invitations?: InterviewerResult[]
     applicants: ApplicantResult[]
     /** 단계를 알 수 없어 뺀 인원 수. 전부 볼 수 있는 사람에게만 담는다. */
     excluded_count?: number

@@ -16,7 +16,10 @@ describe('invitationService', () => {
         insertInvitation(cradle, 'P-1', canceled, '2026-12-20T00:00:00+09:00')
         insertInvitation(cradle, 'P-2', other)
 
-        expect(cradle.invitationService.findInterviewerNames('P-1')).toEqual(['면접관A', '면접관B'])
+        expect(cradle.invitationService.findInterviewers('P-1')).toEqual([
+            { invitation_id: 1, name: '면접관A', team: '', part: '' },
+            { invitation_id: 2, name: '면접관B', team: '', part: '' },
+        ])
     })
 
     it('공고마다 볼 수 있는 범위를 요청한 순서대로 돌려주고, 초대를 바꾸면 바로 적용한다', () => {

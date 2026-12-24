@@ -32,7 +32,7 @@ export class InvitationMapper {
     /** 초대를 시트 행으로 바꾼다. */
     toRecord(invitation: Invitation): SheetRecord {
         return {
-            [INVITATION_COLUMNS.invitation_id]: String(invitation.invitation_id),
+            [INVITATION_COLUMNS.invitation_id]: invitation.invitation_id === null ? '' : String(invitation.invitation_id),
             [INVITATION_COLUMNS.posting_id]: invitation.posting_id,
             [INVITATION_COLUMNS.participant_id]: String(invitation.participant_id),
             [INVITATION_COLUMNS.inviter_id]: String(invitation.inviter_id),

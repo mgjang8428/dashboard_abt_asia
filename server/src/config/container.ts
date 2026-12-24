@@ -31,6 +31,7 @@ import { PostingService } from '../domain/posting/service/postingService.ts'
 import { InvitationRepository } from '../domain/invitation/repository/invitationRepository.ts'
 import { INVITATION_HEADERS, InvitationMapper } from '../domain/invitation/repository/mapper/invitationMapper.ts'
 import { InvitationService } from '../domain/invitation/service/invitationService.ts'
+import { InterviewerService } from '../domain/invitation/service/interviewerService.ts'
 import { ApplicantRepository } from '../domain/applicant/repository/applicantRepository.ts'
 import { APPLICANT_HEADERS, ApplicantMapper } from '../domain/applicant/repository/mapper/applicantMapper.ts'
 import { ApplicantService } from '../domain/applicant/service/applicantService.ts'
@@ -78,6 +79,7 @@ export interface Cradle {
     invitationMapper: InvitationMapper
     invitationRepository: InvitationRepository
     invitationService: InvitationService
+    interviewerService: InterviewerService
     applicantSheet: SheetClient
     applicantMapper: ApplicantMapper
     applicantRepository: ApplicantRepository
@@ -129,6 +131,7 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         invitationMapper: asClass(InvitationMapper).singleton(),
         invitationRepository: asClass(InvitationRepository).singleton(),
         invitationService: asClass(InvitationService).singleton(),
+        interviewerService: asClass(InterviewerService).singleton(),
         applicantSheet: asFunction(() => new GoogleSheetClient('지원자', APPLICANT_HEADERS)).singleton(),
         applicantMapper: asClass(ApplicantMapper).singleton(),
         applicantRepository: asClass(ApplicantRepository).singleton(),

@@ -156,9 +156,11 @@ export class ApplicantService {
         const today = this.now()
         const applicants = this.applicantRepository.findByPostingId(posting_id)
         const staged = applicants.filter((applicant) => this.hasStage(applicant))
+        const invitations = this.invitationService.findInterviewers(posting_id)
         return {
             posting,
-            interviewers: this.invitationService.findInterviewerNames(posting_id),
+            interviewers: invitations.map(({ name }) => name),
+            ...(scope === 'FULL' && { invitations }),
             applicants: this.sortByWaiting(staged.map((applicant) => toApplicantResult(applicant, scope, today))),
             ...(scope === 'FULL' && { excluded_count: applicants.length - staged.length }),
         }
