@@ -1,10 +1,10 @@
-import UserManagePage from '../../admin/view/UserManagePage.tsx'
+import AdminPage from '../../admin/view/AdminPage.tsx'
 import logo from '../../images/logo.avif'
 import { useMainPage } from '../viewmodel/useMainPage.ts'
 
 /** 로그인하면 보이는 화면. 처음 화면의 메뉴와 내용은 아직 없다. */
 function MainPage() {
-  const { me, logout, page, goHome, openUsers } = useMainPage()
+  const { me, logout, page, goHome, openAdmin } = useMainPage()
 
   return (
     <>
@@ -21,8 +21,8 @@ function MainPage() {
           {me?.is_admin && (
             <button
               type="button"
-              onClick={openUsers}
-              aria-current={page === 'users' ? 'page' : undefined}
+              onClick={openAdmin}
+              aria-current={page === 'admin' ? 'page' : undefined}
               className="shrink-0 bg-transparent px-3 text-gray-700 hover:bg-gray-100 aria-[current=page]:bg-gray-100"
             >
               관리
@@ -48,7 +48,7 @@ function MainPage() {
           </button>
         </div>
       </header>
-      {page === 'users' && me?.is_admin && <UserManagePage />}
+      {page === 'admin' && me?.is_admin && <AdminPage />}
     </>
   )
 }

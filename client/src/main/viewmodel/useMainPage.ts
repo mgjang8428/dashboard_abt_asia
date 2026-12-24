@@ -5,13 +5,13 @@ import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
 export function useMainPage() {
   const me = useAuthStore((state) => state.me)
   const logout = useAuthStore((state) => state.logout)
-  const [page, setPage] = useState<'home' | 'users'>('home')
+  const [page, setPage] = useState<'home' | 'admin'>('home')
 
   return {
     me,
     logout,
     page,
     goHome: () => setPage('home'),
-    openUsers: () => setPage('users'),
+    openAdmin: () => setPage('admin'),
   }
 }
