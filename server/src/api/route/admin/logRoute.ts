@@ -5,4 +5,5 @@ export const logRoutes: Routes = {
     'GET /admin/logs/dates': logController.getDates,
     'GET /admin/logs': logController.getByDate,
     'DELETE /admin/logs': logController.remove,
+    'DELETE /admin/logs/all': logController.removeAll,
 }

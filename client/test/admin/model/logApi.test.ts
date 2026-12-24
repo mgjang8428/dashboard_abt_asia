@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteLogs, getLogDates, getLogs } from '../../../src/admin/model/logApi.ts'
+import { deleteAllLogs, deleteLogs, getLogDates, getLogs } from '../../../src/admin/model/logApi.ts'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
@@ -38,6 +38,18 @@ describe('logApi', () => {
     expect(callServer).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'DELETE', url: '/admin/logs', params: { date: '2026-12-24' } }),
     )
+  })
+
+  it('전체 삭제는 날짜 없이 따로 있는 주소로 보낸다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: null })
+
+    await expect(deleteAllLogs()).resolves.toBeUndefined()
+    expect(vi.mocked(callServer).mock.calls[0][0]).toStrictEqual({
+      method: 'DELETE',
+      url: '/admin/logs/all',
+      params: undefined,
+      token: 'a',
+    })
   })
 
   it('거부되면 서버의 안내를 담은 ApiError를 던진다', async () => {

@@ -16,3 +16,9 @@ export const remove: Handler = (request) => {
     container.cradle.systemLogService.deleteByDate(parseLogDateRequest(request))
     return { status: 200, data: null }
 }
+
+/** 모든 날짜의 로그를 지운다(시트에서 실제로 지움). */
+export const removeAll: Handler = () => {
+    container.cradle.systemLogService.deleteAll()
+    return { status: 200, data: null }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LogPage } from '../../../src/admin/model/logApi.ts'
-import { appendPage, pickDate, sumCounts } from '../../../src/admin/model/logList.ts'
+import { appendPage, deleteAllMessage, pickDate, sumCounts } from '../../../src/admin/model/logList.ts'
 
 const counts = { DEBUG: 1, INFO: 2, WARN: 3, ERROR: 4 }
 
@@ -15,6 +15,21 @@ const page = (message: string, values: Partial<LogPage> = {}): LogPage => ({
 describe('sumCounts', () => {
   it('모든 레벨의 건수를 더한다', () => {
     expect(sumCounts(counts)).toBe(10)
+  })
+})
+
+describe('deleteAllMessage', () => {
+  const warning = '로그가 있습니다. 모든 날짜의 로그를 지웁니다. 되돌릴 수 없습니다'
+
+  it('첫 날짜와 마지막 날짜, 로그가 있는 날짜의 개수를 알린다', () => {
+    // 중간에 빈 날이 있어도 목록에 있는 날짜만 센다
+    expect(deleteAllMessage(['2026-12-24', '2026-12-01', '2026-11-24'])).toBe(
+      `2026-11-24부터 2026-12-24까지 3일 치 ${warning}`,
+    )
+  })
+
+  it('날짜가 하루뿐이면 그 날짜만 알린다', () => {
+    expect(deleteAllMessage(['2026-12-24'])).toBe(`2026-12-24 하루 치 ${warning}`)
   })
 })
 

@@ -163,6 +163,35 @@ describe('systemLogService', () => {
         expect(logger.take()).toEqual([])
     })
 
+    it('모든 행을 잠금 안에서 지우고, 지운 기록이 오늘의 첫 행이 된다', () => {
+        cradle.logSheet.append({ 날짜: '2026-12-20', 순번: '1', 로그: '[]' })
+        cradle.logSheet.append({ 날짜: '', 순번: 'x', 로그: '메모' })
+        write('가')
+        const deleteAllRows = cradle.logSheet.deleteAllRows
+        const locked: boolean[] = []
+        vi.spyOn(cradle.logSheet, 'deleteAllRows').mockImplementation(() => {
+            locked.push((cradle.lock as FakeLock).locked)
+            return deleteAllRows()
+        })
+
+        service.deleteAll()
+        expect(rows()).toEqual([])
+        service.save('DELETE /admin/logs/all')
+
+        expect(locked).toEqual([true])
+        expect(index()).toEqual([['2026-12-24', '1', 1]])
+        expect(view('2026-12-24').logs).toEqual([{ time: '14:03:21', level: 'WARN', api: 'DELETE /admin/logs/all', message: '전체 로그 삭제' }])
+
+        // 이어서 생긴 로그는 같은 행에 덧붙는다
+        write('나')
+        expect(index()).toEqual([['2026-12-24', '1', 2]])
+    })
+
+    it('지울 행이 없으면 전체 삭제 기록도 남기지 않는다', () => {
+        service.deleteAll()
+        expect(logger.take()).toEqual([])
+    })
+
     /** 끝까지 이어서 불러온다. */
     function readAll(level: LogLevel | null) {
         const pages = [view('2026-12-24', level)]

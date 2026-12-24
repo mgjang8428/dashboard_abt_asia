@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import type { LogLevel } from '../model/logApi.ts'
-import { sumCounts } from '../model/logList.ts'
+import { deleteAllMessage, sumCounts } from '../model/logList.ts'
 import { createLogViewStore } from './logViewStore.ts'
 import type { Confirmation } from './useUserManage.ts'
 
@@ -38,6 +38,18 @@ export function useSystemLog() {
     })
   }
 
+  /** 전체 삭제는 경고 창으로 확인한다. */
+  function removeAll() {
+    if (dates.length === 0) return
+    setConfirmation({
+      title: '전체 로그 삭제',
+      message: deleteAllMessage(dates),
+      confirmLabel: '전체 삭제하기',
+      danger: true,
+      run: () => void store.getState().removeAll(),
+    })
+  }
+
   function confirm() {
     confirmation?.run()
     setConfirmation(null)
@@ -62,6 +74,7 @@ export function useSystemLog() {
     selectDate: (value: string) => void store.getState().selectDate(value),
     selectLevel: (value: LogLevel | null) => void store.getState().selectLevel(value),
     remove,
+    removeAll,
     confirmation,
     confirm,
     cancelConfirm: () => setConfirmation(null),

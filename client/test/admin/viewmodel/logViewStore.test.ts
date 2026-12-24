@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteLogs, getLogDates, getLogs, type LogPage } from '../../../src/admin/model/logApi.ts'
+import { deleteAllLogs, deleteLogs, getLogDates, getLogs, type LogPage } from '../../../src/admin/model/logApi.ts'
 import { createLogViewStore } from '../../../src/admin/viewmodel/logViewStore.ts'
 import { ApiError } from '../../../src/api/apiError.ts'
 
@@ -172,13 +172,13 @@ describe('logViewStore', () => {
 
     const removing = store.getState().remove('2026-12-23')
     await store.getState().remove('2026-12-23')
-    expect(store.getState().deleting).toBe(true)
+    expect(store.getState().deleting).toBe('date')
     slow.resolve()
     await removing
 
     expect(deleteLogs).toHaveBeenCalledTimes(1)
     expect(getLogDates).toHaveBeenCalledTimes(2)
-    expect(store.getState()).toMatchObject({ deleting: false, date: '2026-12-24' })
+    expect(store.getState()).toMatchObject({ deleting: null, date: '2026-12-24' })
     expect(getLogs).toHaveBeenLastCalledWith({ date: '2026-12-24', level: null, before: null })
   })
 
@@ -190,6 +190,58 @@ describe('logViewStore', () => {
 
     expect(getLogDates).toHaveBeenCalledTimes(1)
     expect(messages(store)).toEqual(['첫 쪽'])
-    expect(store.getState()).toMatchObject({ deleting: false, deleteError: '2026-12-24 로그: 지울 수 없습니다' })
+    expect(store.getState()).toMatchObject({ deleting: null, deleteError: '2026-12-24 로그: 지울 수 없습니다' })
+  })
+
+  it('전체 삭제는 다른 삭제와 겹쳐 보내지 않고, 성공하면 가장 최근 날짜를 연다', async () => {
+    const store = await opened()
+    vi.mocked(getLogs).mockResolvedValue(page('a'))
+    await store.getState().selectDate('2026-12-23')
+    const slow = deferred<void>()
+    vi.mocked(deleteAllLogs).mockReturnValueOnce(slow.promise)
+    vi.mocked(getLogDates).mockResolvedValue(['2026-12-24'])
+
+    const removing = store.getState().removeAll()
+    await store.getState().removeAll()
+    await store.getState().remove('2026-12-23')
+    expect(store.getState().deleting).toBe('all')
+    slow.resolve()
+    await removing
+
+    expect(deleteAllLogs).toHaveBeenCalledTimes(1)
+    expect(deleteLogs).not.toHaveBeenCalled()
+    expect(getLogDates).toHaveBeenCalledTimes(2)
+    expect(store.getState()).toMatchObject({ deleting: null, dates: ['2026-12-24'], date: '2026-12-24' })
+    expect(getLogs).toHaveBeenLastCalledWith({ date: '2026-12-24', level: null, before: null })
+  })
+
+  it('날짜를 지우는 동안에는 전체 삭제를 보내지 않는다', async () => {
+    const store = await opened()
+    vi.mocked(getLogs).mockResolvedValue(page('a'))
+    const slow = deferred<void>()
+    vi.mocked(deleteLogs).mockReturnValueOnce(slow.promise)
+
+    const removing = store.getState().remove('2026-12-24')
+    await store.getState().removeAll()
+    slow.resolve()
+    await removing
+
+    expect(deleteAllLogs).not.toHaveBeenCalled()
+  })
+
+  it('전체 삭제에 실패하면 보던 목록은 그대로 두고 이유를 알린다', async () => {
+    const store = await opened()
+    vi.mocked(deleteAllLogs).mockRejectedValueOnce(new ApiError(500, 'CODE', '서버 오류'))
+
+    await store.getState().removeAll()
+
+    expect(getLogDates).toHaveBeenCalledTimes(1)
+    expect(messages(store)).toEqual(['첫 쪽'])
+    expect(store.getState()).toMatchObject({
+      deleting: null,
+      dates: ['2026-12-24', '2026-12-23'],
+      date: '2026-12-24',
+      deleteError: '전체 로그: 서버 오류',
+    })
   })
 })

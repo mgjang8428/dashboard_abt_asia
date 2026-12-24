@@ -60,6 +60,11 @@ export class DailyLogRepository {
         return this.deleteRows(this.findIndexes(date))
     }
 
+    /** 날짜와 상관없이 모든 행을 시트에서 실제로 지우고, 지운 행 수를 반환한다. */
+    deleteAll(): number {
+        return this.logSheet.deleteAllRows()
+    }
+
     /** 이 날짜보다 오래된 행을 시트에서 실제로 지운다. 날짜 형식이 아닌 행은 남긴다. */
     deleteBefore(date: string): void {
         this.deleteRows(this.readIndexes().filter((index) => /^\d{4}-\d{2}-\d{2}$/.test(index.date) && index.date < date))

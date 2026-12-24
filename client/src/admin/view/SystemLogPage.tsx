@@ -13,6 +13,7 @@ const filters: { level: LogLevel | null; style: string; selected: string }[] = [
 ]
 
 const secondaryButton = 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+const dangerButton = 'border border-gray-300 bg-white text-red-700 hover:bg-red-50'
 
 function SystemLogPage() {
   const {
@@ -34,6 +35,7 @@ function SystemLogPage() {
     selectDate,
     selectLevel,
     remove,
+    removeAll,
     confirmation,
     confirm,
     cancelConfirm,
@@ -43,9 +45,24 @@ function SystemLogPage() {
     <main className="flex flex-col gap-4 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3>시스템 로그</h3>
-        <button type="button" onClick={refresh} disabled={deleting || datesState === 'loading'} className={secondaryButton}>
-          새로고침
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={deleting !== null || datesState === 'loading'}
+            className={secondaryButton}
+          >
+            새로고침
+          </button>
+          <button
+            type="button"
+            onClick={removeAll}
+            disabled={deleting !== null || datesState !== 'ready' || dates.length === 0}
+            className={dangerButton}
+          >
+            {deleting === 'all' ? '전체 삭제하는 중...' : '전체 로그 삭제'}
+          </button>
+        </div>
       </div>
 
       <p className="text-sm text-gray-500">일부 오류 로그는 GAS 실행 기록을 확인하여야 합니다.</p>
@@ -76,7 +93,7 @@ function SystemLogPage() {
                   <button
                     type="button"
                     onClick={() => selectDate(value)}
-                    disabled={deleting}
+                    disabled={deleting !== null}
                     aria-current={date === value ? 'true' : undefined}
                     className="w-full bg-transparent text-left text-gray-700 tabular-nums hover:bg-gray-100 aria-[current=true]:bg-gray-200 aria-[current=true]:font-semibold"
                   >
@@ -95,7 +112,7 @@ function SystemLogPage() {
                     key={filter.level ?? 'ALL'}
                     type="button"
                     onClick={() => selectLevel(filter.level)}
-                    disabled={deleting}
+                    disabled={deleting !== null}
                     aria-pressed={level === filter.level}
                     className={`rounded-full border px-4 py-1.5 ${
                       level === filter.level
@@ -110,10 +127,10 @@ function SystemLogPage() {
               <button
                 type="button"
                 onClick={remove}
-                disabled={deleting || total === null || datesState === 'loading'}
-                className="border border-gray-300 bg-white text-red-700 hover:bg-red-50"
+                disabled={deleting !== null || total === null || datesState === 'loading'}
+                className={dangerButton}
               >
-                {deleting ? '삭제하는 중...' : '이 날짜의 로그 삭제'}
+                {deleting === 'date' ? '삭제하는 중...' : '이 날짜의 로그 삭제'}
               </button>
             </div>
 
@@ -124,7 +141,7 @@ function SystemLogPage() {
                 <p role="alert" className="text-sm text-red-700">
                   로그를 불러오지 못했습니다
                 </p>
-                <button type="button" onClick={retryLogs} disabled={deleting}>
+                <button type="button" onClick={retryLogs} disabled={deleting !== null}>
                   다시 시도
                 </button>
               </div>
@@ -150,7 +167,7 @@ function SystemLogPage() {
                   <button
                     type="button"
                     onClick={loadMore}
-                    disabled={loadingMore || deleting}
+                    disabled={loadingMore || deleting !== null}
                     className={`self-center ${secondaryButton}`}
                   >
                     {loadingMore ? '불러오는 중...' : moreError ? '다시 시도' : '더 보기'}

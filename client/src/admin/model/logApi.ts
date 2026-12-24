@@ -48,3 +48,8 @@ export async function getLogs({ date, level, before }: LogQuery): Promise<LogPag
 export async function deleteLogs(date: string): Promise<void> {
   await api.delete('/admin/logs', { date })
 }
+
+/** 모든 날짜의 로그를 지운다. */
+export async function deleteAllLogs(): Promise<void> {
+  await api.delete('/admin/logs/all')
+}

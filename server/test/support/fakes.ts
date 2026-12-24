@@ -62,6 +62,7 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             const kept = records.filter((_, index) => !rowNumbers.includes(index + 2))
             records.splice(0, records.length, ...kept)
         },
+        deleteAllRows: () => records.splice(0).length,
     }
 }
 

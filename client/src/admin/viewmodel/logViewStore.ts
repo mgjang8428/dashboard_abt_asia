@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import { ApiError } from '../../api/apiError.ts'
-import { deleteLogs, getLogDates, getLogs, type LogLevel, type LogPage } from '../model/logApi.ts'
+import { deleteAllLogs, deleteLogs, getLogDates, getLogs, type LogLevel, type LogPage } from '../model/logApi.ts'
 import { appendPage, pickDate } from '../model/logList.ts'
 
 type LoadState = 'loading' | 'error' | 'ready'
@@ -18,7 +18,8 @@ export interface LogViewState {
   counts: LogPage['counts'] | null
   loadingMore: boolean
   moreError: string | null
-  deleting: boolean
+  /** 진행 중인 삭제. 'date'는 날짜 하나, 'all'은 전체. 없으면 null. */
+  deleting: 'date' | 'all' | null
   deleteError: string | null
   /** 날짜 목록과 고른 날짜의 로그를 불러온다. 새로고침에도 쓴다. */
   load: () => Promise<void>
@@ -28,6 +29,7 @@ export interface LogViewState {
   selectDate: (date: string) => Promise<void>
   selectLevel: (level: LogLevel | null) => Promise<void>
   remove: (date: string) => Promise<void>
+  removeAll: () => Promise<void>
 }
 
 function reason(error: unknown, fallback: string): string {
@@ -40,7 +42,7 @@ export function createLogViewStore() {
   let datesRequest = 0
   let logsRequest = 0
 
-  return createStore<LogViewState>()((set, get) => ({
+  const store = createStore<LogViewState>()((set, get) => ({
     dates: [],
     datesState: 'loading',
     date: null,
@@ -50,7 +52,7 @@ export function createLogViewStore() {
     counts: null,
     loadingMore: false,
     moreError: null,
-    deleting: false,
+    deleting: null,
     deleteError: null,
 
     async load() {
@@ -116,18 +118,29 @@ export function createLogViewStore() {
     },
 
     async remove(date) {
-      if (get().deleting) return
-      set({ deleting: true, deleteError: null })
-      try {
-        await deleteLogs(date)
-      } catch (error) {
-        console.error(error)
-        set({ deleting: false, deleteError: `${date} 로그: ${reason(error, '삭제하지 못했습니다. 다시 시도해 주세요')}` })
-        return
-      }
-      // 고른 날짜를 비워 가장 최근 날짜를 연다
-      set({ deleting: false, date: null, counts: null })
-      await get().load()
+      await runDelete('date', `${date} 로그`, () => deleteLogs(date))
+    },
+
+    async removeAll() {
+      await runDelete('all', '전체 로그', deleteAllLogs)
     },
   }))
+
+  /** 삭제를 한 번에 하나만 보낸다. 성공하면 다시 불러오고, 실패하면 보던 화면을 둔다. */
+  async function runDelete(kind: 'date' | 'all', target: string, request: () => Promise<void>) {
+    if (store.getState().deleting) return
+    store.setState({ deleting: kind, deleteError: null })
+    try {
+      await request()
+    } catch (error) {
+      console.error(error)
+      store.setState({ deleting: null, deleteError: `${target}: ${reason(error, '삭제하지 못했습니다. 다시 시도해 주세요')}` })
+      return
+    }
+    // 고른 날짜를 비워 가장 최근 날짜를 연다
+    store.setState({ deleting: null, date: null, counts: null })
+    await store.getState().load()
+  }
+
+  return store
 }

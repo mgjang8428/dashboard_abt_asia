@@ -30,6 +30,8 @@ export interface SheetClient {
     delete(keyColumn: string, keys: readonly string[]): void
     /** 행 번호로 시트에서 실제로 지운다. */
     deleteRows(rowNumbers: readonly number[]): void
+    /** 헤더만 남기고 아래의 모든 행을 시트에서 실제로 지운 뒤, 지운 행 수를 반환한다. */
+    deleteAllRows(): number
 }
 
 /** SpreadsheetApp으로 실제 스프레드시트를 읽고 쓰는 SheetClient. */
@@ -102,6 +104,23 @@ export class GoogleSheetClient implements SheetClient {
 
     deleteRows(rowNumbers: readonly number[]): void {
         this.removeRows(this.openSheet(this.sheetName), rowNumbers)
+    }
+
+    deleteAllRows(): number {
+        const sheet = this.openSheet(this.sheetName)
+        // 필요한 헤더가 없으면 여기서 에러가 나서 지우지 않는다
+        this.readHeaders(sheet)
+        const lastRow = sheet.getLastRow()
+        const count = lastRow - 1
+        if (count <= 0) {
+            return 0
+        }
+        // 고정되지 않은 행을 모두 지우면 에러가 나므로, 빈 행이 없으면 하나 만든다
+        if (sheet.getMaxRows() === lastRow) {
+            sheet.insertRowsAfter(lastRow, 1)
+        }
+        sheet.deleteRows(2, count)
+        return count
     }
 
     /** 행을 지우면 아래 행이 올라오므로 아래에서부터 지운다. */

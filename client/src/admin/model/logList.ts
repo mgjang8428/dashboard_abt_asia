@@ -5,6 +5,15 @@ export function sumCounts(counts: LogPage['counts']): number {
   return LOG_LEVELS.reduce((total, level) => total + counts[level], 0)
 }
 
+/** 전체 삭제 전에 보여줄 경고. dates는 최신순이고 비어 있지 않다. */
+export function deleteAllMessage(dates: string[]): string {
+  const range =
+    dates.length === 1
+      ? `${dates[0]} 하루 치`
+      : `${dates[dates.length - 1]}부터 ${dates[0]}까지 ${dates.length}일 치`
+  return `${range} 로그가 있습니다. 모든 날짜의 로그를 지웁니다. 되돌릴 수 없습니다`
+}
+
 /** 이어서 받은 로그를 뒤에 붙인다. 앞에서 읽을 수 없는 셀이 있었으면 계속 알린다. */
 export function appendPage(shown: LogPage, next: LogPage): LogPage {
   return {

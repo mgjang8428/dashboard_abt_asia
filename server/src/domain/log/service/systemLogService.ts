@@ -87,6 +87,13 @@ export class SystemLogService {
         }
     }
 
+    /** 모든 로그를 시트에서 실제로 지운다. 지울 행이 없으면 아무것도 남기지 않는다. */
+    deleteAll(): void {
+        if (this.lock.run(() => this.dailyLogRepository.deleteAll()) > 0) {
+            this.logger.warn('전체 로그 삭제')
+        }
+    }
+
     /** 설정에서 끈 레벨을 뺀다. WARN과 ERROR는 항상 남긴다. */
     private filterBySetting(records: LogRecord[]): LogRecord[] {
         if (records.every(({ level }) => level === 'WARN' || level === 'ERROR')) {

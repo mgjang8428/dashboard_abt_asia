@@ -48,6 +48,16 @@ describe('logController', () => {
             .toMatchObject({ logs: [{ level: 'WARN', api: 'DELETE /admin/logs', message: `로그 삭제: ${date}` }] })
     })
 
+    it('전체를 지우면 지운 기록만 남는다', () => {
+        cradle.logSheet.append({ 날짜: '', 순번: '1', 로그: '메모' })
+        expect(send('DELETE', '/admin/logs/all')).toEqual({ status: 200, data: null })
+        expect(cradle.logSheet.read().rows).toHaveLength(1)
+        const [today, ...others] = send('GET', '/admin/logs/dates').data as string[]
+        expect(others).toEqual([])
+        expect(send('GET', '/admin/logs', { date: today }).data)
+            .toMatchObject({ logs: [{ level: 'WARN', api: 'DELETE /admin/logs/all', message: '전체 로그 삭제' }] })
+    })
+
     it.each([undefined, '', '2026-12', '2026-02-30', '2026-13-01', ' 2026-12-20', '2026-12-20\n'])('날짜가 잘못되면(%j) 400이고 지우지 않는다', (value) => {
         const params = value === undefined ? undefined : { date: value }
         expect(send('GET', '/admin/logs', params).status).toBe(400)
@@ -61,6 +71,7 @@ describe('logController', () => {
         expect(send('GET', '/admin/logs/dates').status).toBe(status)
         expect(send('GET', '/admin/logs', { date }).status).toBe(status)
         expect(send('DELETE', '/admin/logs', { date }).status).toBe(status)
+        expect(send('DELETE', '/admin/logs/all').status).toBe(status)
         // 403은 오늘 날짜에 WARN이 생기므로, 지우려던 날짜의 행이 그대로인지 본다
         expect(cradle.logSheet.read().rows.filter(({ record }) => record.날짜 === date)).toEqual(before)
     })
