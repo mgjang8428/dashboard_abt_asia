@@ -1,9 +1,9 @@
-name: Deploy to Apps Script (Feature)
+name: Deploy to Apps Script (Feature - jmg)
 
 on:
   push:
     branches:
-      - feature/**
+      - feature/jmg/**
 jobs:
   deploy:
     runs-on: ubuntu-latest

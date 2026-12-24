@@ -4,13 +4,17 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 
 ## 작업 규칙
 
-- **세션을 시작하면 `docs/progress.md`를 먼저 읽는다.** 지금 하던 작업, 사용자 확인을 기다리는 것, 다음 할 일이 있다. 작업 단위가 끝나거나 상태가 바뀌면 이 파일을 갱신한다.
+- **세션을 시작하면 `docs/progress.md`와 작업자의 `docs/progress/[이름].md`를 먼저 읽는다.** 지금 하던 작업, 사용자 확인을 기다리는 것, 다음 할 일이 있다. 작업 단위가 끝나거나 상태가 바뀌면 두 파일을 함께 갱신한다.
 - **새 라이브러리는 임의로 추가하지 않는다.** `npm install`로 의존성(dependencies, devDependencies 모두)을 추가하거나 버전을 바꾸기 전에 무엇을, 왜 추가하는지 사용자에게 설명하고 확인을 받는다. 기존 라이브러리나 표준 API로 해결할 수 있으면 그쪽을 먼저 쓴다.
 - **작업량이 많으면 한 번에 다 하지 않는다.** 먼저 작업을 단계로 나눠 무엇을 어떤 순서로 할지 사용자에게 알리고, 한 단계씩 진행한다. 각 단계가 끝나면 결과를 공유하고 다음 단계로 넘어간다.
 - **push는 곧 배포다.** 원격 저장소로 push하면 GitHub Actions가 빌드해서 GAS에 자동 배포한다. 사용자가 요청하지 않으면 push하지 않는다.
-  - `feature/**` 브랜치 push → `feature` environment 웹앱에 배포 (`.github/workflows/deploy-feature.yml`)
+  - `feature/jmg/**` 브랜치 push → `feature` environment 웹앱에 배포 (`.github/workflows/deploy-feature-jmg.yml`). 다른 사람은 자기 배포 설정(`deploy-feature-[이름].yml`)을 추가해야 배포된다
   - `develop` 브랜치 push → `develop` environment 웹앱에 배포 (`.github/workflows/deploy-develop.yml`)
-  - `main`, `develop`에는 직접 push하지 않고 PR로 합친다. PR의 base는 `develop`이다.
+- **`develop`에는 PR로만 합친다.** `main`, `develop`에서 직접 커밋하거나 push하지 않는다. GitHub 설정이 허용하더라도 하지 않는다. PR의 base는 `develop`이고, 사용자가 요청할 때만 만들고 합친다.
+- **기능 개발은 브랜치를 만들고 시작한다.** 이름은 `feature/[이름]/[기능명]`이다(예: `feature/jmg/project-list`).
+  - 파일을 고치기 전에 지금 브랜치를 확인한다. 그 기능의 브랜치가 아니면 최신 `develop`에서 새로 만든다.
+  - 브랜치를 만들기 전에 `AskUserQuestion`으로 `[이름]`을 고르게 한다. 선택지는 `jmg`, `kjw`, `pjh`, `yys` 네 개를 이 순서로 보여준다. git 사용자 이름이나 이전 브랜치를 보고 짐작하지 않는다.
+  - `[기능명]`은 명세 파일 이름에서 번호를 뺀 것이다. 명세가 없으면 제안하고 확인을 받는다.
 - 브랜치 이름과 커밋 메시지는 `docs/git-convention.md`를 따른다.
 - push 전에 아래가 모두 성공하는지 확인한다. client 빌드가 `dist/`를 비우므로 **client를 먼저** 빌드한다.
 
@@ -25,6 +29,23 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 - 테스트는 Spring처럼 `server/test/`, `client/test/`에 각각의 `src/`와 같은 폴더 구조로 둔다. (예: `src/domain/account/service/accountService.ts` → `test/domain/account/service/accountService.test.ts`)
 - Node 버전은 Volta로 고정되어 있다(루트 `package.json`). `volta pin`을 실행하지 않는다.
 - 들여쓰기: client는 2칸, server는 4칸. 세미콜론은 쓰지 않는다.
+
+## 팀 작업
+
+여러 명이 각자의 브랜치, GAS 프로젝트, 정제 시트로 작업하고 `develop`에서 합친다.
+
+- **작업자 확인**: 세션을 시작하면 지금 브랜치 `feature/[이름]/...`에서 작업자를 확인한다. `develop`처럼 이름이 없는 브랜치에서 작업자를 알아야 하면 선택지로 묻는다.
+- **`docs/`는 함께 관리한다.** 누구나 고칠 수 있다. 다른 사람이 쓴 내용은 필요한 부분만 고치고, 충돌이 나면 한쪽을 버리지 않고 두 내용을 모두 살린다.
+- **완료된 명세를 바꿀 때는 한 번 더 확인한다.** 상태가 `구현 완료`인 명세를 고쳐야 하면 무엇을 왜 바꾸는지, 어떤 기능에 영향이 있는지 먼저 보여주고 확인을 받는다. 다른 작업을 승인받았더라도 따로 확인받고, 변경 이력에 남긴다.
+- **나눠서 관리할 문서는 main 문서와 이니셜 문서로 나눈다.** `docs/[문서].md`(main)에는 팀 전체가 알아야 하는 것을 계속 갱신하고, 각자의 세부 내용은 `docs/[문서]/[이름].md`에 적는다. 이니셜 문서는 그 사람 것만 고친다. 두 문서가 다르면 main 문서를 기준으로 맞춘다. 지금은 작업 현황(`progress`)만 이렇게 나눈다. 다른 문서를 나눠야 하면 제안하고 확인을 받는다.
+- **작업 현황**: `docs/progress.md`에서는 "지금 하는 작업" 표의 자기 줄과 함께 할 일을, `docs/progress/[이름].md`에서는 세부 진행 상황을 고친다.
+- **배포**: `feature/[이름]/...`를 push하면 그 사람의 GAS에 배포되고, 그 사람의 시트를 쓴다. 다른 사람의 브랜치에 push하거나 다른 사람의 GAS, 시트, 배포 설정을 고치지 않는다.
+- **명세 승인**: 그 기능의 작업자가 승인한다. `develop`에 합칠 때 PR에서 다시 확인한다.
+- **명세 번호**: 새 명세를 만들기 전에 `git fetch`하고, `develop`과 모든 원격 브랜치에서 쓰인 가장 큰 번호 + 1을 쓴다. 그래도 겹치면 나중에 합치는 쪽이 번호를 바꾼다.
+- **시트 구조 변경**: 탭이나 열을 추가·변경·삭제하면 `docs/sheet-changes.md`에 적는다. `develop`을 받아 새 항목이 있으면 자기 시트에 반영할 것을 사용자에게 알린다.
+- **함께 쓰는 코드**: `common/`, `config/`, 필터, 로그인, 권한 코드를 바꿔야 하면 이유와 영향을 먼저 설명하고 확인을 받는다. PR에도 적는다.
+- **develop 반영**: 작업을 시작할 때와 PR을 만들기 전에 최신 `develop`을 반영하고 전체 검사를 다시 한다.
+- **PR**: `.github/pull_request_template.md`의 항목을 채운다. 해당하는 것이 없으면 `없음`이라고 적는다.
 
 ## 개발 방식: SDD (Spec-Driven Development)
 
@@ -71,7 +92,9 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 | `docs/specs/<번호>_<작업>.md` | 기능 명세 | 기능을 추가하거나 동작을 바꿀 때 |
 | `docs/specs/README.md` | 명세 목록과 파일 이름 규칙 | 명세를 만들거나 상태가 바뀔 때 |
 | `docs/decisions.md` | 함께 정한 결정과 이유 | 기능을 넘어서는 결정을 했을 때 |
-| `docs/progress.md` | 작업 현황, 확인 대기, 다음 할 일 | 작업 단위가 끝나거나 상태가 바뀔 때 |
+| `docs/progress.md` | 팀 전체의 작업 현황, 함께 할 일 | 작업 단위가 끝나거나 상태가 바뀔 때 |
+| `docs/progress/[이름].md` | 각자의 세부 진행 상황, 확인 대기 | 위와 같음 |
+| `docs/sheet-changes.md` | 정제 시트의 탭·열 변경 기록 | 탭이나 열을 바꿀 때 |
 | `docs/git-convention.md` | 브랜치, 커밋 컨벤션 | 컨벤션을 바꾸기로 했을 때 |
 | `README.md` | 설치, 실행, 브랜치, 배포 방법 | 실행 방법이나 배포 설정이 바뀔 때 |
 | `CLAUDE.md` | Claude 작업 규칙 | 작업 규칙이나 아키텍처 규칙이 바뀔 때 |
