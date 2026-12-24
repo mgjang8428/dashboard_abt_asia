@@ -142,10 +142,11 @@ RefreshToken은 `<세션 키>.<비밀 값>` 형태다. 세션 키는 로그인�
 | POST | `/auth/login` | anonymous | `data: { code }` | `{ accessToken, refreshToken }` | 400, 401, 403 |
 | POST | `/auth/refresh` | anonymous | `data: { refreshToken }` | `{ accessToken, refreshToken }` | 400, 401 |
 | POST | `/auth/logout` | secure | 없음 | `null` | 401 |
-| GET | `/me` | secure | 없음 | `{ email, is_admin, employee }` | 401 |
+| GET | `/me` | secure | 없음 | `{ email, is_admin, role_name, employee }` | 401 |
 
 - `ApiRequest`에 AccessToken을 담는 `token?: string`을 추가한다. client와 server의 타입을 함께 고친다.
 - `employee`는 직원 정보가 삭제됐으면 `null`이고, 있으면 `{ name, corporation, team, part }`이다. 번호와 `sub`는 보내지 않는다.
+- `role_name`은 `권한` 탭의 권한명이다. 탭에 없거나 삭제된 권한이면 `null`이다.
 
 ### 필터 체인
 
@@ -199,7 +200,7 @@ Google 토큰 교환과 AccessToken 저장은 인터페이스를 두고 테스�
 |---|---|
 | 확인 중 | 로딩 표시 (저장된 토큰 확인, Google에서 돌아온 직후) |
 | 로그인 전 | 로그인 화면 |
-| 로그인됨 | 메인 화면. 위쪽에 이름(없으면 메일), 메일, 로그아웃 버튼. 내용은 비워 둔다 |
+| 로그인됨 | 메인 화면. 위쪽에 이름(없으면 메일)과 그 오른쪽에 권한 이름, 메일, 로그아웃 버튼. 내용은 비워 둔다 |
 | 403 | 로그인 화면에 에러 메시지와 "담당자에게 문의 바랍니다". 버튼을 눌러 다른 계정으로 다시 시도할 수 있다 |
 | 401 (갱신도 실패) | 토큰을 지우고 로그인 화면으로 이동. "다시 로그인해 주세요" |
 | Google에서 취소, `state` 불일치 | 로그인 화면에 "로그인하지 못했습니다. 다시 시도해 주세요" |
@@ -272,3 +273,4 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
 | 2026-12-24 | 새 테이블 구조에 맞춤: `sessions` → `로그인_세션`, `차단` 계정 거부 추가, `GET /me`의 `user` → `employee`(영어 이름과 직책 제외) | 사용자가 정한 테이블 구조 |
 | 2026-12-24 | `GET /me`에 `is_admin` 추가 | 0004 사용자 관리에서 관리자를 구분하기 위해 |
 | 2026-12-24 | 첫 로그인의 `sub`를 저장하기 직전에 메일과 상태를 다시 확인 | 관리자의 메일 변경과 겹치면 예전 메일의 사람이 새 메일의 계정에 연결되던 문제 (사용자 승인) |
+| 2026-12-24 | `GET /me`에 `role_name` 추가, 머리글의 이름 오른쪽에 권한 이름 표시 | 사용자 요청 |
