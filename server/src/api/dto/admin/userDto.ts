@@ -4,6 +4,24 @@ import type { AccountStatus } from '../../../domain/account/entity/account.ts'
 import type { RoleResult } from '../../../domain/role/dto/roleDto.ts'
 import type { ApiRequest } from '../../types.ts'
 
+export interface CreateUserRequest {
+    name: string
+    email: string
+    role_id: number
+    corporation: string
+    team: string
+    part: string
+}
+
+export interface UpdateUserRequest {
+    account_id: number
+    name: string
+    email: string
+    corporation: string
+    team: string
+    part: string
+}
+
 export interface ChangeStatusRequest {
     account_id: number
     status: AccountStatus
@@ -36,6 +54,22 @@ export interface UserListResponse {
     users: UserResponse[]
     /** 고를 수 있는 권한. */
     roles: { role_id: number, name: string }[]
+}
+
+export function parseCreateUserRequest({ data }: ApiRequest): CreateUserRequest {
+    const body = (data ?? {}) as Record<string, unknown>
+    return { ...parseProfile(body), role_id: requireId(body.role_id, 'role_id') }
+}
+
+export function parseUpdateUserRequest({ data }: ApiRequest): UpdateUserRequest {
+    const body = (data ?? {}) as Record<string, unknown>
+    return { ...parseProfile(body), account_id: requireId(body.account_id, 'account_id') }
+}
+
+/** 지울 사용자의 계정 번호. params의 값은 문자열이다. */
+export function parseDeleteUserRequest({ params }: ApiRequest): number {
+    const value = params?.account_id
+    return requireId(typeof value === 'string' && value !== '' ? Number(value) : undefined, 'account_id')
 }
 
 export function parseChangeStatusRequest({ data }: ApiRequest): ChangeStatusRequest {
@@ -75,6 +109,25 @@ export function toUserListResponse(users: UserResult[], roles: RoleResult[], myA
         users: users.map((user) => toUserResponse(user, myAccountId)),
         roles: roles.map(({ role_id, name }) => ({ role_id, name })),
     }
+}
+
+/** 임의 사용자의 정보를 꺼낸다. 빈 값을 넣을 수 있는 항목도 빠뜨리면 에러를 내서, 저장된 값이 모르게 지워지지 않게 한다. */
+function parseProfile(body: Record<string, unknown>): Omit<UpdateUserRequest, 'account_id'> {
+    return {
+        name: requireText(body.name, 'name'),
+        email: requireText(body.email, 'email'),
+        corporation: requireText(body.corporation, 'corporation'),
+        team: requireText(body.team, 'team'),
+        part: requireText(body.part, 'part'),
+    }
+}
+
+/** 문자열인지 확인한다. 빈 문자열은 허용한다. */
+function requireText(value: unknown, name: string): string {
+    if (typeof value !== 'string') {
+        throw new DomainError(`${name}이(가) 올바르지 않습니다`)
+    }
+    return value
 }
 
 /** 1 이상의 정수인지 확인한다. */

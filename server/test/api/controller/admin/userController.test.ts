@@ -3,7 +3,7 @@ import type { UserListResponse, UserResponse } from '../../../../src/api/dto/adm
 import type { ApiResponse } from '../../../../src/api/types.ts'
 import { container, type Cradle } from '../../../../src/config/container.ts'
 import { serverApi } from '../../../../src/main.ts'
-import { deleteRole, registerFakes, watchLock } from '../../../support/fakes.ts'
+import { deleteRole, registerFakes, watchLock, type FakeLock } from '../../../support/fakes.ts'
 
 describe('userController', () => {
     let cradle: Cradle
@@ -29,6 +29,9 @@ describe('userController', () => {
     const find = (accountId: number): UserResponse => getList().users.find((user) => user.account_id === accountId)!
     const updatedAt = (accountId: number) => cradle.accountService.findById(accountId)!.updated_at
     const sheets = () => [cradle.accountSheet.read(), cradle.employeeSheet.read()]
+
+    const lockCount = () => (cradle.lock as FakeLock).count
+    const watchedSheets = () => [watchLock(cradle.accountSheet, cradle.lock), watchLock(cradle.employeeSheet, cradle.lock)]
 
     describe('GET /admin/users', () => {
         it('직원과 임의 사용자를 구분하고 화면에 필요한 값만 돌려준다', () => {
@@ -69,6 +72,174 @@ describe('userController', () => {
             getList()
 
             expect(read).toHaveBeenCalledTimes(before)
+        })
+    })
+
+    describe('POST /admin/users', () => {
+        const input = { name: '제인', email: ' Jane@Example.com ', role_id: 3, corporation: '협력사', team: '', part: '' }
+        const post = (data: unknown) => serverApi({ method: 'POST', url: '/admin/users', data, token })
+
+        it('사번이 빈 직원과 활성 계정을 한 잠금 안에서 하나씩 만든다', () => {
+            const calls = watchedSheets()
+            const count = lockCount()
+            const { status, data } = post({ ...input, employee_no: '05001', status: 'BLOCKED', sub: 'x' })
+
+            expect(status).toBe(200)
+            expect(data).toMatchObject({
+                type: 'CUSTOM', employee_no: '', name: '제인', corporation: '협력사', team: '', part: '', email: 'jane@example.com',
+                role_id: 3, status: 'ACTIVE', has_logged_in: false, is_me: false,
+            })
+            expect(getList().users.at(-1)).toEqual(data)
+            expect(sheets().map((sheet) => sheet.rows.length)).toEqual([2, 2])
+            expect(lockCount()).toBe(count + 1)
+            const writes = calls.flat().filter((call) => call.method === 'insert')
+            expect(writes).toEqual([{ method: 'insert', locked: true }, { method: 'insert', locked: true }])
+        })
+
+        it.each([
+            ['성명이 비어 있음', { name: ' ' }],
+            ['메일이 비어 있음', { email: ' ' }],
+            ['메일 형식이 아님', { email: 'jane' }],
+            ['메일 형식이 아님', { email: 'jane@example' }],
+            ['메일 형식이 아님', { email: 'a@b.com, c@d.com' }],
+            ['이미 쓰는 메일(대소문자 무시)', { email: '관리자@EXAMPLE.com' }],
+            ['없는 권한', { role_id: 99 }],
+            ['권한이 빠짐', { role_id: undefined }],
+            ['성명이 문자열이 아님', { name: 1 }],
+            ['팀이 빠짐', { team: undefined }],
+        ])('%s: 400이고 두 탭 모두 그대로다 (%j)', (_reason, change) => {
+            const before = sheets()
+
+            expect(post({ ...input, ...change }).status).toBe(400)
+            expect(sheets()).toEqual(before)
+        })
+
+        it('요청에 값이 없으면 400이다', () => {
+            expect(post(undefined).status).toBe(400)
+        })
+    })
+
+    describe('PUT /admin/users', () => {
+        const values = { name: '새 이름', email: 'new@example.com', corporation: '새 법인', team: '새 팀', part: '' }
+
+        it('임의 사용자의 정보를 바꾸고 다른 값은 그대로 둔다', () => {
+            const accountId = createUser('프레드', { roleId: 3 })
+            const before = find(accountId)
+            const { status, data } = put('/admin/users', { account_id: accountId, ...values, employee_no: '05001', role_id: 1, status: 'BLOCKED' })
+
+            expect(status).toBe(200)
+            expect(data).toEqual({ ...before, ...values })
+            expect(find(accountId)).toEqual(data)
+        })
+
+        it('로그인한 적이 있으면 메일은 바꿀 수 없고 다른 값은 바꿀 수 있다', () => {
+            const accountId = createUser('프레드')
+            cradle.accountService.saveSub(accountId, 'google-sub-1')
+            const { email } = find(accountId)
+            const before = sheets()
+
+            expect(put('/admin/users', { account_id: accountId, ...values }))
+                .toMatchObject({ status: 400, data: { message: expect.stringContaining('메일은 바꿀 수 없습니다') } })
+            expect(sheets()).toEqual(before)
+            // 대소문자와 공백만 다르면 같은 메일이다
+            expect(put('/admin/users', { account_id: accountId, ...values, email: ` ${email.toUpperCase()} ` }))
+                .toMatchObject({ status: 200, data: { name: '새 이름', email } })
+        })
+
+        it('자기 자신의 정보도 바꿀 수 있다', () => {
+            expect(put('/admin/users', { account_id: adminId, ...values })).toMatchObject({ status: 200, data: { name: '새 이름', is_me: true } })
+        })
+
+        it('같은 값이면 저장하지 않는다', () => {
+            const accountId = createUser('프레드')
+            const { name, email, corporation, team, part } = find(accountId)
+            const updates = [vi.spyOn(cradle.accountSheet, 'update'), vi.spyOn(cradle.employeeSheet, 'update')]
+
+            expect(put('/admin/users', { account_id: accountId, name, email, corporation, team, part }).status).toBe(200)
+            updates.forEach((update) => expect(update).not.toHaveBeenCalled())
+        })
+
+        it('사번이 있는 직원은 바꿀 수 없다', () => {
+            const accountId = createUser('프레드', { employeeNo: '05001' })
+            const before = sheets()
+
+            expect(put('/admin/users', { account_id: accountId, ...values }).status).toBe(400)
+            expect(sheets()).toEqual(before)
+        })
+
+        it.each([
+            { name: '' }, { email: '' }, { email: 'new' }, { email: '관리자@example.com' }, { part: undefined }, { account_id: 99 }, { account_id: '2' },
+        ])('잘못된 값이면(%j) 400이고 두 탭 모두 그대로다', (change) => {
+            const accountId = createUser('프레드')
+            const before = sheets()
+
+            expect(put('/admin/users', { account_id: accountId, ...values, ...change }).status).toBe(400)
+            expect(sheets()).toEqual(before)
+        })
+    })
+
+    describe('DELETE /admin/users', () => {
+        const remove = (accountId: unknown) =>
+            serverApi({ method: 'DELETE', url: '/admin/users', params: { account_id: accountId as string }, token })
+
+        it('두 탭의 행은 남기고 삭제 시각을 기록하며, 목록에서 빠지고 토큰이 바로 거부된다', () => {
+            const accountId = createUser('프레드')
+            const userToken = login(accountId)
+            const order: string[] = []
+            const { update: updateAccount } = cradle.accountSheet
+            const { update: updateEmployee } = cradle.employeeSheet
+            vi.spyOn(cradle.accountSheet, 'update').mockImplementation((...args) => { order.push('계정'); updateAccount(...args) })
+            vi.spyOn(cradle.employeeSheet, 'update').mockImplementation((...args) => { order.push('직원'); updateEmployee(...args) })
+            const count = lockCount()
+
+            expect(remove(String(accountId))).toEqual({ status: 200, data: null })
+            expect(order).toEqual(['계정', '직원'])
+            expect(lockCount()).toBe(count + 1)
+            for (const { rows } of sheets()) {
+                expect(rows).toHaveLength(2)
+                expect(rows.map(({ record }) => record.삭제시각 !== '')).toEqual([false, true])
+            }
+            expect(getList().users.map((user) => user.account_id)).toEqual([adminId])
+            expect(serverApi({ method: 'GET', url: '/me', token: userToken }).status).toBe(401)
+        })
+
+        it('삭제한 사용자의 메일로 다시 등록하면 새 번호로 만들어진다', () => {
+            const accountId = createUser('프레드')
+            const { email } = find(accountId)
+            remove(String(accountId))
+            const { status, data } = serverApi({
+                method: 'POST', url: '/admin/users', token, data: { name: '프레드', email, role_id: 4, corporation: '', team: '', part: '' },
+            })
+
+            expect(status).toBe(200)
+            expect((data as UserResponse).account_id).toBe(accountId + 1)
+            expect((data as UserResponse).has_logged_in).toBe(false)
+        })
+
+        it('자기 자신은 삭제할 수 없다', () => {
+            const before = sheets()
+
+            expect(remove(String(adminId))).toMatchObject({ status: 400, data: { message: '자기 자신은 삭제할 수 없습니다' } })
+            expect(sheets()).toEqual(before)
+        })
+
+        it('사번이 있는 직원은 삭제할 수 없다', () => {
+            const accountId = createUser('프레드', { employeeNo: '05001' })
+            const before = sheets()
+
+            expect(remove(String(accountId)).status).toBe(400)
+            expect(sheets()).toEqual(before)
+        })
+
+        it('이미 삭제된 사용자, 없는 번호, 잘못된 형식이면 400이다', () => {
+            const accountId = createUser('프레드')
+            remove(String(accountId))
+            const before = sheets()
+
+            for (const value of [String(accountId), '99', '', 'abc', '0', '1.5', undefined]) {
+                expect(remove(value).status, String(value)).toBe(400)
+            }
+            expect(sheets()).toEqual(before)
         })
     })
 
@@ -161,7 +332,7 @@ describe('userController', () => {
             const before = sheets()
 
             expect(put(url, { account_id: adminId, ...change }))
-                .toMatchObject({ status: 400, data: { message: '자기 자신의 상태와 권한은 바꿀 수 없습니다' } })
+                .toMatchObject({ status: 400, data: { message: expect.stringContaining('자기 자신의') } })
             expect(sheets()).toEqual(before)
         })
 

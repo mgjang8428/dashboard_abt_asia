@@ -7,6 +7,9 @@ export type AccountStatus = 'ACTIVE' | 'BLOCKED'
 /** 권한 탭에서 관리자의 번호. */
 const ADMIN_ROLE_ID = 1
 
+/** 앞에 이름, 뒤에 점이 있는 도메인이 있는지만 본다. 실제로 있는 메일인지는 로그인할 때 알 수 있다. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
+
 /** 새 계정을 만들 때 정하는 값. */
 type NewAccount = Pick<Account, 'employee_id' | 'email' | 'role_id'>
 
@@ -15,7 +18,7 @@ export class Account {
     /** 저장하기 전에는 null. 번호는 저장할 때 repository가 매긴다. */
     readonly account_id: number | null
     readonly employee_id: number
-    readonly email: string
+    email: string
     /** Google 계정 고유 ID. 로그인한 적이 없으면 빈 문자열. */
     sub: string
     status: AccountStatus
@@ -36,16 +39,12 @@ export class Account {
         this.deleted_at = fields.deleted_at
     }
 
-    /** 저장할 새 계정을 만든다. 메일은 앞뒤 공백을 지우고 소문자로 바꾼다. 비어 있으면 에러를 낸다. */
+    /** 저장할 새 계정을 만든다. 메일은 앞뒤 공백을 지우고 소문자로 바꾼다. 비어 있거나 메일 형식이 아니면 에러를 낸다. */
     static create({ employee_id, email, role_id }: NewAccount, at: string): Account {
-        const normalized = email.trim().toLowerCase()
-        if (normalized === '') {
-            throw new DomainError('email은 필수입니다')
-        }
         return new Account({
             account_id: null,
             employee_id,
-            email: normalized,
+            email: Account.normalizeEmail(email),
             sub: '',
             status: 'ACTIVE',
             role_id,
@@ -53,6 +52,34 @@ export class Account {
             updated_at: at,
             deleted_at: '',
         })
+    }
+
+    /** 메일을 저장하는 형식으로 바꾼다. 비어 있거나 메일 형식이 아니면 에러를 낸다. */
+    static normalizeEmail(email: string): string {
+        const normalized = email.trim().toLowerCase()
+        if (normalized === '') {
+            throw new DomainError('email은 필수입니다')
+        }
+        if (!EMAIL_PATTERN.test(normalized)) {
+            throw new DomainError(`메일 형식이 아닙니다: ${normalized}`)
+        }
+        return normalized
+    }
+
+    /**
+     * 메일을 바꾸고 수정 시각을 기록한다. 이미 같은 메일이면 그대로 두고 false를 반환한다.
+     * 로그인한 뒤에는 sub로 연결돼 있어, 메일만 바꾸면 예전 사람이 계속 들어오므로 에러를 낸다.
+     */
+    changeEmail(email: string, at: string): boolean {
+        if (email.trim().toLowerCase() === this.email) {
+            return false
+        }
+        if (this.sub !== '') {
+            throw new DomainError('로그인한 적이 있는 사용자의 메일은 바꿀 수 없습니다. 삭제하고 새로 등록해 주세요')
+        }
+        this.email = Account.normalizeEmail(email)
+        this.updated_at = at
+        return true
     }
 
     /** sub를 저장한다. 한 번 저장한 sub는 바꿀 수 없다. */

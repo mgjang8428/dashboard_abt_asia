@@ -8,6 +8,30 @@ export interface CreateAccountCommand {
     role_id: number
 }
 
+export interface CreateCustomUserCommand {
+    name: string
+    email: string
+    role_id: number
+    corporation: string
+    team: string
+    part: string
+}
+
+export interface UpdateCustomUserCommand {
+    account_id: number
+    name: string
+    email: string
+    corporation: string
+    team: string
+    part: string
+}
+
+export interface DeleteCustomUserCommand {
+    account_id: number
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
+}
+
 export interface ChangeStatusCommand {
     account_id: number
     status: AccountStatus

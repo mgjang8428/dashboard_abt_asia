@@ -1,6 +1,7 @@
 import { formatDateTime } from '../../../common/dateTime.ts'
 import { DomainError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
+import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
 import type { EmployeeService } from '../../employee/service/employeeService.ts'
 import type { RoleService } from '../../role/service/roleService.ts'
 import {
@@ -9,6 +10,9 @@ import {
     type ChangeRoleCommand,
     type ChangeStatusCommand,
     type CreateAccountCommand,
+    type CreateCustomUserCommand,
+    type DeleteCustomUserCommand,
+    type UpdateCustomUserCommand,
     type UserResult,
 } from '../dto/accountDto.ts'
 import { Account } from '../entity/account.ts'
@@ -47,6 +51,19 @@ export class AccountService {
         })
     }
 
+    /** 임의 사용자의 직원과 계정을 함께 만든다. 잘못된 값이면 둘 다 만들지 않는다. */
+    createCustomUser({ email, role_id, ...profile }: CreateCustomUserCommand): UserResult {
+        return this.lock.run(() => {
+            // 직원만 남지 않도록 계정에 넣을 값을 먼저 모두 확인한다
+            const normalizedEmail = Account.normalizeEmail(email)
+            this.assertEmailUnique(normalizedEmail)
+            this.assertRoleExists(role_id)
+            const employee = this.employeeService.create({ ...profile, employee_no: '', joined_on: '' })
+            const account = Account.create({ employee_id: employee.employee_id, email: normalizedEmail, role_id }, this.timestamp())
+            return { account: toAccountResult(this.accountRepository.insert(account)), employee }
+        })
+    }
+
     /** 삭제되지 않은 사용자를 모두 찾는다. 직원이 삭제된 계정은 뺀다. */
     findAllUsers(): UserResult[] {
         const employees = new Map(this.employeeService.findAll().map((employee) => [employee.employee_id, employee]))
@@ -82,15 +99,32 @@ export class AccountService {
         })
     }
 
+    /** 임의 사용자의 정보를 바꾼다. 로그인한 적이 있으면 메일은 바꿀 수 없다. 바뀐 탭만 저장한다. */
+    updateCustomUser({ account_id, email, name, corporation, team, part }: UpdateCustomUserCommand): UserResult {
+        return this.lock.run(() => {
+            const { account, employee } = this.getCustomUser(account_id)
+            const emailChanged = account.changeEmail(email, this.timestamp())
+            if (emailChanged) {
+                this.assertEmailUnique(account.email)
+            }
+            // 직원 값이 잘못되면 여기서 에러가 나므로, 계정은 그 뒤에 저장한다
+            const updated = this.employeeService.update(employee.employee_id, { name, corporation, team, part })
+            if (emailChanged) {
+                this.accountRepository.update(account)
+            }
+            return { account: toAccountResult(account), employee: updated }
+        })
+    }
+
     /** 상태를 바꾼다. 자기 자신은 바꿀 수 없다. 이미 같은 상태면 저장하지 않는다. */
     changeStatus({ account_id, status, requester_id }: ChangeStatusCommand): UserResult {
-        this.assertNotSelf(account_id, requester_id)
+        this.assertNotSelf(account_id, requester_id, '자기 자신의 상태는 바꿀 수 없습니다')
         return this.changeUser(account_id, (account) => account.changeStatus(status, this.timestamp()))
     }
 
     /** 권한을 바꾼다. 자기 자신은 바꿀 수 없고, 없는 권한이면 에러를 낸다. 이미 같은 권한이면 저장하지 않는다. */
     changeRole({ account_id, role_id, requester_id }: ChangeRoleCommand): UserResult {
-        this.assertNotSelf(account_id, requester_id)
+        this.assertNotSelf(account_id, requester_id, '자기 자신의 권한은 바꿀 수 없습니다')
         return this.changeUser(account_id, (account) => {
             this.assertRoleExists(role_id)
             return account.changeRole(role_id, this.timestamp())
@@ -104,6 +138,17 @@ export class AccountService {
             account.softDelete(this.timestamp())
             this.accountRepository.update(account)
             return toAccountResult(account)
+        })
+    }
+
+    /** 임의 사용자의 계정과 직원을 함께 소프트 삭제한다. 자기 자신은 삭제할 수 없다. */
+    softDeleteCustomUser({ account_id, requester_id }: DeleteCustomUserCommand): void {
+        this.assertNotSelf(account_id, requester_id, '자기 자신은 삭제할 수 없습니다')
+        this.lock.run(() => {
+            const { employee } = this.getCustomUser(account_id)
+            // 도중에 끊겨도 접근은 막히도록 계정부터 삭제한다
+            this.softDelete(account_id)
+            this.employeeService.softDelete(employee.employee_id)
         })
     }
 
@@ -123,16 +168,31 @@ export class AccountService {
     /** 삭제되지 않은 사용자의 계정을 바꾼다. change가 false를 반환하면 저장하지 않는다. */
     private changeUser(accountId: number, change: (account: Account) => boolean): UserResult {
         return this.lock.run(() => {
-            const account = this.getActive(accountId)
-            const employee = this.employeeService.findById(account.employee_id)
-            if (!employee) {
-                throw new DomainError(`삭제된 사용자입니다: ${accountId}`)
-            }
+            const { account, employee } = this.getUser(accountId)
             if (change(account)) {
                 this.accountRepository.update(account)
             }
             return { account: toAccountResult(account), employee }
         })
+    }
+
+    /** 임의 사용자의 계정과 직원을 가져온다. 사번이 있는 직원이면 에러를 낸다. */
+    private getCustomUser(accountId: number): { account: Account, employee: EmployeeResult } {
+        const user = this.getUser(accountId)
+        if (!user.employee.is_custom) {
+            throw new DomainError('사번이 있는 직원의 정보는 바꾸거나 삭제할 수 없습니다')
+        }
+        return user
+    }
+
+    /** 삭제되지 않은 사용자의 계정과 직원을 가져온다. 계정이나 직원이 없거나 삭제됐으면 에러를 낸다. */
+    private getUser(accountId: number): { account: Account, employee: EmployeeResult } {
+        const account = this.getActive(accountId)
+        const employee = this.employeeService.findById(account.employee_id)
+        if (!employee) {
+            throw new DomainError(`삭제된 사용자입니다: ${accountId}`)
+        }
+        return { account, employee }
     }
 
     /** 삭제된 계정까지 포함해 가져온다. 없으면 에러를 낸다. */
@@ -153,10 +213,10 @@ export class AccountService {
         return account
     }
 
-    /** 관리자가 자기 자신을 바꾸려고 하면 에러를 낸다. 관리자가 아무도 없게 되는 것을 막는다. */
-    private assertNotSelf(accountId: number, requesterId: number): void {
+    /** 관리자가 자기 자신을 바꾸거나 삭제하려고 하면 에러를 낸다. 관리자가 아무도 없게 되는 것을 막는다. */
+    private assertNotSelf(accountId: number, requesterId: number, message: string): void {
         if (accountId === requesterId) {
-            throw new DomainError('자기 자신의 상태와 권한은 바꿀 수 없습니다')
+            throw new DomainError(message)
         }
     }
 

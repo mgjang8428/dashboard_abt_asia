@@ -46,13 +46,29 @@ export function fakeSheetClient(headers: readonly string[]): SheetClient {
     }
 }
 
-/** 잠금 없이 바로 실행하고, 몇 번 잠금을 걸었는지 센다. */
-export function fakeLock(): Lock & { count: number } {
-    const lock = {
+/** 실제로 잠그지 않고 바로 실행하는 가짜 잠금. */
+export interface FakeLock extends Lock {
+    /** 잠금을 건 횟수. 잠금 안에서 다시 건 것은 세지 않는다. */
+    count: number
+    /** 지금 잠금 안인지. */
+    locked: boolean
+}
+
+export function fakeLock(): FakeLock {
+    const lock: FakeLock = {
         count: 0,
+        locked: false,
         run<T>(task: () => T): T {
+            if (lock.locked) {
+                return task()
+            }
             lock.count += 1
-            return task()
+            lock.locked = true
+            try {
+                return task()
+            } finally {
+                lock.locked = false
+            }
         },
     }
     return lock
@@ -61,19 +77,8 @@ export function fakeLock(): Lock & { count: number } {
 /** 이후의 시트 접근마다 잠금 안이었는지 기록한다. */
 export function watchLock(sheet: SheetClient, lock: Lock) {
     const calls: { method: keyof SheetClient, locked: boolean }[] = []
-    let depth = 0
-    const run = lock.run.bind(lock)
-    vi.spyOn(lock, 'run').mockImplementation(<T>(task: () => T): T => run(() => {
-        depth += 1
-        try {
-            return task()
-        } finally {
-            depth -= 1
-        }
-    }))
-
     const { insert, read, update, delete: remove } = sheet
-    const record = (method: keyof SheetClient) => calls.push({ method, locked: depth > 0 })
+    const record = (method: keyof SheetClient) => calls.push({ method, locked: (lock as FakeLock).locked })
     vi.spyOn(sheet, 'insert').mockImplementation((numColumn, row) => {
         record('insert')
         return insert(numColumn, row)
