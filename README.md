@@ -446,6 +446,7 @@ npx clasp push --force
 | 브랜치 | 배포되는 때 | environment | 설정 파일 |
 |---|---|---|---|
 | `feature/jmg/**` | 브랜치를 push할 때마다 | `feature` | `.github/workflows/deploy-feature-jmg.yml` |
+| `feature/kjw/**` | 브랜치를 push할 때마다 | `feature-kjw` | `.github/workflows/deploy-feature-kjw.yml` |
 | `develop` | PR이 합쳐질 때 | `develop` | `.github/workflows/deploy-develop.yml` |
 
 웹앱은 사람마다 하나입니다. 자기 브랜치가 여러 개면 **마지막에 push한 브랜치의 코드**만 남습니다. 배포 설정이 없는 이름의 브랜치는 push해도 배포되지 않습니다.
