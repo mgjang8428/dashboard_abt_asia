@@ -9,7 +9,7 @@
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
 | [`jmg`](progress/jmg.md) | | | 팀 작업 규칙을 `develop`에 합침 (2026-12-24). 다음 작업 정하는 중 |
-| [`kjw`](progress/kjw.md) | | | |
+| [`kjw`](progress/kjw.md) | `feature/kjw/job-posting` | 0006 공고별 채용 보드 보기 (채용 화면 1단계) | 명세 승인, 구현 중 (2026-12-24) |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
 
