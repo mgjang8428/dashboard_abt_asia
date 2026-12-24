@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export type AdminMenu = 'users' | 'logs'
+export type AdminMenu = 'users' | 'logs' | 'settings'
 
 /** 관리 화면에서 고른 메뉴. 처음에는 사용자 관리가 열린다. */
 export function useAdminPage() {
