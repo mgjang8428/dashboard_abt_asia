@@ -465,7 +465,7 @@ GitHub 저장소의 environment마다 아래 secret을 등록해 둡니다.
 사람마다 한 번만 합니다. `[이름]`은 자기 이름(예: `kjw`)으로 바꿉니다.
 
 1. [개인용 GAS 프로젝트](#6-개인용-gas-프로젝트-연결), [정제 데이터 시트](#정제-데이터-시트-준비), [Google 로그인](#google-로그인-준비)을 준비합니다. 시트에는 실제 직원 정보 대신 가짜 데이터를 넣습니다.
-2. 저장소 관리자가 GitHub에 `feature-[이름]` environment를 만듭니다. 배포할 수 있는 브랜치는 `feature/[이름]/**`로 제한합니다.
+2. 저장소 관리자가 GitHub에 `feature-[이름]` environment를 만듭니다. 배포할 수 있는 브랜치는 `feature/[이름]/*`로 제한합니다. 여기서는 `*` 하나가 `/`를 넘지 못하므로 `feature/**`나 `feature/*`로 적으면 배포가 거부됩니다.
 3. 그 environment에 위 표의 secret 3개를 **자기 계정의 값으로** 등록합니다. 로그인 정보이므로 채팅이나 메일로 보내지 말고 관리자와 함께 직접 입력합니다.
 4. `.github/workflows/deploy-feature-jmg.yml`을 `deploy-feature-[이름].yml`로 복사해 아래 네 곳을 바꿉니다.
 
