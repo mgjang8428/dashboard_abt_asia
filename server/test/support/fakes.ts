@@ -1,17 +1,19 @@
 import { asValue, type AwilixContainer } from 'awilix/browser'
 import { vi } from 'vitest'
-import { ACCOUNT_HEADERS } from '../../src/domain/account/repository/mapper/accountMapper.ts'
+import { ACCOUNT_COLUMNS, ACCOUNT_HEADERS } from '../../src/domain/account/repository/mapper/accountMapper.ts'
 import type { SheetClient } from '../../src/common/sheet/sheetClient.ts'
 import type { Lock } from '../../src/common/lock/scriptLock.ts'
 import { nextNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
 import { createAppContainer, type Cradle } from '../../src/config/container.ts'
 import { UnauthenticatedError } from '../../src/common/errors.ts'
+import type { AccountResult } from '../../src/domain/account/dto/accountDto.ts'
+import { Employee } from '../../src/domain/employee/entity/employee.ts'
 import type { IdToken } from '../../src/domain/auth/entity/idToken.ts'
 import type { GoogleOAuthRepository } from '../../src/domain/auth/repository/googleOAuthRepository.ts'
 import type { AccessTokenOwner, AccessTokenRepository } from '../../src/domain/auth/repository/accessTokenRepository.ts'
 import { SESSION_HEADERS } from '../../src/domain/auth/repository/mapper/sessionMapper.ts'
 import type { TokenGenerator } from '../../src/domain/auth/repository/tokenGenerator.ts'
-import { USER_HEADERS } from '../../src/domain/user/repository/mapper/userMapper.ts'
+import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
 export function fakeSheetClient(headers: readonly string[]): SheetClient {
@@ -141,6 +143,24 @@ export function fakeTokenGenerator(): TokenGenerator {
     }
 }
 
+/** 직원 한 명을 시트에 바로 넣고 번호를 반환한다. 시계는 흐르지 않는다. */
+export function insertEmployee({ employeeSheet, employeeMapper }: Cradle, name = '홍길동'): number {
+    const employee = Employee.create({ employee_no: '', name, corporation: '', team: '', part: '', joined_on: '' }, '')
+    const record = employeeSheet.insert(EMPLOYEE_COLUMNS.employee_id, employeeMapper.toRecord(employee))
+    return employeeMapper.toEntity(record).employee_id!
+}
+
+/** 새 직원과 그 직원의 계정을 만든다. */
+export function createAccount(cradle: Cradle, email: string): AccountResult {
+    return cradle.accountService.create({ employee_id: insertEmployee(cradle), email, role_id: 4 })
+}
+
+/** 시트에서 계정의 상태를 직접 바꾼다. */
+export function writeStatus({ accountSheet }: Cradle, accountId: number, status: string): void {
+    const row = accountSheet.read().rows.find(({ record }) => record[ACCOUNT_COLUMNS.account_id] === String(accountId))!
+    accountSheet.update(ACCOUNT_COLUMNS.account_id, { ...row.record, [ACCOUNT_COLUMNS.status]: status })
+}
+
 /** 실제 컨테이너에서 시트, 잠금, 시계, Google, 토큰 저장·생성만 가짜로 바꾼 것. */
 export function createTestContainer() {
     return registerFakes(createAppContainer())
@@ -153,7 +173,7 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         now: asValue(fakeClock()),
         lock: asValue(fakeLock()),
         accountSheet: asValue(fakeSheetClient(ACCOUNT_HEADERS)),
-        userSheet: asValue(fakeSheetClient(USER_HEADERS)),
+        employeeSheet: asValue(fakeSheetClient(EMPLOYEE_HEADERS)),
         googleOAuthRepository: asValue(fakeGoogleOAuth()),
         accessTokenRepository: asValue(fakeAccessTokenRepository()),
         tokenGenerator: asValue(fakeTokenGenerator()),

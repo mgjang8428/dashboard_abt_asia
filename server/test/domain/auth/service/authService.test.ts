@@ -6,9 +6,11 @@ import { IdToken } from '../../../../src/domain/auth/entity/idToken.ts'
 import type { AuthService } from '../../../../src/domain/auth/service/authService.ts'
 import type { TokenResult } from '../../../../src/domain/auth/dto/authDto.ts'
 import type { SessionService } from '../../../../src/domain/auth/service/sessionService.ts'
-import { createTestContainer, type fakeGoogleOAuth } from '../../../support/fakes.ts'
+import type { Cradle } from '../../../../src/config/container.ts'
+import { createAccount, createTestContainer, writeStatus, type fakeGoogleOAuth } from '../../../support/fakes.ts'
 
 describe('authService', () => {
+    let cradle: Cradle
     let accountService: AccountService
     let service: AuthService
     let rows: () => unknown
@@ -18,14 +20,14 @@ describe('authService', () => {
     let account: AccountResult
 
     beforeEach(() => {
-        const { cradle } = createTestContainer()
+        cradle = createTestContainer().cradle
         accountService = cradle.accountService
         service = cradle.authService
         rows = () => cradle.accountSheet.read().rows
         sessionService = cradle.sessionService
         sessions = () => cradle.sessionSheet.read().rows
         idTokens = (cradle.googleOAuthRepository as ReturnType<typeof fakeGoogleOAuth>).idTokens
-        account = accountService.create('fred@example.com')
+        account = createAccount(cradle, 'fred@example.com')
     })
 
     afterEach(() => vi.restoreAllMocks())
@@ -58,7 +60,7 @@ describe('authService', () => {
         it('첫 로그인이면 메일로 찾아(대소문자 무시) sub를 저장하고 세션을 만든다', () => {
             const { accessToken } = login({ email: 'Fred@Example.com' })
 
-            expect(sessionService.findAccount(accessToken)?.account_num).toBe(account.account_num)
+            expect(sessionService.findAccount(accessToken)?.account_id).toBe(account.account_id)
             expect(accountService.findByEmail('fred@example.com')?.sub).toBe('google-sub-1')
         })
 
@@ -68,7 +70,7 @@ describe('authService', () => {
 
             const { accessToken } = login()
 
-            expect(sessionService.findAccount(accessToken)?.account_num).toBe(account.account_num)
+            expect(sessionService.findAccount(accessToken)?.account_id).toBe(account.account_id)
             expect(rows()).toEqual(before)
         })
 
@@ -82,9 +84,9 @@ describe('authService', () => {
 
         it('바뀐 메일이 다른 계정의 메일이어도 sub로 찾은 계정으로 로그인된다', () => {
             login()
-            accountService.create('jane@example.com')
+            createAccount(cradle, 'jane@example.com')
 
-            expect(sessionService.findAccount(login({ email: 'jane@example.com' }).accessToken)?.account_num).toBe(account.account_num)
+            expect(sessionService.findAccount(login({ email: 'jane@example.com' }).accessToken)?.account_id).toBe(account.account_id)
         })
 
         it('등록되지 않은 계정은 메일을 담아 거부한다', () => {
@@ -100,7 +102,22 @@ describe('authService', () => {
 
         it('삭제된 계정은 sub가 저장돼 있어도 거부한다', () => {
             login()
-            accountService.softDelete(account.account_num)
+            accountService.softDelete(account.account_id)
+
+            expectRejected()
+        })
+
+        it.each(['차단', '', '활성화'])('상태가 활성이 아니면(%j) 거부하고, 첫 로그인이어도 sub를 저장하지 않는다', (status) => {
+            writeStatus(cradle, account.account_id, status)
+
+            expectRejected()
+            expect(() => login()).toThrow('차단된 계정입니다: fred@example.com')
+            expect(accountService.findById(account.account_id)?.sub).toBe('')
+        })
+
+        it('로그인한 적이 있어도 차단되면 거부한다', () => {
+            login()
+            writeStatus(cradle, account.account_id, '차단')
 
             expectRejected()
         })

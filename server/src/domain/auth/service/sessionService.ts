@@ -35,23 +35,23 @@ export class SessionService {
     }
 
     /** 세션을 만들고 두 토큰을 발급한다. 만료된 세션은 이때 함께 지운다. */
-    create(accountNum: number): TokenResult {
+    create(accountId: number): TokenResult {
         const key = this.tokenGenerator.random()
         const secret = this.tokenGenerator.random()
         const session = this.lock.run(() => {
             const now = this.now()
             this.sessionRepository.deleteExpired(now)
             return this.sessionRepository.insert(
-                Session.create(accountNum, this.tokenGenerator.hash(key), this.tokenGenerator.hash(secret), now),
+                Session.create(accountId, this.tokenGenerator.hash(key), this.tokenGenerator.hash(secret), now),
             )
         })
         return this.issueTokens(session, key, secret)
     }
 
-    /** AccessToken의 계정을 찾는다. 토큰이 없거나 만료됐거나 계정이 삭제됐으면 null. */
+    /** AccessToken의 계정을 찾는다. 토큰이 없거나 만료됐거나, 계정이 삭제·차단됐으면 null. */
     findAccount(accessToken: string): AccountResult | null {
         const owner = this.accessTokenRepository.find(this.tokenGenerator.hash(accessToken))
-        return owner && this.accountService.findByNum(owner.accountNum)
+        return owner && this.findUsableAccount(owner.accountId)
     }
 
     /** RefreshToken으로 두 토큰을 새로 발급한다. 쓸 수 없는 토큰이면 에러를 낸다. */
@@ -72,13 +72,13 @@ export class SessionService {
         const owner = this.accessTokenRepository.find(tokenHash)
         if (owner) {
             this.accessTokenRepository.delete(tokenHash)
-            this.lock.run(() => this.sessionRepository.delete(owner.sessionNum))
+            this.lock.run(() => this.sessionRepository.delete(owner.sessionId))
         }
     }
 
     /**
      * 세션의 비밀 값을 교체한다. 쓸 수 없는 토큰이면 null.
-     * 이미 교체한 옛 값이 쓰이면 훔친 토큰으로 보고 세션을 지운다. 계정이 삭제됐을 때도 지운다.
+     * 이미 교체한 옛 값이 쓰이면 훔친 토큰으로 보고 세션을 지운다. 계정이 삭제·차단됐을 때도 지운다.
      */
     private rotate(key: string, secret: string, newSecret: string): Session | null {
         const now = this.now()
@@ -86,8 +86,8 @@ export class SessionService {
         if (!session || session.isExpired(now)) {
             return null
         }
-        if (!this.accountService.findByNum(session.account_num) || !session.accepts(this.tokenGenerator.hash(secret), now)) {
-            this.sessionRepository.delete(session.session_num!)
+        if (!this.findUsableAccount(session.account_id) || !session.accepts(this.tokenGenerator.hash(secret), now)) {
+            this.sessionRepository.delete(session.session_id!)
             return null
         }
         session.rotate(this.tokenGenerator.hash(newSecret), now)
@@ -95,12 +95,18 @@ export class SessionService {
         return session
     }
 
+    /** 로그인할 수 있는 계정을 찾는다. 없거나 삭제·차단됐으면 null. */
+    private findUsableAccount(accountId: number): AccountResult | null {
+        const account = this.accountService.findById(accountId)
+        return account?.status === 'ACTIVE' ? account : null
+    }
+
     /** 새 AccessToken을 저장하고 두 토큰을 돌려준다. */
     private issueTokens(session: Session, key: string, secret: string): TokenResult {
         const accessToken = this.tokenGenerator.random()
         this.accessTokenRepository.insert(this.tokenGenerator.hash(accessToken), {
-            sessionNum: session.session_num!,
-            accountNum: session.account_num,
+            sessionId: session.session_id!,
+            accountId: session.account_id,
         })
         return { accessToken, refreshToken: `${key}.${secret}` }
     }

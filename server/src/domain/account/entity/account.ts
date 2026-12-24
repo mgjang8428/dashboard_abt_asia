@@ -1,34 +1,51 @@
 import { DomainError } from '../../../common/errors.ts'
 import type { Fields } from '../../../common/fields.ts'
 
+/** ACTIVE만 로그인할 수 있다. */
+export type AccountStatus = 'ACTIVE' | 'BLOCKED'
+
+/** 새 계정을 만들 때 정하는 값. */
+type NewAccount = Pick<Account, 'employee_id' | 'email' | 'role_id'>
+
+/** 로그인 계정. 직원 한 명에 하나까지 있다. */
 export class Account {
     /** 저장하기 전에는 null. 번호는 저장할 때 repository가 매긴다. */
-    readonly account_num: number | null
+    readonly account_id: number | null
+    readonly employee_id: number
     readonly email: string
+    /** Google 계정 고유 ID. 로그인한 적이 없으면 빈 문자열. */
     sub: string
+    readonly status: AccountStatus
+    readonly role_id: number
     readonly created_at: string
     updated_at: string
     deleted_at: string
 
     constructor(fields: Fields<Account>) {
-        this.account_num = fields.account_num
+        this.account_id = fields.account_id
+        this.employee_id = fields.employee_id
         this.email = fields.email
         this.sub = fields.sub
+        this.status = fields.status
+        this.role_id = fields.role_id
         this.created_at = fields.created_at
         this.updated_at = fields.updated_at
         this.deleted_at = fields.deleted_at
     }
 
     /** 저장할 새 계정을 만든다. 메일은 앞뒤 공백을 지우고 소문자로 바꾼다. 비어 있으면 에러를 낸다. */
-    static create(email: string, at: string): Account {
+    static create({ employee_id, email, role_id }: NewAccount, at: string): Account {
         const normalized = email.trim().toLowerCase()
         if (normalized === '') {
             throw new DomainError('email은 필수입니다')
         }
         return new Account({
-            account_num: null,
+            account_id: null,
+            employee_id,
             email: normalized,
             sub: '',
+            status: 'ACTIVE',
+            role_id,
             created_at: at,
             updated_at: at,
             deleted_at: '',
@@ -42,7 +59,7 @@ export class Account {
             throw new DomainError('sub는 필수입니다')
         }
         if (this.sub !== '') {
-            throw new DomainError(`이미 sub가 저장된 계정입니다: ${this.account_num}`)
+            throw new DomainError(`이미 sub가 저장된 계정입니다: ${this.account_id}`)
         }
         this.sub = trimmed
         this.updated_at = at
@@ -56,7 +73,7 @@ export class Account {
     /** 삭제 시각을 비우고 수정 시각을 기록한다. 삭제되지 않은 계정이면 에러를 낸다. */
     restore(at: string): void {
         if (this.isActive()) {
-            throw new DomainError(`삭제되지 않은 계정입니다: ${this.account_num}`)
+            throw new DomainError(`삭제되지 않은 계정입니다: ${this.account_id}`)
         }
         this.deleted_at = ''
         this.updated_at = at

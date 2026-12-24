@@ -10,8 +10,8 @@ const GRACE_MS = 60 * 1000
 /** 로그인 한 번. RefreshToken(`<세션 키>.<비밀 값>`)의 해시를 담는다. */
 export class Session {
     /** 저장하기 전에는 null. 번호는 저장할 때 repository가 매긴다. */
-    readonly session_num: number | null
-    readonly account_num: number
+    readonly session_id: number | null
+    readonly account_id: number
     /** 세션 키의 해시. 로그인하는 동안 바뀌지 않는다. */
     readonly session_key: string
     /** 지금 비밀 값의 해시. */
@@ -23,8 +23,8 @@ export class Session {
     readonly expires_at: string
 
     constructor(fields: Fields<Session>) {
-        this.session_num = fields.session_num
-        this.account_num = fields.account_num
+        this.session_id = fields.session_id
+        this.account_id = fields.account_id
         this.session_key = fields.session_key
         this.token_hash = fields.token_hash
         this.previous_hash = fields.previous_hash
@@ -34,10 +34,10 @@ export class Session {
     }
 
     /** 저장할 새 세션을 만든다. */
-    static create(accountNum: number, sessionKey: string, tokenHash: string, now: Date): Session {
+    static create(accountId: number, sessionKey: string, tokenHash: string, now: Date): Session {
         return new Session({
-            session_num: null,
-            account_num: accountNum,
+            session_id: null,
+            account_id: accountId,
             session_key: sessionKey,
             token_hash: tokenHash,
             previous_hash: '',

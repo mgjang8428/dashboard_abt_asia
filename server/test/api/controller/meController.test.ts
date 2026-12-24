@@ -4,60 +4,44 @@ import { serverApi } from '../../../src/main.ts'
 import { registerFakes } from '../../support/fakes.ts'
 
 describe('meController', () => {
-    let accountNum: number
+    let employeeId: number
     let token: string
 
     beforeEach(() => {
         const { accountService, sessionService } = registerFakes(container).cradle
-        accountNum = accountService.create('fred@example.com').account_num
-        token = sessionService.create(accountNum).accessToken
+        createEmployee('제인')
+        employeeId = createEmployee('프레드')
+        const { account_id } = accountService.create({ employee_id: employeeId, email: 'fred@example.com', role_id: 4 })
+        token = sessionService.create(account_id).accessToken
     })
 
-    /** 계정에 연결된 사용자를 만든다. */
-    function createUser(account_num: number, name: string) {
-        return container.cradle.userService.create({
-            account_num,
+    function createEmployee(name: string): number {
+        return container.cradle.employeeService.create({
             employee_no: `26-${name}`,
             name,
-            english_name: 'Fred',
             corporation: '법인',
-            work_location: '서울',
             team: '팀',
             part: '파트',
-            position: '직책',
-            job: '직무',
-            employment_type: '정규직',
-            group_joined_on: '2026-01-02',
-        })
+            joined_on: '2026-01-02',
+        }).employee_id
     }
 
-    it('메일과 화면에 필요한 사용자 정보만 돌려준다', () => {
-        createUser(container.cradle.accountService.create('jane@example.com').account_num, '제인')
-        createUser(accountNum, '프레드')
-
+    it('메일과 화면에 필요한 직원 정보만 돌려준다', () => {
         // 번호, sub, 사번 등 다른 값이 섞이면 실패한다
         expect(serverApi({ method: 'GET', url: '/me', token })).toEqual({
             status: 200,
             data: {
                 email: 'fred@example.com',
-                user: {
-                    name: '프레드',
-                    english_name: 'Fred',
-                    corporation: '법인',
-                    team: '팀',
-                    part: '파트',
-                    position: '직책',
-                },
+                employee: { name: '프레드', corporation: '법인', team: '팀', part: '파트' },
             },
         })
     })
 
-    it('연결된 사용자가 없거나 삭제됐으면 user가 null이다', () => {
-        const expected = { status: 200, data: { email: 'fred@example.com', user: null } }
-        expect(serverApi({ method: 'GET', url: '/me', token })).toEqual(expected)
+    it('직원이 삭제됐으면 employee가 null이다', () => {
+        container.cradle.employeeService.softDelete(employeeId)
 
-        container.cradle.userService.softDelete(createUser(accountNum, '프레드').user_num)
-        expect(serverApi({ method: 'GET', url: '/me', token })).toEqual(expected)
+        expect(serverApi({ method: 'GET', url: '/me', token }))
+            .toEqual({ status: 200, data: { email: 'fred@example.com', employee: null } })
     })
 
     it('로그인하지 않으면 401이다', () => {

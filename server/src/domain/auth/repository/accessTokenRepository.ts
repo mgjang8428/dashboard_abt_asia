@@ -3,8 +3,8 @@ const ACCESS_TOKEN_SECONDS = 30 * 60
 
 /** AccessToken이 가리키는 세션과 계정. */
 export interface AccessTokenOwner {
-    sessionNum: number
-    accountNum: number
+    sessionId: number
+    accountId: number
 }
 
 /** AccessToken의 해시와 주인을 기억한다. 일찍 지워질 수 있고, 그러면 갱신하면 된다. */

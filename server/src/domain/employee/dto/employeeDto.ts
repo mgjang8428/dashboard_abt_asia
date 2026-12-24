@@ -1,0 +1,46 @@
+import type { Employee } from '../entity/employee.ts'
+
+export interface CreateEmployeeCommand {
+    /** 사번. 외부인이면 빈 문자열. */
+    employee_no: string
+    name: string
+    corporation: string
+    team: string
+    part: string
+    /** 입사일 `YYYY-MM-DD`. 없으면 빈 문자열. */
+    joined_on: string
+}
+
+/** 바꿀 값만 담는다. */
+export type UpdateEmployeeCommand = Partial<CreateEmployeeCommand>
+
+/** 저장된 직원. */
+export interface EmployeeResult {
+    employee_id: number
+    employee_no: string
+    name: string
+    corporation: string
+    team: string
+    part: string
+    joined_on: string
+    created_at: string
+    updated_at: string
+    /** 비어 있으면 유효한 직원, 값이 있으면 소프트 삭제된 직원. */
+    deleted_at: string
+}
+
+/** 저장된 직원에만 쓴다. 저장하기 전에는 번호가 없다. */
+export function toEmployeeResult(employee: Employee): EmployeeResult {
+    return {
+        employee_id: employee.employee_id!,
+        employee_no: employee.employee_no,
+        name: employee.name,
+        corporation: employee.corporation,
+        team: employee.team,
+        part: employee.part,
+        joined_on: employee.joined_on,
+        created_at: employee.created_at,
+        updated_at: employee.updated_at,
+        deleted_at: employee.deleted_at,
+    }
+}

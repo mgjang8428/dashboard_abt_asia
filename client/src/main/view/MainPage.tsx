@@ -11,7 +11,7 @@ function MainPage() {
       <img src={logo} alt="로고" className="h-5 w-auto" />
       <div className="flex min-w-0 items-center gap-4">
         <div className="flex min-w-0 flex-col text-right leading-tight">
-          <span className="truncate font-medium text-gray-900">{me?.user?.name ?? me?.email} 님</span>
+          <span className="truncate font-medium text-gray-900">{me?.employee?.name ?? me?.email} 님</span>
           <span className="truncate text-xs text-gray-500">{me?.email}</span>
         </div>
         <button

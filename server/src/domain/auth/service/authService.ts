@@ -31,11 +31,11 @@ export class AuthService {
         return this.googleOAuthRepository.getAuthUrl(state)
     }
 
-    /** Google에서 받은 code로 로그인하고 두 토큰을 반환한다. 등록된 계정이 아니면 에러를 낸다. */
+    /** Google에서 받은 code로 로그인하고 두 토큰을 반환한다. 등록되지 않았거나 차단된 계정이면 에러를 낸다. */
     login(code: string): TokenResult {
         const idToken = this.googleOAuthRepository.exchangeCode(code)
         this.assertTrusted(idToken)
-        return this.sessionService.create(this.findOrLinkAccount(idToken).account_num)
+        return this.sessionService.create(this.findOrLinkAccount(idToken).account_id)
     }
 
     /** 믿을 수 없는 ID 토큰이면 에러를 낸다. 이유는 항목 이름만 로그에 남긴다. */
@@ -54,13 +54,22 @@ export class AuthService {
     private findOrLinkAccount(idToken: IdToken): AccountResult {
         const linked = this.accountService.findBySub(idToken.sub)
         if (linked) {
+            this.assertNotBlocked(linked)
             return linked
         }
         const account = this.accountService.findByEmail(idToken.email)
         if (!account || account.sub !== '') {
             throw this.notRegistered(idToken)
         }
-        return this.accountService.saveSub(account.account_num, idToken.sub)
+        this.assertNotBlocked(account)
+        return this.accountService.saveSub(account.account_id, idToken.sub)
+    }
+
+    /** 차단된 계정이면 에러를 낸다. */
+    private assertNotBlocked(account: AccountResult): void {
+        if (account.status !== 'ACTIVE') {
+            throw new ForbiddenError(`차단된 계정입니다: ${account.email}`)
+        }
     }
 
     private notRegistered(idToken: IdToken): ForbiddenError {

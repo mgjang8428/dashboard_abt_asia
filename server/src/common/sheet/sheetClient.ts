@@ -74,7 +74,7 @@ export class GoogleSheetClient implements SheetClient {
     private takeNum(table: SheetTable, numColumn: string): number {
         const sheet = this.openSheet(SEQUENCE_SHEET)
         const sequences = parseSheetTable(SEQUENCE_SHEET, sheet.getDataRange().getValues(), SEQUENCE_HEADERS)
-        const row = sequences.rows.find((candidate) => candidate.record.table === this.sheetName)
+        const row = sequences.rows.find((candidate) => candidate.record.table.normalize('NFC') === this.sheetName)
         if (!row) {
             throw new Error(`'${SEQUENCE_SHEET}' 탭에 table=${this.sheetName} 행이 없습니다`)
         }

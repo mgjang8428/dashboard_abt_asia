@@ -4,14 +4,12 @@ import { tokenStore, type Tokens } from '../../api/tokenStore.ts'
 /** 로그인한 사람의 정보. */
 export interface Me {
   email: string
-  /** 계정에 연결된 사용자가 없으면 null. */
-  user: {
+  /** 직원 정보가 삭제됐으면 null. */
+  employee: {
     name: string
-    english_name: string
     corporation: string
     team: string
     part: string
-    position: string
   } | null
 }
 

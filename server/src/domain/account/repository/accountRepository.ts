@@ -1,6 +1,6 @@
 import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
 import type { Account } from '../entity/account.ts'
-import type { AccountMapper } from './mapper/accountMapper.ts'
+import { ACCOUNT_COLUMNS, type AccountMapper } from './mapper/accountMapper.ts'
 
 export interface AccountRepositoryDeps {
     accountSheet: SheetClient
@@ -16,19 +16,24 @@ export class AccountRepository {
         this.accountMapper = accountMapper
     }
 
-    /** 다음 account_num을 매겨 저장하고, 번호가 붙은 결과를 반환한다. */
+    /** 다음 번호를 매겨 저장하고, 번호가 붙은 결과를 반환한다. */
     insert(account: Account): Account {
-        return this.accountMapper.toEntity(this.accountSheet.insert('account_num', this.accountMapper.toRecord(account)))
+        return this.accountMapper.toEntity(this.accountSheet.insert(ACCOUNT_COLUMNS.account_id, this.accountMapper.toRecord(account)))
     }
 
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
-    findByNum(accountNum: number): Account | null {
-        return this.findActive((account) => account.account_num === accountNum)
+    findById(accountId: number): Account | null {
+        return this.findActive((account) => account.account_id === accountId)
     }
 
     /** 삭제된 계정까지 포함해 번호로 찾는다. 없으면 null. */
-    findByNumWithDeleted(accountNum: number): Account | null {
-        return this.findAll().find((account) => account.account_num === accountNum) ?? null
+    findByIdWithDeleted(accountId: number): Account | null {
+        return this.findAll().find((account) => account.account_id === accountId) ?? null
+    }
+
+    /** 직원 번호로 찾는다. 없거나 삭제됐으면 null. */
+    findByEmployeeId(employeeId: number): Account | null {
+        return this.findActive((account) => account.employee_id === employeeId)
     }
 
     /** 메일로 찾는다. 소문자로 정리된 값을 넘긴다. 없거나 삭제됐으면 null. */
@@ -41,9 +46,9 @@ export class AccountRepository {
         return sub === '' ? null : this.findActive((account) => account.sub === sub)
     }
 
-    /** account_num이 같은 행을 덮어쓴다. */
+    /** 번호가 같은 행을 덮어쓴다. */
     update(account: Account): void {
-        this.accountSheet.update('account_num', this.accountMapper.toRecord(account))
+        this.accountSheet.update(ACCOUNT_COLUMNS.account_id, this.accountMapper.toRecord(account))
     }
 
     /** 삭제된 계정까지 포함해 모두 읽는다. */

@@ -12,9 +12,9 @@ import { SessionRepository } from '../domain/auth/repository/sessionRepository.t
 import { GasTokenGenerator, type TokenGenerator } from '../domain/auth/repository/tokenGenerator.ts'
 import { AuthService } from '../domain/auth/service/authService.ts'
 import { SessionService } from '../domain/auth/service/sessionService.ts'
-import { USER_HEADERS, UserMapper } from '../domain/user/repository/mapper/userMapper.ts'
-import { UserRepository } from '../domain/user/repository/userRepository.ts'
-import { UserService } from '../domain/user/service/userService.ts'
+import { EMPLOYEE_HEADERS, EmployeeMapper } from '../domain/employee/repository/mapper/employeeMapper.ts'
+import { EmployeeRepository } from '../domain/employee/repository/employeeRepository.ts'
+import { EmployeeService } from '../domain/employee/service/employeeService.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {
@@ -25,10 +25,10 @@ export interface Cradle {
     accountMapper: AccountMapper
     accountRepository: AccountRepository
     accountService: AccountService
-    userSheet: SheetClient
-    userMapper: UserMapper
-    userRepository: UserRepository
-    userService: UserService
+    employeeSheet: SheetClient
+    employeeMapper: EmployeeMapper
+    employeeRepository: EmployeeRepository
+    employeeService: EmployeeService
     googleOAuthRepository: GoogleOAuthRepository
     tokenGenerator: TokenGenerator
     accessTokenRepository: AccessTokenRepository
@@ -45,18 +45,18 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         now: asValue(() => new Date()),
         lock: asClass(ScriptLock).singleton(),
         syncLogger: asClass(SyncLogger).singleton(),
-        accountSheet: asFunction(() => new GoogleSheetClient('accounts', ACCOUNT_HEADERS)).singleton(),
+        accountSheet: asFunction(() => new GoogleSheetClient('직원_계정', ACCOUNT_HEADERS)).singleton(),
         accountMapper: asClass(AccountMapper).singleton(),
         accountRepository: asClass(AccountRepository).singleton(),
         accountService: asClass(AccountService).singleton(),
-        userSheet: asFunction(() => new GoogleSheetClient('users', USER_HEADERS)).singleton(),
-        userMapper: asClass(UserMapper).singleton(),
-        userRepository: asClass(UserRepository).singleton(),
-        userService: asClass(UserService).singleton(),
+        employeeSheet: asFunction(() => new GoogleSheetClient('직원', EMPLOYEE_HEADERS)).singleton(),
+        employeeMapper: asClass(EmployeeMapper).singleton(),
+        employeeRepository: asClass(EmployeeRepository).singleton(),
+        employeeService: asClass(EmployeeService).singleton(),
         googleOAuthRepository: asClass(HttpGoogleOAuthRepository).singleton(),
         tokenGenerator: asClass(GasTokenGenerator).singleton(),
         accessTokenRepository: asClass(CacheAccessTokenRepository).singleton(),
-        sessionSheet: asFunction(() => new GoogleSheetClient('sessions', SESSION_HEADERS)).singleton(),
+        sessionSheet: asFunction(() => new GoogleSheetClient('로그인_세션', SESSION_HEADERS)).singleton(),
         sessionMapper: asClass(SessionMapper).singleton(),
         sessionRepository: asClass(SessionRepository).singleton(),
         sessionService: asClass(SessionService).singleton(),

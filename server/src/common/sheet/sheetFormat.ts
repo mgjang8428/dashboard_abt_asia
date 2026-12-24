@@ -38,7 +38,8 @@ export function cellToString(value: unknown): string {
  * 필요한 헤더가 없으면 빠진 헤더 이름을 모두 담아 에러를 낸다. 빈 행은 건너뛴다.
  */
 export function parseSheetTable(sheetName: string, values: unknown[][], requiredHeaders: readonly string[]): SheetTable {
-    const headers = (values[0] ?? []).map(cellToString)
+    // 한글은 똑같아 보여도 자모가 나뉘어 있을 수 있어(NFD) 완성형으로 맞춘다
+    const headers = (values[0] ?? []).map((cell) => cellToString(cell).normalize('NFC'))
     const missing = requiredHeaders.filter((header) => !headers.includes(header))
     if (missing.length > 0) {
         throw new Error(`'${sheetName}' 탭에 헤더가 없습니다: ${missing.join(', ')}`)

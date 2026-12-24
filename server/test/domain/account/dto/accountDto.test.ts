@@ -6,7 +6,9 @@ describe('toAccountResult', () => {
     it('엔티티의 값을 빠짐없이 같은 이름으로 옮긴다', () => {
         const account = new AccountMapper().toEntity({
             ...Object.fromEntries(ACCOUNT_HEADERS.map((header) => [header, `${header} 값`])),
-            account_num: '1',
+            계정_id: '1',
+            직원_id: '2',
+            권한_id: '3',
         })
 
         expect(toAccountResult(account)).toEqual({ ...account })

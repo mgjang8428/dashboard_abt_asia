@@ -20,7 +20,7 @@ describe('CacheAccessTokenRepository', () => {
 
     it('30분 동안 저장하고, 지우면 찾을 수 없다', () => {
         const repository = new CacheAccessTokenRepository()
-        const owner = { sessionNum: 3, accountNum: 7 }
+        const owner = { sessionId: 3, accountId: 7 }
 
         repository.insert('hash', owner)
 

@@ -2,10 +2,10 @@ import { container } from '../../config/container.ts'
 import { toMeResponse } from '../dto/meDto.ts'
 import type { Handler } from '../types.ts'
 
-/** 로그인한 사람의 메일과 사용자 정보를 돌려준다. */
+/** 로그인한 사람의 메일과 직원 정보를 돌려준다. */
 export const get: Handler = (_request, context) => {
     // secure API라서 인증 필터가 계정을 담아 둔다
     const account = context.account!
-    const user = container.cradle.userService.findByAccountNum(account.account_num)
-    return { status: 200, data: toMeResponse(account, user) }
+    const employee = container.cradle.employeeService.findById(account.employee_id)
+    return { status: 200, data: toMeResponse(account, employee) }
 }

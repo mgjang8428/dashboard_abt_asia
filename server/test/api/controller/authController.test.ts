@@ -4,13 +4,13 @@ import { container } from '../../../src/config/container.ts'
 import { IdToken } from '../../../src/domain/auth/entity/idToken.ts'
 import type { TokenResult } from '../../../src/domain/auth/dto/authDto.ts'
 import { serverApi } from '../../../src/main.ts'
-import { registerFakes, type fakeGoogleOAuth } from '../../support/fakes.ts'
+import { createAccount, registerFakes, type fakeGoogleOAuth } from '../../support/fakes.ts'
 
 describe('authController', () => {
     beforeEach(() => {
-        const { accountService, googleOAuthRepository } = registerFakes(container).cradle
-        const { idTokens } = googleOAuthRepository as ReturnType<typeof fakeGoogleOAuth>
-        accountService.create('fred@example.com')
+        const { cradle } = registerFakes(container)
+        const { idTokens } = cradle.googleOAuthRepository as ReturnType<typeof fakeGoogleOAuth>
+        createAccount(cradle, 'fred@example.com')
         for (const [code, email] of [['fred', 'fred@example.com'], ['nobody', 'nobody@example.com']]) {
             idTokens.set(code, new IdToken({
                 iss: 'https://accounts.google.com',
