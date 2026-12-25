@@ -381,8 +381,8 @@ export class EmployeeSyncService {
     }
 
     /**
-     * 메일이나 sub가 겹치는 사람을 skipped에 더한다. 건너뛰면 계정이 그대로 남아 다른 사람의 판단이 달라지므로,
-     * 더 겹치는 사람이 없을 때까지 다시 본다. 겹치는 사람은 한 번에 함께 건너뛰어 행 순서는 결과를 바꾸지 않는다.
+     * 메일이나 sub가 겹치는 사람을 skipped에 더한다. 메일은 이번 실행을 반영한 뒤의 것으로 비교해 맞바꾼 메일은 겹침이 아니다.
+     * 건너뛴 사람의 계정은 저장된 메일 그대로 남아 다른 사람의 판단이 달라지므로, 더 겹치는 사람이 없을 때까지 다시 본다. 겹치는 사람은 한 번에 함께 건너뛰어 행 순서는 결과를 바꾸지 않는다.
      * 복구를 건너뛰면 그 계정은 유효하지 않으므로, 복구할 사람의 겹침부터 건너뛴다.
      * 복구할 사람끼리 연쇄로 겹치면 함께 건너뛰므로, 앞사람이 빠져 겹치지 않게 되는 사람도 건너뛸 수 있다.
      */
@@ -399,12 +399,15 @@ export class EmployeeSyncService {
             const remaining = subjects.filter((subject) => !skipped.has(subject))
             const removed = new Set(remaining.filter((subject) => !(subject.isSelf && !subject.row))
                 .flatMap((subject) => subject.removals.map((account) => account.account_id)))
-            // 반영한 뒤에도 유효하거나 이번에 되살릴 계정. 메일은 지금 저장된 값으로 비교한다
+            // 반영한 뒤에도 유효하거나 이번에 되살릴 계정
             const valid = [
                 ...accounts.accounts.filter((account) => account.deleted_at === '' && !removed.has(account.account_id)),
                 ...remaining.filter(restores).map((subject) => subject.account!),
             ]
-            const byEmail = this.groupBy(valid, (account) => account.email)
+            // 반영할 사람의 계정은 바뀔 메일로, 그 밖의 계정은 저장된 메일로 본다
+            const nextEmails = new Map(remaining.flatMap((subject): [AccountResult, string][] =>
+                subject.row && subject.account ? [[subject.account, subject.email]] : []))
+            const byEmail = this.groupBy(valid, (account) => nextEmails.get(account) ?? account.email)
             const bySub = this.groupBy(valid, (account) => account.sub)
 
             const conflicts = remaining.flatMap((subject): [Subject, string][] => {

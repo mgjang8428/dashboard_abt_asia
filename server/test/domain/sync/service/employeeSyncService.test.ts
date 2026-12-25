@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import type { SheetRecord } from '../../../../src/common/sheet/sheetFormat.ts'
 import { ConfigError, ForbiddenError, LockTimeoutError } from '../../../../src/common/errors.ts'
+import { IdToken } from '../../../../src/domain/auth/entity/idToken.ts'
 import { ACCOUNT_COLUMNS } from '../../../../src/domain/account/repository/mapper/accountMapper.ts'
 import { EMPLOYEE_COLUMNS } from '../../../../src/domain/employee/repository/mapper/employeeMapper.ts'
 import { RAW_EMPLOYEE_HEADERS } from '../../../../src/domain/sync/repository/mapper/rawEmployeeMapper.ts'
 import type { SyncCountResult, SyncLogResult } from '../../../../src/domain/sync/dto/syncDto.ts'
-import { createTestContainer, type FakeRawSheetClient } from '../../../support/fakes.ts'
+import { createTestContainer, type FakeRawSheetClient, type fakeGoogleOAuth } from '../../../support/fakes.ts'
 
 const WARNING = '인사 명부와 퇴사자명부에 모두 있습니다'
 const NONE: SyncCountResult = { inserted: 0, updated: 0, deleted: 0, restored: 0, skipped: 0, duplicated: 0 }
@@ -459,25 +460,6 @@ describe('employeeSyncService', () => {
             expect(snapshot().employees.filter((record) => record.사번 !== 'A')).toEqual(before.employees.filter((record) => record.사번 !== 'A'))
         })
 
-        it('메일을 서로 바꾼 두 직원은 지금 저장된 메일과 겹쳐 둘 다 그대로다', () => {
-            syncWith([person('1'), person('2')])
-            const before = snapshot()
-
-            const counts = syncWith([person('1', { 메일: 'u2@example.com', 팀: 'x' }), person('2', { 메일: 'u1@example.com' })])
-
-            expect(counts).toEqual({ ...NONE, skipped: 2 })
-            expect(snapshot()).toEqual(before)
-        })
-
-        it('남의 저장된 메일을 가져오는 행만 건너뛰고, 다음 실행에서 반영된다', () => {
-            syncWith([person('1'), person('2')])
-            const moved = [person('1', { 메일: 'u2@example.com' }), person('2', { 메일: 'new@example.com' })]
-
-            expect(syncWith(moved)).toEqual({ ...NONE, updated: 1, skipped: 1 })
-            expect(sync()).toEqual({ ...NONE, updated: 1 })
-            expect(accountOf('1').이메일).toBe('u2@example.com')
-        })
-
         it('예전 사번의 삭제가 건너뛰어지면 그 메일을 쓰는 새 직원도 건너뛰고, 행 순서와 상관없다', () => {
             syncWith([person('1')])
             // 번호가 잘못된 행 때문에 사번 1은 삭제하지 못하고, 계정이 그대로 남는다
@@ -636,6 +618,157 @@ describe('employeeSyncService', () => {
             syncWith([person('1')])
 
             expect(employeeOf('1').직원_id).toBe('41')
+        })
+    })
+
+    describe('메일 맞바꿈', () => {
+        const DUPLICATE = '메일이 다른 사람의 메일과 겹칩니다'
+        const mail = (name: string) => `${name}@example.com`
+        const withMail = (employeeNo: string, name: string, overrides: SheetRecord = {}) =>
+            person(employeeNo, { 메일: mail(name), ...overrides })
+        const emails = (...employeeNos: string[]) => employeeNos.map((employeeNo) => accountOf(employeeNo).이메일)
+        const loginValues = (employeeNo: string) => {
+            const { sub, 상태, 권한_id } = accountOf(employeeNo)
+            return { sub, 상태, 권한_id }
+        }
+
+        it('두 직원의 메일이 맞바뀌면 한 번에 반영하고, sub·상태·권한은 각자 그대로다', () => {
+            syncWith([person('1'), person('2')])
+            patchAccount('1', { sub: 'sub-1', 상태: '활성', 권한_id: '2' })
+            patchAccount('2', { sub: 'sub-2' })
+            const before = ['1', '2'].map(loginValues)
+
+            const counts = syncWith([withMail('1', 'u2', { 팀: '새 팀' }), withMail('2', 'u1')])
+
+            expect(counts).toEqual({ ...NONE, updated: 2 })
+            expect(emails('1', '2')).toEqual([mail('u2'), mail('u1')])
+            expect(['1', '2'].map(loginValues)).toEqual(before)
+            expect(employeeOf('1').팀).toBe('새 팀')
+            expect(messages('WARN')).toEqual([])
+            expect(sync()).toEqual(NONE)
+        })
+
+        it('셋이 메일을 돌려 바꾸면 명부 순서와 상관없이 한 번에 반영한다', () => {
+            syncWith([person('1'), person('2'), person('3')])
+
+            const counts = syncWith([withMail('3', 'u1'), withMail('1', 'u2'), withMail('2', 'u3')])
+
+            expect(counts).toEqual({ ...NONE, updated: 3 })
+            expect(emails('1', '2', '3')).toEqual([mail('u2'), mail('u3'), mail('u1')])
+            expect(sync()).toEqual(NONE)
+        })
+
+        it('다른 직원의 예전 메일을 받고 그 직원이 새 메일로 바뀌면 한 번에 반영한다', () => {
+            syncWith([person('1'), person('2')])
+
+            expect(syncWith([withMail('1', 'u2'), withMail('2', 'new')])).toEqual({ ...NONE, updated: 2 })
+            expect(emails('1', '2')).toEqual([mail('u2'), mail('new')])
+            expect(sync()).toEqual(NONE)
+        })
+
+        it.each([
+            ['성명이 없음', { 성명: '' }, '성명이 없습니다'],
+            ['임의 사용자의 메일을 받음', { 메일: 'guest@example.com' }, '임의 사용자의 메일과 겹칩니다'],
+        ] as [string, SheetRecord, string][])('메일을 내줄 직원이 건너뛰어지면(%s) 받을 직원도 그대로다', (_name, values, reason) => {
+            syncWith([person('1'), person('2'), person('3')])
+            container.cradle.accountService.createCustomUser({
+                name: '외부', email: 'guest@example.com', role_id: 3, corporation: '', team: '', part: '', requester_id: adminId,
+            })
+            const before = snapshot()
+
+            // 3은 1의 메일을, 1은 2의 메일을 받고 2가 건너뛰어진다
+            const counts = syncWith([withMail('1', 'u2'), withMail('2', 'u3', values), withMail('3', 'u1')])
+
+            expect(counts).toEqual({ ...NONE, skipped: 3 })
+            expect(snapshot()).toEqual(before)
+            expect(messages('WARN', '1')).toEqual([`인사 명부 3행: ${DUPLICATE}`])
+            expect(messages('WARN', '2')).toEqual([`인사 명부 4행: ${reason}`])
+            expect(messages('WARN', '3')).toEqual([`인사 명부 5행: ${DUPLICATE}`])
+        })
+
+        it('새 직원은 이번에 비는 메일로 추가한다', () => {
+            syncWith([person('1')])
+
+            expect(syncWith([withMail('1', 'new'), withMail('2', 'u1')])).toEqual({ ...NONE, inserted: 1, updated: 1 })
+            expect(emails('1', '2')).toEqual([mail('new'), mail('u1')])
+            expect(sync()).toEqual(NONE)
+        })
+
+        it('복구할 직원은 이번에 비는 메일을 받는다', () => {
+            syncWith([person('1'), person('2')])
+            syncWith([person('1')])
+
+            expect(syncWith([withMail('1', 'new'), withMail('2', 'u1')])).toEqual({ ...NONE, restored: 1, updated: 1 })
+            expect(emails('1', '2')).toEqual([mail('new'), mail('u1')])
+            expect(sync()).toEqual(NONE)
+        })
+
+        it('복구하면서 다른 직원과 메일을 맞바꾼다', () => {
+            syncWith([person('1'), person('2')])
+            syncWith([person('1')])
+
+            expect(syncWith([withMail('1', 'u2'), withMail('2', 'u1')])).toEqual({ ...NONE, restored: 1, updated: 1 })
+            expect(emails('1', '2')).toEqual([mail('u2'), mail('u1')])
+        })
+
+        /** Google에서 이 메일과 sub의 ID 토큰을 받아 로그인한다. */
+        function login(email: string, sub: string): void {
+            const { idTokens } = container.cradle.googleOAuthRepository as ReturnType<typeof fakeGoogleOAuth>
+            idTokens.set(sub, new IdToken({
+                iss: 'https://accounts.google.com', aud: 'client-id', exp: new Date('2026-12-31T00:00:00Z').getTime() / 1000,
+                sub, email, email_verified: true,
+            }))
+            container.cradle.authService.login(sub)
+        }
+
+        it.each([
+            ['메일 변경', [withMail('1', 'new'), withMail('2', 'u1')], mail('new')],
+            ['새 사번으로 재입사', [withMail('2', 'u1')], mail('u1')],
+        ])('%s: 계정을 바꾸고 추가하기 전에 끊기면 새 직원의 로그인은 거부되고, 다시 실행하면 차단 계정이 생긴다', (_name, roster, oldEmail) => {
+            syncWith([person('1')])
+            patchAccount('1', { 상태: '활성' })
+            vi.spyOn(accountSheet, 'insertAll').mockImplementationOnce(() => {
+                throw new Error('끊김')
+            })
+            setRoster(roster)
+            expect(() => sync()).toThrow('끊김')
+
+            expect(accountsOf('2')).toEqual([])
+            expect(() => login(mail('u1'), 'sub-2')).toThrow(ForbiddenError)
+            expect(accountOf('1')).toMatchObject({ 이메일: oldEmail, sub: '' })
+
+            sync()
+
+            expect(accountsOf('2')).toHaveLength(1)
+            expect(accountOf('2')).toMatchObject({ 이메일: mail('u1'), 상태: '차단', sub: '', 삭제시각: '' })
+            expect(sync()).toEqual(NONE)
+        })
+
+        it('계정을 바꾸기 전에 끊기면 새 계정도 만들지 않고, 다시 실행하면 명부대로 맞는다', () => {
+            syncWith([person('1')])
+            vi.spyOn(accountSheet, 'updateAll').mockImplementationOnce(() => {
+                throw new Error('끊김')
+            })
+            setRoster([withMail('1', 'new'), withMail('2', 'u1')])
+            expect(() => sync()).toThrow('끊김')
+            expect(accountsOf('2')).toEqual([])
+
+            sync()
+
+            expect(emails('1', '2')).toEqual([mail('new'), mail('u1')])
+            expect(sync()).toEqual(NONE)
+        })
+
+        it('로그인한 적 없는 두 직원의 메일이 맞바뀌면 각자 새 메일로 자기 계정에 연결된다', () => {
+            syncWith([person('1'), person('2')])
+            patchAccount('1', { 상태: '활성' })
+            patchAccount('2', { 상태: '활성' })
+            syncWith([withMail('1', 'u2'), withMail('2', 'u1')])
+
+            login(mail('u2'), 'sub-1')
+            login(mail('u1'), 'sub-2')
+
+            expect([accountOf('1').sub, accountOf('2').sub]).toEqual(['sub-1', 'sub-2'])
         })
     })
 

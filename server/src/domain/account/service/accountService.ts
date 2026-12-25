@@ -157,8 +157,9 @@ export class AccountService {
             const at = this.timestamp()
             const created = creates.map((command) => Account.create(command, at))
             const changed = this.applyChanges(changes, at)
-            this.accountRepository.insertAll(created)
+            // 새 계정이 넘겨받는 메일을 기존 계정에서 먼저 비운다. 반대 순서로 끊기면 그 메일의 로그인이 기존 계정에 연결된다
             this.accountRepository.updateAll(changed)
+            this.accountRepository.insertAll(created)
         })
     }
 
