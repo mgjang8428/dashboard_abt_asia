@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { changeRole, changeStatus, createUser, deleteUser, getUsers, updateUser } from '../../../src/admin/model/userApi.ts'
+import { changeRole, changeStatus, createUser, deleteUser, getDeletedUsers, getUsers, updateUser } from '../../../src/admin/model/userApi.ts'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
@@ -18,6 +18,13 @@ describe('userApi', () => {
 
     await expect(getUsers()).resolves.toEqual(data)
     expect(callServer).toHaveBeenCalledWith(expect.objectContaining({ method: 'GET', url: '/admin/users', token: 'a' }))
+  })
+
+  it('삭제된 직원 목록을 받는다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: [] })
+
+    await expect(getDeletedUsers()).resolves.toEqual([])
+    expect(callServer).toHaveBeenCalledWith(expect.objectContaining({ method: 'GET', url: '/admin/users/deleted' }))
   })
 
   it.each([

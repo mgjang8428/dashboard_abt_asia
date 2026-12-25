@@ -10,6 +10,10 @@ import {
   type UserFilter,
 } from '../model/userList.ts'
 import { toErrorMessage } from './errorMessage.ts'
+import { useDeletedUsers } from './useDeletedUsers.ts'
+
+/** 사용자 관리의 탭. DELETED는 삭제된 직원이다. */
+export type UserTab = UserType | 'DELETED'
 
 /** 한 번 더 확인받을 동작. */
 export interface Confirmation {
@@ -28,7 +32,8 @@ export function useUserManage() {
   const [attempt, setAttempt] = useState(0)
   const [users, setUsers] = useState<User[]>([])
   const [roles, setRoles] = useState<Role[]>([])
-  const [tab, setTab] = useState<UserType>('EMPLOYEE')
+  const [tab, setTab] = useState<UserTab>('EMPLOYEE')
+  const deleted = useDeletedUsers()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<UserFilter['status']>('ALL')
   /** 저장 중인 행의 계정 번호. */
@@ -62,6 +67,12 @@ export function useUserManage() {
   function retry() {
     setLoadState('loading')
     setAttempt((value) => value + 1)
+  }
+
+  /** 삭제된 직원 탭은 열 때마다 새로 불러온다. */
+  function selectTab(next: UserTab) {
+    if (next === 'DELETED' && tab !== 'DELETED') deleted.load()
+    setTab(next)
   }
 
   /** 성공하면 그 사용자만 목록에 반영하고, 실패하면 목록은 두고 서버의 안내를 보여준다. */
@@ -149,13 +160,14 @@ export function useUserManage() {
     retry,
     roles,
     tab,
-    setTab,
+    setTab: selectTab,
+    deleted,
     search,
     setSearch,
     statusFilter,
     setStatusFilter,
     counts: { EMPLOYEE: countUsers(users, 'EMPLOYEE'), CUSTOM: countUsers(users, 'CUSTOM') },
-    shownUsers: filterUsers(users, { type: tab, search, status: statusFilter }),
+    shownUsers: tab === 'DELETED' ? [] : filterUsers(users, { type: tab, search, status: statusFilter }),
     savingIds,
     saveError,
     setStatus,

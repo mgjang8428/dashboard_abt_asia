@@ -93,6 +93,12 @@ describe('직원 데이터 수동 동기화 화면', () => {
     expect(shown).not.toMatch(/임의 사용자|삭제된 직원/)
   })
 
+  it('실행한 적이 없으면 두 직원 수가 달라도 건너뜀 확인을 안내하지 않는다', () => {
+    const status = syncStatus({ cleaned: { count: 8 }, last_run: null, last_success_at: null })
+
+    expect(text(<SyncStatusPanel status={toStatusView(status)} />)).not.toContain('건너뜀 건수와 로그를 확인해 주세요')
+  })
+
   it('실행 중에는 버튼을 막고 진행 중임을 표시한다', () => {
     const html = renderToStaticMarkup(action({ running: true }))
 

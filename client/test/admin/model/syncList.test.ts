@@ -10,10 +10,11 @@ describe('syncList', () => {
     expect(formatDuration(syncRun({ finished_at: '' }))).toBe('-')
   })
 
-  it('두 직원 수가 다를 때만 다르다고 본다. RAW를 읽지 못하면 비교하지 않는다', () => {
+  it('실행한 적이 있고 두 직원 수가 다를 때만 다르다고 본다. RAW를 읽지 못하면 비교하지 않는다', () => {
     expect(isCountMismatch(syncStatus())).toBe(false)
     expect(isCountMismatch(syncStatus({ cleaned: { count: 8 } }))).toBe(true)
     expect(isCountMismatch(syncStatus({ raw: { count: null, message: '이유' } }))).toBe(false)
+    expect(isCountMismatch(syncStatus({ cleaned: { count: 8 }, last_run: null }))).toBe(false)
   })
 
   it('로그를 레벨별로 고른다', () => {
