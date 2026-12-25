@@ -200,7 +200,7 @@ export function fakeRoleSheet(): SheetClient {
 
 /** 직원 한 명을 시트에 바로 넣고 번호를 반환한다. 시계는 흐르지 않는다. */
 export function insertEmployee({ employeeSheet, employeeMapper }: Cradle, name = '홍길동'): number {
-    const employee = Employee.create({ employee_no: '', name, corporation: '', team: '', part: '', joined_on: '' }, '')
+    const employee = Employee.create({ employee_no: '', name, corporation: '', team: '', part: '', joined_on: '', english_nickname: '', position: '', job: '', category: '' }, '')
     const record = employeeSheet.insert(EMPLOYEE_COLUMNS.employee_id, employeeMapper.toRecord(employee))
     return employeeMapper.toEntity(record).employee_id!
 }

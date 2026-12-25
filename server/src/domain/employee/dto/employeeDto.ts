@@ -9,6 +9,13 @@ export interface CreateEmployeeCommand {
     part: string
     /** 입사일 `YYYY-MM-DD`. 없으면 빈 문자열. */
     joined_on: string
+    english_nickname: string
+    /** 직책. */
+    position: string
+    /** 직무. */
+    job: string
+    /** 구분. */
+    category: string
 }
 
 /** 바꿀 값만 담는다. */
@@ -23,6 +30,12 @@ export interface EmployeeResult {
     team: string
     part: string
     joined_on: string
+    english_nickname: string
+    position: string
+    job: string
+    category: string
+    /** 동기화 경고 사유. 없으면 빈 문자열. */
+    sync_warning: string
     /** 임의 사용자(사번 없이 관리자가 등록한 사람)인지. */
     is_custom: boolean
     created_at: string
@@ -41,6 +54,11 @@ export function toEmployeeResult(employee: Employee): EmployeeResult {
         team: employee.team,
         part: employee.part,
         joined_on: employee.joined_on,
+        english_nickname: employee.english_nickname,
+        position: employee.position,
+        job: employee.job,
+        category: employee.category,
+        sync_warning: employee.sync_warning,
         is_custom: employee.isCustom(),
         created_at: employee.created_at,
         updated_at: employee.updated_at,

@@ -69,7 +69,9 @@ export class AccountService {
             const normalizedEmail = Account.normalizeEmail(email)
             this.assertEmailUnique(normalizedEmail)
             this.assertRoleExists(role_id)
-            const employee = this.employeeService.create({ ...profile, employee_no: '', joined_on: '' })
+            const employee = this.employeeService.create({
+                ...profile, employee_no: '', joined_on: '', english_nickname: '', position: '', job: '', category: '',
+            })
             const account = Account.create({ employee_id: employee.employee_id, email: normalizedEmail, role_id }, this.timestamp())
             return { account: toAccountResult(this.accountRepository.insert(account)), employee }
         })

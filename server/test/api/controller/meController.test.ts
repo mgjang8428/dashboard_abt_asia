@@ -23,6 +23,10 @@ describe('meController', () => {
             team: '팀',
             part: '파트',
             joined_on: '2026-01-02',
+            english_nickname: '닉네임',
+            position: '직책',
+            job: '직무',
+            category: '구분',
         }).employee_id
     }
 

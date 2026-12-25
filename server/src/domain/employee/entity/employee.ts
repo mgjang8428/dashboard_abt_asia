@@ -9,6 +9,10 @@ const EMPLOYEE_PROFILE_FIELDS = [
     'team',
     'part',
     'joined_on',
+    'english_nickname',
+    'position',
+    'job',
+    'category',
 ] as const satisfies readonly (keyof Employee)[]
 
 /** 직원 정보 중 생성·수정할 수 있는 값. */
@@ -26,6 +30,15 @@ export class Employee {
     part: string
     /** 입사일 `YYYY-MM-DD`. 없으면 빈 문자열. */
     joined_on: string
+    english_nickname: string
+    /** 직책. */
+    position: string
+    /** 직무. */
+    job: string
+    /** 구분. */
+    category: string
+    /** 화면에 보여줄 동기화 경고 사유. 없으면 빈 문자열. 동기화만 바꾸므로 create, update로는 바꿀 수 없다. */
+    sync_warning: string
     readonly created_at: string
     updated_at: string
     /** 비어 있으면 유효한 행, 값이 있으면 소프트 삭제된 행. */
@@ -39,6 +52,11 @@ export class Employee {
         this.team = fields.team
         this.part = fields.part
         this.joined_on = fields.joined_on
+        this.english_nickname = fields.english_nickname
+        this.position = fields.position
+        this.job = fields.job
+        this.category = fields.category
+        this.sync_warning = fields.sync_warning
         this.created_at = fields.created_at
         this.updated_at = fields.updated_at
         this.deleted_at = fields.deleted_at
@@ -49,6 +67,7 @@ export class Employee {
         const employee = new Employee({
             ...normalizeProfile(profile),
             employee_id: null,
+            sync_warning: '',
             created_at: at,
             updated_at: at,
             deleted_at: '',
@@ -111,5 +130,9 @@ function normalizeProfile(profile: EmployeeProfile): EmployeeProfile {
         team: profile.team.trim(),
         part: profile.part.trim(),
         joined_on: profile.joined_on.trim(),
+        english_nickname: profile.english_nickname.trim(),
+        position: profile.position.trim(),
+        job: profile.job.trim(),
+        category: profile.category.trim(),
     }
 }
