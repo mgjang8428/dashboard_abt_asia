@@ -223,9 +223,20 @@ describe('GoogleSheetClient 일괄 추가·수정', () => {
         expect(maxRows).toBeGreaterThan(505)
     })
 
+    it('번호 없이 여러 행을 sequences를 건드리지 않고 열 묶음마다 한 번에 쓴다', () => {
+        client.appendAll(newRecords(200))
+
+        expect(values()).toHaveLength(204)
+        expect(values()[4]).toEqual(['', '새0', '', '2026-01-01'])
+        expect(calls.filter((call) => call.endsWith('setValues'))).toEqual(['직원 setValues', '직원 setValues'])
+        expect(values('sequences')[1]).toEqual(['직원', '5'])
+        expect(maxRows).toBeGreaterThan(204)
+    })
+
     it('빈 목록이면 시트를 부르지 않는다', () => {
         expect(client.insertAll('직원_id', [])).toEqual([])
         client.updateAll('직원_id', [])
+        client.appendAll([])
 
         expect(calls).toEqual([])
     })

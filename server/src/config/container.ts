@@ -29,6 +29,11 @@ import { SettingService } from '../domain/setting/service/settingService.ts'
 import { RawEmployeeMapper } from '../domain/sync/repository/mapper/rawEmployeeMapper.ts'
 import { RawEmployeeRepository } from '../domain/sync/repository/rawEmployeeRepository.ts'
 import { EmployeeSyncService } from '../domain/sync/service/employeeSyncService.ts'
+import { SYNC_LOG_HEADERS, SyncLogMapper } from '../domain/sync/repository/mapper/syncLogMapper.ts'
+import { SYNC_RUN_HEADERS, SyncRunMapper } from '../domain/sync/repository/mapper/syncRunMapper.ts'
+import { SyncLogRepository } from '../domain/sync/repository/syncLogRepository.ts'
+import { SyncRunRepository } from '../domain/sync/repository/syncRunRepository.ts'
+import { SyncRunService } from '../domain/sync/service/syncRunService.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {
@@ -67,6 +72,13 @@ export interface Cradle {
     rawEmployeeMapper: RawEmployeeMapper
     rawEmployeeRepository: RawEmployeeRepository
     employeeSyncService: EmployeeSyncService
+    syncRunSheet: SheetClient
+    syncRunMapper: SyncRunMapper
+    syncRunRepository: SyncRunRepository
+    syncLogSheet: SheetClient
+    syncLogMapper: SyncLogMapper
+    syncLogRepository: SyncLogRepository
+    syncRunService: SyncRunService
 }
 
 /** 의존성을 모두 등록한 컨테이너를 만든다. 꺼낼 때 필요한 것을 만들어 연결하고, 한 번 만든 것은 다시 쓴다. */
@@ -107,6 +119,13 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         rawEmployeeMapper: asClass(RawEmployeeMapper).singleton(),
         rawEmployeeRepository: asClass(RawEmployeeRepository).singleton(),
         employeeSyncService: asClass(EmployeeSyncService).singleton(),
+        syncRunSheet: asFunction(() => new GoogleSheetClient('동기화_실행', SYNC_RUN_HEADERS)).singleton(),
+        syncRunMapper: asClass(SyncRunMapper).singleton(),
+        syncRunRepository: asClass(SyncRunRepository).singleton(),
+        syncLogSheet: asFunction(() => new GoogleSheetClient('동기화_로그', SYNC_LOG_HEADERS)).singleton(),
+        syncLogMapper: asClass(SyncLogMapper).singleton(),
+        syncLogRepository: asClass(SyncLogRepository).singleton(),
+        syncRunService: asClass(SyncRunService).singleton(),
     })
 }
 

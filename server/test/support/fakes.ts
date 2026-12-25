@@ -19,6 +19,8 @@ import { SystemSetting } from '../../src/domain/setting/entity/systemSetting.ts'
 import type { SettingRepository } from '../../src/domain/setting/repository/settingRepository.ts'
 import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/mapper/roleMapper.ts'
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
+import { SYNC_LOG_HEADERS } from '../../src/domain/sync/repository/mapper/syncLogMapper.ts'
+import { SYNC_RUN_HEADERS } from '../../src/domain/sync/repository/mapper/syncRunMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
 export function fakeSheetClient(headers: readonly string[], sheetName = '시트'): SheetClient {
@@ -46,6 +48,9 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
         },
         append(record) {
             records.push({ ...record })
+        },
+        appendAll(newRecords) {
+            records.push(...newRecords.map((record) => ({ ...record })))
         },
         read,
         readColumns: (columns) => read().rows.map(({ rowNumber, record }) => ({
@@ -309,6 +314,8 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         sessionSheet: asValue(fakeSheetClient(SESSION_HEADERS)),
         settingRepository: asValue(fakeSettingRepository()),
         rawSheetClient: asValue(fakeRawSheetClient()),
+        syncRunSheet: asValue(fakeSheetClient(SYNC_RUN_HEADERS, '동기화_실행')),
+        syncLogSheet: asValue(fakeSheetClient(SYNC_LOG_HEADERS, '동기화_로그')),
         logSheet: asValue(fakeSheetClient(DAILY_LOG_HEADERS, '시스템_로그')),
     })
 }

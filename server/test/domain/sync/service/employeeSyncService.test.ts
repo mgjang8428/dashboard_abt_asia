@@ -37,7 +37,7 @@ describe('employeeSyncService', () => {
 
     let logs: SyncLogRecord[]
     function sync(): SyncCountResult {
-        const counts = container.cradle.employeeSyncService.run(adminId)
+        const counts = container.cradle.employeeSyncService.reflect(adminId)
         logs = container.cradle.syncLogger.take()
         return counts
     }

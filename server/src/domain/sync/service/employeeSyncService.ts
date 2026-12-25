@@ -1,4 +1,6 @@
+import { ConfigError } from '../../../common/errors.ts'
 import type { Lock } from '../../../common/lock/scriptLock.ts'
+import type { Logger } from '../../../common/logger/logger.ts'
 import type { SyncLogger } from '../../../common/syncLogger.ts'
 import type { AccountResult, AccountSnapshotResult, SyncAccountChange, SyncAccountCommand } from '../../account/dto/accountDto.ts'
 import type { AccountService } from '../../account/service/accountService.ts'
@@ -9,11 +11,18 @@ import type {
     SyncEmployeeCommand,
 } from '../../employee/dto/employeeDto.ts'
 import type { EmployeeService } from '../../employee/service/employeeService.ts'
-import type { SyncCountResult } from '../dto/syncDto.ts'
+import type { EmployeeSyncStatusResult, SyncCountResult, SyncRunResult } from '../dto/syncDto.ts'
 import type { RawEmployee, RawRetiredEmployee } from '../entity/rawEmployee.ts'
 import type { RawEmployeeRepository } from '../repository/rawEmployeeRepository.ts'
+import type { SyncRunService } from './syncRunService.ts'
 
 const SYNC = 'employee'
+
+/** 실패한 실행의 결과를 저장할 때 잠금을 기다리는 시간. 다른 실행이 반영하는 동안에도 기록을 남긴다. */
+const FAILED_WAIT_MS = 60_000
+
+/** 실패한 실행의 건수. */
+const NO_COUNTS: SyncCountResult = { inserted: 0, updated: 0, deleted: 0, restored: 0, skipped: 0, duplicated: 0 }
 
 /** 새 계정의 권한(일반). */
 const DEFAULT_ROLE_ID = 4
@@ -81,7 +90,9 @@ export interface EmployeeSyncServiceDeps {
     rawEmployeeRepository: RawEmployeeRepository
     employeeService: EmployeeService
     accountService: AccountService
+    syncRunService: SyncRunService
     syncLogger: SyncLogger
+    logger: Logger
     lock: Lock
 }
 
@@ -90,29 +101,107 @@ export class EmployeeSyncService {
     private readonly rawEmployeeRepository: RawEmployeeRepository
     private readonly employeeService: EmployeeService
     private readonly accountService: AccountService
+    private readonly syncRunService: SyncRunService
     private readonly syncLogger: SyncLogger
+    private readonly logger: Logger
     private readonly lock: Lock
 
-    constructor({ rawEmployeeRepository, employeeService, accountService, syncLogger, lock }: EmployeeSyncServiceDeps) {
+    constructor({
+        rawEmployeeRepository, employeeService, accountService, syncRunService, syncLogger, logger, lock,
+    }: EmployeeSyncServiceDeps) {
         this.rawEmployeeRepository = rawEmployeeRepository
         this.employeeService = employeeService
         this.accountService = accountService
+        this.syncRunService = syncRunService
         this.syncLogger = syncLogger
+        this.logger = logger
         this.lock = lock
     }
 
-    /** 동기화한다. 명부를 읽지 못하거나, 요청한 사람이 활성 관리자가 아니거나, 잠금을 얻지 못하면 에러를 낸다. */
-    run(requesterId: number): SyncCountResult {
-        const rows = this.rawEmployeeRepository.findAll()
-        const retiredRows = this.rawEmployeeRepository.findAllRetired()
-        return this.lock.run(() => {
-            const accounts = this.accountService.findAllForSync(requesterId)
-            const requester = accounts.accounts.find((account) => account.account_id === requesterId && account.deleted_at === '')!
-            const cleaned = { employees: this.employeeService.findAllForSync(), accounts, requester }
-            const plan = this.plan(rows, retiredRows, cleaned)
-            this.save(plan)
-            return plan.counts
-        })
+    /**
+     * 동기화를 실행하고 실행 기록과 로그를 저장한다. 동기화가 실패해도 FAILED로 저장하고 반환한다.
+     * 시작이나 결과를 저장하지 못하면 에러를 낸다. 시작을 저장하지 못하면 아무것도 반영하지 않는다.
+     */
+    run(requesterId: number): SyncRunResult {
+        const { run_id } = this.syncRunService.start(SYNC)
+        let reflected = false
+        try {
+            const { rows, retiredRows } = this.readRaw()
+            // 반영한 뒤 잠금을 놓으면 다른 실행이 잠금을 잡아 결과를 저장하지 못할 수 있다
+            return this.lock.run(() => {
+                const counts = this.apply(requesterId, rows, retiredRows)
+                reflected = true
+                return this.finishRun(run_id, 'SUCCESS', counts, '')
+            })
+        } catch (error) {
+            // 반영을 마친 뒤의 에러는 결과를 저장하지 못한 것이므로 실패로 다시 적지 않는다
+            if (reflected) {
+                throw error
+            }
+            return this.finishRun(run_id, 'FAILED', NO_COUNTS, this.syncLogger.record(SYNC, error), FAILED_WAIT_MS)
+        }
+    }
+
+    /** 인사 명부와 `직원`의 직원 수, 최근 동기화를 찾는다. 명부를 읽지 못해도 나머지는 반환한다. */
+    findStatus(): EmployeeSyncStatusResult {
+        const cleaned = this.employeeService.findAll().filter((employee) => !employee.is_custom).length
+        return { raw: this.countRoster(), cleaned: { count: cleaned }, ...this.syncRunService.findLast(SYNC) }
+    }
+
+    /** RAW를 반영한다. 명부를 읽지 못하거나, 요청한 사람이 활성 관리자가 아니거나, 잠금을 얻지 못하면 에러를 낸다. */
+    reflect(requesterId: number): SyncCountResult {
+        const { rows, retiredRows } = this.readRaw()
+        return this.lock.run(() => this.apply(requesterId, rows, retiredRows))
+    }
+
+    /** 명부와 퇴사자명부를 읽는다. 잠금 밖에서 부른다. */
+    private readRaw() {
+        return { rows: this.rawEmployeeRepository.findAll(), retiredRows: this.rawEmployeeRepository.findAllRetired() }
+    }
+
+    /** 요청한 관리자를 다시 확인하고 비교해 저장한다. 잠금 안에서 부른다. */
+    private apply(requesterId: number, rows: readonly RawEmployee[], retiredRows: readonly RawRetiredEmployee[]): SyncCountResult {
+        const accounts = this.accountService.findAllForSync(requesterId)
+        const requester = accounts.accounts.find((account) => account.account_id === requesterId && account.deleted_at === '')!
+        const cleaned = { employees: this.employeeService.findAllForSync(), accounts, requester }
+        const plan = this.plan(rows, retiredRows, cleaned)
+        this.save(plan)
+        return plan.counts
+    }
+
+    /** 모은 로그와 결과를 저장한다. 저장하지 못해도 시스템 로그의 결과 한 줄은 남긴다. */
+    private finishRun(
+        run_id: number, result: 'SUCCESS' | 'FAILED', counts: SyncCountResult, message: string, waitMs?: number,
+    ): SyncRunResult {
+        try {
+            return this.syncRunService.finish({ run_id, result, ...counts, message, logs: this.syncLogger.take() }, waitMs)
+        } finally {
+            this.logResult(result, counts)
+        }
+    }
+
+    /** 인사 명부의 직원 수. 사번이 있는 행을 사번 기준으로 중복 없이 센다. */
+    private countRoster(): EmployeeSyncStatusResult['raw'] {
+        try {
+            const employeeNos = this.rawEmployeeRepository.findAll().map((row) => row.employee_no).filter((employeeNo) => employeeNo !== '')
+            return { count: new Set(employeeNos).size, message: null }
+        } catch (error) {
+            if (error instanceof ConfigError) {
+                return { count: null, message: error.message }
+            }
+            console.error(error instanceof Error ? (error.stack ?? String(error)) : String(error))
+            return { count: null, message: 'RAW 시트를 읽지 못했습니다' }
+        }
+    }
+
+    /** 시스템 로그에 결과와 건수 한 줄을 남긴다. 사번, 성명, 메일은 적지 않는다. */
+    private logResult(result: 'SUCCESS' | 'FAILED', { inserted, updated, deleted, restored, skipped, duplicated }: SyncCountResult): void {
+        const summary = `추가 ${inserted}, 수정 ${updated}, 삭제 ${deleted}, 복구 ${restored}, 건너뜀 ${skipped}, 중복 ${duplicated}`
+        if (result === 'SUCCESS') {
+            this.logger.info(`직원 동기화 성공: ${summary}`)
+        } else {
+            this.logger.warn(`직원 동기화 실패: ${summary}`)
+        }
     }
 
     private plan(rows: readonly RawEmployee[], retiredRows: readonly RawRetiredEmployee[], cleaned: Cleaned): Plan {

@@ -21,6 +21,8 @@ export interface SheetClient {
     insertAll(numColumn: string, records: readonly SheetRecord[]): SheetRecord[]
     /** 번호를 매기지 않고 맨 아래에 새 행으로 저장한다. */
     append(record: SheetRecord): void
+    /** 번호를 매기지 않고 맨 아래에 여러 행을 한 번에 저장한다. 빈 목록이면 시트를 부르지 않는다. */
+    appendAll(records: readonly SheetRecord[]): void
     /** 탭 전체를 읽는다. */
     read(): SheetTable
     /** 모든 행에서 이 열들만 읽는다. 셀이 큰 탭에서 필요한 행을 찾을 때 쓴다. */
@@ -71,18 +73,21 @@ export class GoogleSheetClient implements SheetClient {
         const table = this.readTable(sheet)
         const first = this.takeNums(records.length, (lastNum) => nextReadableNum(table, numColumn, lastNum))
         const inserted = records.map((record, index) => ({ ...record, [numColumn]: String(first + index) }))
-        const rowNumber = this.prepareNextRow(sheet, inserted.length)
-        for (const { column, values } of toCellGroups(table.headers, Object.assign({}, ...inserted))) {
-            const columns = table.headers.slice(column - 1, column - 1 + values.length)
-            const cells = inserted.map((record) => columns.map((header) => record[header] ?? ''))
-            sheet.getRange(rowNumber, column, cells.length, columns.length).setNumberFormat('@').setValues(cells)
-        }
+        this.writeNewRows(sheet, table.headers, inserted)
         return inserted
     }
 
     append(record: SheetRecord): void {
         const sheet = this.openSheet(this.sheetName)
         this.writeRow(sheet, this.prepareNextRow(sheet), this.readHeaders(sheet), record)
+    }
+
+    appendAll(records: readonly SheetRecord[]): void {
+        if (records.length === 0) {
+            return
+        }
+        const sheet = this.openSheet(this.sheetName)
+        this.writeNewRows(sheet, this.readHeaders(sheet), records)
     }
 
     read(): SheetTable {
@@ -209,6 +214,16 @@ export class GoogleSheetClient implements SheetClient {
                 return value
             }))
             range.setNumberFormats(formats).setValues(cells)
+        }
+    }
+
+    /** 맨 아래에 여러 행을 열 묶음마다 한 번에 텍스트 서식으로 쓴다. */
+    private writeNewRows(sheet: GoogleAppsScript.Spreadsheet.Sheet, headers: readonly string[], records: readonly SheetRecord[]): void {
+        const rowNumber = this.prepareNextRow(sheet, records.length)
+        for (const { column, values } of toCellGroups(headers, Object.assign({}, ...records))) {
+            const columns = headers.slice(column - 1, column - 1 + values.length)
+            const cells = records.map((record) => columns.map((header) => record[header] ?? ''))
+            sheet.getRange(rowNumber, column, cells.length, columns.length).setNumberFormat('@').setValues(cells)
         }
     }
 
