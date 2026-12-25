@@ -1,10 +1,10 @@
-import type { RawSheetClient } from '../../../common/sheet/rawSheetClient.ts'
+import type { RawSheetClient, RawTab } from '../../../common/sheet/rawSheetClient.ts'
 import type { RawEmployee, RawRetiredEmployee } from '../entity/rawEmployee.ts'
 import { RAW_EMPLOYEE_HEADERS, RAW_RETIRED_EMPLOYEE_HEADERS, type RawEmployeeMapper } from './mapper/rawEmployeeMapper.ts'
 
-/** 탭 이름을 적어 두는 스크립트 속성. */
-const RAW_EMPLOYEE_SHEET = 'RAW_EMPLOYEE_SHEET'
-const RAW_RETIRED_EMPLOYEE_SHEET = 'RAW_RETIRED_EMPLOYEE_SHEET'
+/** 탭 이름을 적어 두는 스크립트 속성과, 속성이 없을 때의 탭 이름. */
+const EMPLOYEE_TAB: RawTab = { sheetNameProperty: 'RAW_EMPLOYEE_SHEET', defaultSheetName: '인사_명부' }
+const RETIRED_EMPLOYEE_TAB: RawTab = { sheetNameProperty: 'RAW_RETIRED_EMPLOYEE_SHEET', defaultSheetName: '인사_퇴사자명부' }
 
 export interface RawEmployeeRepositoryDeps {
     rawSheetClient: RawSheetClient
@@ -23,12 +23,12 @@ export class RawEmployeeRepository {
 
     /** 인사 명부의 모든 행. */
     findAll(): RawEmployee[] {
-        return this.rawSheetClient.read(RAW_EMPLOYEE_SHEET, RAW_EMPLOYEE_HEADERS).rows.map((row) => this.rawEmployeeMapper.toEntity(row))
+        return this.rawSheetClient.read(EMPLOYEE_TAB, RAW_EMPLOYEE_HEADERS).rows.map((row) => this.rawEmployeeMapper.toEntity(row))
     }
 
     /** 퇴사자명부의 모든 행. */
     findAllRetired(): RawRetiredEmployee[] {
-        return this.rawSheetClient.read(RAW_RETIRED_EMPLOYEE_SHEET, RAW_RETIRED_EMPLOYEE_HEADERS).rows
+        return this.rawSheetClient.read(RETIRED_EMPLOYEE_TAB, RAW_RETIRED_EMPLOYEE_HEADERS).rows
             .map((row) => this.rawEmployeeMapper.toRetiredEntity(row))
     }
 }

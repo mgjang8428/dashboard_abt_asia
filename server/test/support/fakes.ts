@@ -94,7 +94,7 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
     }
 }
 
-/** 가짜 RAW 탭. 탭 이름 속성마다 헤더와 행을 직접 넣는다. */
+/** 가짜 RAW 탭. 탭 이름 속성 이름마다 헤더와 행을 직접 넣는다. */
 export interface FakeRawSheetClient extends RawSheetClient {
     tabs: Map<string, { headers: string[], records: SheetRecord[] }>
 }
@@ -104,10 +104,10 @@ export function fakeRawSheetClient(): FakeRawSheetClient {
     const tabs: FakeRawSheetClient['tabs'] = new Map()
     return {
         tabs,
-        read(sheetNameProperty, requiredHeaders) {
+        read({ sheetNameProperty, defaultSheetName }, requiredHeaders) {
             const tab = tabs.get(sheetNameProperty)
             if (!tab) {
-                throw new ConfigError(`스크립트 속성 ${sheetNameProperty}가 없습니다`)
+                throw new ConfigError(`RAW 스프레드시트에 '${defaultSheetName}' 탭이 없습니다`)
             }
             const missing = requiredHeaders.filter((header) => !tab.headers.includes(header))
             if (missing.length > 0) {

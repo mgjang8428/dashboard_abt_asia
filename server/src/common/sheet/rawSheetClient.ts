@@ -6,20 +6,26 @@ const RAW_DATA_SHEETS = 'RAW_DATA_SHEETS'
 /** RAW 날짜 셀을 읽는 기준 시간대. */
 const TIME_ZONE = 'Asia/Seoul'
 
+/** 읽을 RAW 탭. 탭 이름은 스크립트 속성에 적고, 속성이 없거나 비어 있으면 기본 이름을 쓴다. */
+export interface RawTab {
+    sheetNameProperty: string
+    defaultSheetName: string
+}
+
 /** RAW 스프레드시트의 탭을 헤더 이름 기준으로 읽는다. RAW는 원본이라 쓰기 메서드를 만들지 않는다. */
 export interface RawSheetClient {
     /**
-     * sheetNameProperty(스크립트 속성 이름)에 적힌 탭을 읽는다.
+     * tab의 속성에 적힌 탭을 읽는다. 속성이 없거나 비어 있으면 tab의 기본 탭을 읽는다.
      * record에는 requiredHeaders의 값만 담는다. 날짜 셀은 `YYYY-MM-DD`(Asia/Seoul)로 바꾼다. 모든 열이 빈 행만 뺀다.
      */
-    read(sheetNameProperty: string, requiredHeaders: readonly string[]): SheetTable
+    read(tab: RawTab, requiredHeaders: readonly string[]): SheetTable
 }
 
 /** SpreadsheetApp으로 실제 RAW 스프레드시트를 읽는 RawSheetClient. */
 export class GoogleRawSheetClient implements RawSheetClient {
-    read(sheetNameProperty: string, requiredHeaders: readonly string[]): SheetTable {
-        const spreadsheetId = this.getProperty(RAW_DATA_SHEETS)
-        const sheetName = this.getProperty(sheetNameProperty)
+    read(tab: RawTab, requiredHeaders: readonly string[]): SheetTable {
+        const spreadsheetId = this.getRequiredProperty(RAW_DATA_SHEETS)
+        const sheetName = this.getProperty(tab.sheetNameProperty) || tab.defaultSheetName
         const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(sheetName)
         if (!sheet) {
             throw new ConfigError(`RAW 스프레드시트에 '${sheetName}' 탭이 없습니다`)
@@ -56,8 +62,12 @@ export class GoogleRawSheetClient implements RawSheetClient {
         return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(value)
     }
 
-    private getProperty(name: string): string {
-        const value = PropertiesService.getScriptProperties().getProperty(name)
+    private getProperty(name: string): string | null {
+        return PropertiesService.getScriptProperties().getProperty(name)
+    }
+
+    private getRequiredProperty(name: string): string {
+        const value = this.getProperty(name)
         if (!value) {
             throw new ConfigError(`스크립트 속성 ${name}가 없습니다`)
         }

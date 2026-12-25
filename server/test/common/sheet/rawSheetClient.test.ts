@@ -7,8 +7,9 @@ describe('GoogleRawSheetClient', () => {
     let grid: unknown[][]
     let reads: number
     let openedId: string
+    let tabName: string
     const client = new GoogleRawSheetClient()
-    const read = () => client.read('TAB_PROPERTY', ['사번', '입사일'])
+    const read = () => client.read({ sheetNameProperty: 'TAB_PROPERTY', defaultSheetName: '기본 명부' }, ['사번', '입사일'])
 
     beforeEach(() => {
         properties = { RAW_DATA_SHEETS: 'raw-id', TAB_PROPERTY: '명부' }
@@ -19,13 +20,14 @@ describe('GoogleRawSheetClient', () => {
             ['비밀 2', '', ''],
         ]
         reads = 0
+        tabName = '명부'
         vi.stubGlobal('PropertiesService', { getScriptProperties: () => ({ getProperty: (name: string) => properties[name] ?? null }) })
         vi.stubGlobal('SpreadsheetApp', {
             openById: (id: string) => {
                 openedId = id
                 return {
                     // 쓰기 메서드가 없는 가짜라 쓰려고 하면 실패한다
-                    getSheetByName: (name: string) => name === '명부'
+                    getSheetByName: (name: string) => name === tabName
                         ? { getDataRange: () => ({ getValues: () => { reads += 1; return grid } }) }
                         : null,
                 }
@@ -59,12 +61,37 @@ describe('GoogleRawSheetClient', () => {
     })
 
     it.each([
-        ['RAW_DATA_SHEETS', '스크립트 속성 RAW_DATA_SHEETS가 없습니다'],
-        ['TAB_PROPERTY', '스크립트 속성 TAB_PROPERTY가 없습니다'],
-    ])('%s 속성이 없으면 ConfigError', (name, message) => {
-        delete properties[name]
+        ['없으면', undefined],
+        ['비어 있으면', ''],
+    ])('탭 이름 속성이 %s 기본 탭을 읽는다', (_name, value) => {
+        if (value === undefined) {
+            delete properties.TAB_PROPERTY
+        } else {
+            properties.TAB_PROPERTY = value
+        }
+        tabName = '기본 명부'
 
-        expect(read).toThrow(new ConfigError(message))
+        expect(read().sheetName).toBe('기본 명부')
+    })
+
+    it('탭 이름 속성이 있으면 기본 탭이 아니라 속성의 탭을 읽는다', () => {
+        expect(read().sheetName).toBe('명부')
+
+        tabName = '기본 명부'
+        expect(read).toThrow(new ConfigError("RAW 스프레드시트에 '명부' 탭이 없습니다"))
+    })
+
+    it.each([
+        ['없으면', undefined],
+        ['비어 있으면', ''],
+    ])('RAW_DATA_SHEETS 속성이 %s ConfigError', (_name, value) => {
+        if (value === undefined) {
+            delete properties.RAW_DATA_SHEETS
+        } else {
+            properties.RAW_DATA_SHEETS = value
+        }
+
+        expect(read).toThrow(new ConfigError('스크립트 속성 RAW_DATA_SHEETS가 없습니다'))
     })
 
     it('탭이나 헤더가 없으면 ConfigError이고 시트 ID는 적지 않는다', () => {

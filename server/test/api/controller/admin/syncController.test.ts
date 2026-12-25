@@ -102,7 +102,7 @@ describe('syncController', () => {
         })
 
         it.each([
-            ['속성', () => raw.tabs.delete('RAW_EMPLOYEE_SHEET'), '스크립트 속성 RAW_EMPLOYEE_SHEET가 없습니다'],
+            ['탭', () => raw.tabs.delete('RAW_EMPLOYEE_SHEET'), "RAW 스프레드시트에 '인사_명부' 탭이 없습니다"],
             ['헤더', () => raw.tabs.get('RAW_RETIRED_EMPLOYEE_SHEET')!.headers.pop(), "'RAW_RETIRED_EMPLOYEE_SHEET' 탭에 헤더가 없습니다: 사번"],
         ])('RAW %s이 없으면 200이고 FAILED와 이유가 남으며 두 탭은 그대로다', (_name, breakRaw, message) => {
             const before = data()
@@ -122,11 +122,11 @@ describe('syncController', () => {
             const before = data()
             const read = raw.read.bind(raw)
             // 필터를 지난 뒤, RAW를 읽는 동안 권한을 잃는다
-            vi.spyOn(raw, 'read').mockImplementationOnce((name, headers) => {
+            vi.spyOn(raw, 'read').mockImplementationOnce((tab, headers) => {
                 const [account] = rows('accountSheet')
                 cradle.accountSheet.update('계정_id', { ...account, 권한_id: '4' })
                 before[1] = rows('accountSheet')
-                return read(name, headers)
+                return read(tab, headers)
             })
 
             const response = start()
@@ -427,7 +427,7 @@ describe('syncController', () => {
             const read = vi.spyOn(raw, 'read')
 
             expect(status().data).toMatchObject({ raw: { count: 2 } })
-            expect(read.mock.calls.map(([name]) => name)).toEqual(['RAW_EMPLOYEE_SHEET'])
+            expect(read.mock.calls.map(([tab]) => tab.sheetNameProperty)).toEqual(['RAW_EMPLOYEE_SHEET'])
         })
 
         it('정제 직원 수에는 임의 사용자와 삭제된 직원이 없고, 따로 나오지도 않는다', () => {
@@ -459,7 +459,7 @@ describe('syncController', () => {
         })
 
         it.each([
-            ['탭이 없으면 그 이유를', () => raw.tabs.delete('RAW_EMPLOYEE_SHEET'), '스크립트 속성 RAW_EMPLOYEE_SHEET가 없습니다'],
+            ['탭이 없으면 그 이유를', () => raw.tabs.delete('RAW_EMPLOYEE_SHEET'), "RAW 스프레드시트에 '인사_명부' 탭이 없습니다"],
             ['그 외 에러는 정해진 안내를', () => vi.spyOn(raw, 'read').mockImplementation(() => {
                 throw new Error('시트 ID abc를 열 수 없습니다')
             }), 'RAW 시트를 읽지 못했습니다'],
