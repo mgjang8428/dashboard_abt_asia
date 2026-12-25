@@ -21,6 +21,11 @@ export class SyncLogRepository {
         this.syncLogSheet.appendAll(logs.map((log) => this.syncLogMapper.toRecord(log)))
     }
 
+    /** 탭이나 필요한 헤더가 없으면 에러를 낸다. 쌓인 로그는 읽지 않고 헤더만 읽는다. */
+    assertWritable(): void {
+        this.syncLogSheet.readRows([])
+    }
+
     /** 실행의 로그를 저장한 순서대로 찾는다. 행을 하나씩 읽지 않도록 탭 전체를 한 번에 읽는다. */
     findByRunId(runId: number): SyncLog[] {
         return this.syncLogSheet.read().rows.map(({ record }) => this.syncLogMapper.toEntity(record)).filter((log) => log.run_id === runId)

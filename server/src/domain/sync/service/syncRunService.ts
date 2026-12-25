@@ -31,8 +31,12 @@ export class SyncRunService {
         this.now = now
     }
 
-    /** 실행 중으로 저장한다. 잠금을 얻지 못하면 저장하지 않고 DomainError를 낸다. */
+    /**
+     * 실행 중으로 저장한다. 끝난 뒤 로그를 저장할 수 없으면 저장하지 않고 에러를 낸다.
+     * 잠금을 얻지 못하면 저장하지 않고 DomainError를 낸다.
+     */
     start(sync: SyncName): SyncRunResult {
+        this.syncLogRepository.assertWritable()
         try {
             return this.lock.run(() => this.toResult(this.syncRunRepository.insert(SyncRun.create(sync, this.timestamp()))))
         } catch (error) {

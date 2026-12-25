@@ -21,6 +21,9 @@ const SYNC = 'employee'
 /** 실패한 실행의 결과를 저장할 때 잠금을 기다리는 시간. 다른 실행이 반영하는 동안에도 기록을 남긴다. */
 const FAILED_WAIT_MS = 60_000
 
+/** 저장을 시작한 뒤에 실패했을 때 이유 뒤에 붙이는 안내. */
+const PARTIAL_SAVE_NOTICE = '일부만 저장됐을 수 있습니다. 다시 실행해 주세요'
+
 /** 실패한 실행의 건수. */
 const NO_COUNTS: SyncCountResult = { inserted: 0, updated: 0, deleted: 0, restored: 0, skipped: 0, duplicated: 0 }
 
@@ -124,12 +127,15 @@ export class EmployeeSyncService {
      */
     run(requesterId: number): SyncRunResult {
         const { run_id } = this.syncRunService.start(SYNC)
+        let saving = false
         let reflected = false
         try {
             const { rows, retiredRows } = this.readRaw()
             // 반영한 뒤 잠금을 놓으면 다른 실행이 잠금을 잡아 결과를 저장하지 못할 수 있다
             return this.lock.run(() => {
-                const counts = this.apply(requesterId, rows, retiredRows)
+                const counts = this.apply(requesterId, rows, retiredRows, () => {
+                    saving = true
+                })
                 reflected = true
                 return this.finishRun(run_id, 'SUCCESS', counts, '')
             })
@@ -138,7 +144,8 @@ export class EmployeeSyncService {
             if (reflected) {
                 throw error
             }
-            return this.finishRun(run_id, 'FAILED', NO_COUNTS, this.syncLogger.record(SYNC, error), FAILED_WAIT_MS)
+            const message = this.syncLogger.record(SYNC, error, saving ? PARTIAL_SAVE_NOTICE : '')
+            return this.finishRun(run_id, 'FAILED', NO_COUNTS, message, FAILED_WAIT_MS)
         }
     }
 
@@ -148,23 +155,20 @@ export class EmployeeSyncService {
         return { raw: this.countRoster(), cleaned: { count: cleaned }, ...this.syncRunService.findLast(SYNC) }
     }
 
-    /** RAW를 반영한다. 명부를 읽지 못하거나, 요청한 사람이 활성 관리자가 아니거나, 잠금을 얻지 못하면 에러를 낸다. */
-    reflect(requesterId: number): SyncCountResult {
-        const { rows, retiredRows } = this.readRaw()
-        return this.lock.run(() => this.apply(requesterId, rows, retiredRows))
-    }
-
     /** 명부와 퇴사자명부를 읽는다. 잠금 밖에서 부른다. */
     private readRaw() {
         return { rows: this.rawEmployeeRepository.findAll(), retiredRows: this.rawEmployeeRepository.findAllRetired() }
     }
 
-    /** 요청한 관리자를 다시 확인하고 비교해 저장한다. 잠금 안에서 부른다. */
-    private apply(requesterId: number, rows: readonly RawEmployee[], retiredRows: readonly RawRetiredEmployee[]): SyncCountResult {
+    /** 요청한 관리자를 다시 확인하고 비교해 저장한다. 잠금 안에서 부른다. 저장을 시작하기 직전에 onSave를 부른다. */
+    private apply(
+        requesterId: number, rows: readonly RawEmployee[], retiredRows: readonly RawRetiredEmployee[], onSave: () => void,
+    ): SyncCountResult {
         const accounts = this.accountService.findAllForSync(requesterId)
         const requester = accounts.accounts.find((account) => account.account_id === requesterId && account.deleted_at === '')!
         const cleaned = { employees: this.employeeService.findAllForSync(), accounts, requester }
         const plan = this.plan(rows, retiredRows, cleaned)
+        onSave()
         this.save(plan)
         return plan.counts
     }

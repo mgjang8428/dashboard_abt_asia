@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import type { SheetRecord } from '../../../../src/common/sheet/sheetFormat.ts'
-import type { SyncLogRecord } from '../../../../src/common/syncLogger.ts'
 import { ConfigError, ForbiddenError, LockTimeoutError } from '../../../../src/common/errors.ts'
 import { ACCOUNT_COLUMNS } from '../../../../src/domain/account/repository/mapper/accountMapper.ts'
 import { EMPLOYEE_COLUMNS } from '../../../../src/domain/employee/repository/mapper/employeeMapper.ts'
 import { RAW_EMPLOYEE_HEADERS } from '../../../../src/domain/sync/repository/mapper/rawEmployeeMapper.ts'
-import type { SyncCountResult } from '../../../../src/domain/sync/dto/syncDto.ts'
+import type { SyncCountResult, SyncLogResult } from '../../../../src/domain/sync/dto/syncDto.ts'
 import { createTestContainer, type FakeRawSheetClient } from '../../../support/fakes.ts'
 
 const WARNING = '인사 명부와 퇴사자명부에 모두 있습니다'
@@ -35,11 +34,22 @@ describe('employeeSyncService', () => {
         raw.tabs.set('RAW_RETIRED_EMPLOYEE_SHEET', { headers: ['사번'], records: retired.map((사번) => ({ 사번 })) })
     }
 
-    let logs: SyncLogRecord[]
+    let logs: SyncLogResult[]
+    /** 실행하고 저장된 로그를 logs에 담은 뒤 건수를 반환한다. 실패한 실행이면 원인이 된 에러를 던진다. */
     function sync(): SyncCountResult {
-        const counts = container.cradle.employeeSyncService.reflect(adminId)
-        logs = container.cradle.syncLogger.take()
-        return counts
+        const { employeeSyncService, syncRunService, syncLogger } = container.cradle
+        const record = vi.spyOn(syncLogger, 'record')
+        try {
+            const run = employeeSyncService.run(adminId)
+            logs = syncRunService.findLogs(run.run_id)
+            if (run.result === 'FAILED') {
+                throw record.mock.lastCall![1]
+            }
+            const { inserted, updated, deleted, restored, skipped, duplicated } = run
+            return { inserted, updated, deleted, restored, skipped, duplicated }
+        } finally {
+            record.mockRestore()
+        }
     }
 
     /** 명부를 바꾸고 동기화한다. */
@@ -48,7 +58,7 @@ describe('employeeSyncService', () => {
         return sync()
     }
 
-    const messages = (level: SyncLogRecord['level'], key?: string) =>
+    const messages = (level: SyncLogResult['level'], key?: string) =>
         logs.filter((log) => log.level === level && (key === undefined || log.key === key)).map((log) => log.message)
 
     const records = (sheet: SheetClient) => sheet.read().rows.map((row) => row.record)
@@ -659,7 +669,11 @@ describe('employeeSyncService', () => {
         it('잠금을 얻지 못하면 아무것도 쓰지 않는다', () => {
             const before = snapshot()
             setRoster([person('1')])
-            vi.spyOn(container.cradle.lock, 'run').mockImplementationOnce(() => { throw new LockTimeoutError() })
+            const run = container.cradle.lock.run
+            // 시작 기록은 저장하고, 그다음 반영할 때 얻지 못한다
+            vi.spyOn(container.cradle.lock, 'run')
+                .mockImplementationOnce((task, waitMs) => run(task, waitMs))
+                .mockImplementationOnce(() => { throw new LockTimeoutError() })
 
             expect(sync).toThrow('다른 작업이 진행 중입니다')
             expect(snapshot()).toEqual(before)

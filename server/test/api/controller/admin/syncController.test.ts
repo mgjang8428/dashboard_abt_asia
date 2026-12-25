@@ -1,11 +1,14 @@
+import { asValue } from 'awilix/browser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ApiRequest, ApiResponse } from '../../../../src/api/types.ts'
-import { DomainError, LockTimeoutError } from '../../../../src/common/errors.ts'
+import { ConfigError, DomainError, LockTimeoutError } from '../../../../src/common/errors.ts'
+import { GoogleSheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import type { SheetRecord } from '../../../../src/common/sheet/sheetFormat.ts'
 import { container, type Cradle } from '../../../../src/config/container.ts'
 import type { SyncLogResult, SyncRunResult } from '../../../../src/domain/sync/dto/syncDto.ts'
 import { RAW_EMPLOYEE_HEADERS } from '../../../../src/domain/sync/repository/mapper/rawEmployeeMapper.ts'
+import { SYNC_LOG_HEADERS } from '../../../../src/domain/sync/repository/mapper/syncLogMapper.ts'
 import { serverApi } from '../../../../src/main.ts'
 import { createAccount, registerFakes, savedLogs, type FakeLock, type FakeRawSheetClient } from '../../../support/fakes.ts'
 
@@ -297,17 +300,85 @@ describe('syncController', () => {
             expect(systemLogs()).toEqual([['WARN', '직원 동기화 실패: 추가 0, 수정 0, 삭제 0, 복구 0, 건너뜀 0, 중복 0']])
         })
 
-        it('직원을 저장한 뒤 계정 저장이 실패하면 FAILED로 남는다', () => {
-            vi.spyOn(cradle.accountSheet, 'insertAll').mockImplementationOnce(() => {
-                throw new Error('저장 실패')
+        it.each([
+            ['직원', 'employeeSheet', 1, 1],
+            ['계정', 'accountSheet', 3, 1],
+        ] as const)('%s 저장 중에 실패하면 일부 저장 안내를 붙여 FAILED로 남기고, 다시 실행하면 맞춰진다', (_name, sheet, employees, accounts) => {
+            const message = '예상하지 못한 에러. 일부만 저장됐을 수 있습니다. 다시 실행해 주세요'
+            vi.spyOn(cradle[sheet], 'insertAll').mockImplementationOnce(() => {
+                throw new Error('저장 실패 secret@example.com')
             })
 
             const response = start()
 
             expect(response.status).toBe(200)
-            expect(runOf(response)).toMatchObject({ result: 'FAILED', message: '예상하지 못한 에러', inserted: 0 })
+            expect(runOf(response)).toMatchObject({ result: 'FAILED', message, inserted: 0 })
             expect(runs()[0]).toEqual(response.data)
-            expect([rows('employeeSheet').length, rows('accountSheet').length]).toEqual([3, 1])
+            expect(logsOf(1)).toMatchObject([{ level: 'ERROR', key: '', message }])
+            expect(JSON.stringify([response, logsOf(1), savedLogs(cradle)])).not.toContain('secret@')
+            expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/Error: 저장 실패 secret@example\.com\n\s+at /))
+            expect([rows('employeeSheet').length, rows('accountSheet').length]).toEqual([employees, accounts])
+
+            expect(runOf(start())).toMatchObject({ result: 'SUCCESS', message: '' })
+            expect([rows('employeeSheet').length, rows('accountSheet').length]).toEqual([3, 3])
+        })
+
+        it('우리가 만든 에러도 저장 중에 났으면 이유 뒤에 안내를 붙인다', () => {
+            vi.spyOn(cradle.accountSheet, 'insertAll').mockImplementationOnce(() => {
+                throw new ConfigError("'sequences' 탭에 table=직원_계정 행이 없습니다")
+            })
+
+            expect(runOf(start()).message).toBe(
+                "'sequences' 탭에 table=직원_계정 행이 없습니다. 일부만 저장됐을 수 있습니다. 다시 실행해 주세요",
+            )
+        })
+
+        /** `동기화_로그`만 실제 SheetClient로 바꾼다. header가 null이면 탭이 없다. 읽은 범위를 반환한다. */
+        function useRealLogSheet(header: string[] | null): number[][] {
+            const reads: number[][] = []
+            const sheet = header && {
+                getLastColumn: () => header.length,
+                getRange: (row: number, column: number, rowCount: number, columnCount: number) => {
+                    reads.push([row, column, rowCount, columnCount])
+                    return { getValues: () => [header] }
+                },
+                // 쌓인 로그 전체를 읽으면 실패한다
+                getDataRange: () => {
+                    throw new Error('전체를 읽음')
+                },
+            }
+            vi.stubGlobal('PropertiesService', { getScriptProperties: () => ({ getProperty: () => 'id' }) })
+            vi.stubGlobal('SpreadsheetApp', { openById: () => ({ getSheetByName: () => sheet }) })
+            container.register({ syncLogSheet: asValue(new GoogleSheetClient('동기화_로그', SYNC_LOG_HEADERS)) })
+            container.cache.clear()
+            return reads
+        }
+
+        it.each([
+            ['탭', null],
+            ['헤더', ['실행_id', '레벨', '사번', '등록시각']],
+        ])('동기화_로그의 %s이 없으면 500이고 실행 기록도 반영도 없다', (_name, header) => {
+            useRealLogSheet(header)
+            const before = data()
+            const read = vi.spyOn(raw, 'read')
+
+            expect(start().status).toBe(500)
+            expect(rows('syncRunSheet')).toEqual([])
+            expect(data()).toEqual(before)
+            expect(read).not.toHaveBeenCalled()
+            expect(savedLogs(cradle).filter(([level]) => level === 'ERROR')).toEqual([
+                ['ERROR', expect.stringContaining('동기화_로그')],
+            ])
+            vi.unstubAllGlobals()
+        })
+
+        it('시작할 때 동기화_로그는 헤더만 읽는다', () => {
+            const reads = useRealLogSheet([...SYNC_LOG_HEADERS])
+
+            cradle.syncRunService.start('employee')
+
+            expect(reads).toEqual([[1, 1, 1, 5]])
+            vi.unstubAllGlobals()
         })
 
         it('응답과 저장한 로그에 메일 주소가 없다', () => {
