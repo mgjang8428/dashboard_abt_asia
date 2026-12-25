@@ -18,7 +18,8 @@ describe('RowReader', () => {
         expect(createReader().read(table, toEntity)).toEqual({
             entities: [1, 4],
             invalidRows: [
-                { sheetName: '직원', rowNumber: 3, column: '직원_id' }, { sheetName: '직원', rowNumber: 4, column: '직원_id' },
+                { sheetName: '직원', rowNumber: 3, column: '직원_id', record: { 직원_id: '', 성명: '나' } },
+                { sheetName: '직원', rowNumber: 4, column: '직원_id', record: { 직원_id: 'abc', 성명: '다' } },
             ],
         })
     })

@@ -1,6 +1,8 @@
+import { LockTimeoutError } from '../errors.ts'
+
 /** 번호 생성·고유성 확인·저장을 한 번에 처리할 때 쓰는 잠금. */
 export interface Lock {
-    /** 잠금을 얻어 task를 실행하고, 끝나면 푼다. 이미 잠금 안이면 그 잠금으로 실행한다. waitMs 안에 얻지 못하면 에러를 낸다. */
+    /** 잠금을 얻어 task를 실행하고, 끝나면 푼다. 이미 잠금 안이면 그 잠금으로 실행한다. waitMs 안에 얻지 못하면 LockTimeoutError를 낸다. */
     run<T>(task: () => T, waitMs?: number): T
 }
 
@@ -16,7 +18,12 @@ export class ScriptLock implements Lock {
             return task()
         }
         const lock = LockService.getScriptLock()
-        lock.waitLock(waitMs)
+        try {
+            lock.waitLock(waitMs)
+        } catch (error) {
+            console.warn(`잠금 대기 실패: ${String(error)}`)
+            throw new LockTimeoutError()
+        }
         this.locked = true
         try {
             const result = task()

@@ -1,5 +1,5 @@
 import { ConfigError } from '../errors.ts'
-import { nextNum, parseSheetTable, toCellGroups, toNum, type SheetRecord, type SheetRow, type SheetTable } from './sheetFormat.ts'
+import { nextNum, nextReadableNum, parseSheetTable, toCellGroups, toNum, type SheetRecord, type SheetRow, type SheetTable } from './sheetFormat.ts'
 
 const CLEANED_DATA_SHEETS = 'CLEANED_DATA_SHEETS'
 
@@ -14,6 +14,11 @@ const SPARE_ROWS = 100
 export interface SheetClient {
     /** numColumn에 다음 번호를 매겨 새 행으로 저장하고, 번호가 들어간 record를 반환한다. */
     insert(numColumn: string, record: SheetRecord): SheetRecord
+    /**
+     * numColumn에 번호를 차례로 매겨 여러 행을 한 번에 저장하고, 번호가 들어간 record들을 반환한다.
+     * insert와 달리 번호가 잘못된 행이 있어도 읽을 수 있는 번호만 비교해 저장한다.
+     */
+    insertAll(numColumn: string, records: readonly SheetRecord[]): SheetRecord[]
     /** 번호를 매기지 않고 맨 아래에 새 행으로 저장한다. */
     append(record: SheetRecord): void
     /** 탭 전체를 읽는다. */
@@ -24,6 +29,11 @@ export interface SheetClient {
     readRows(rowNumbers: readonly number[]): SheetRow[]
     /** keyColumn 값이 같은 행을 찾아 덮어쓴다. record에 없는 열(사람이 추가한 메모 등)은 그대로 둔다. */
     update(keyColumn: string, record: SheetRecord): void
+    /**
+     * keyColumn 값이 같은 행들을 한 번에 덮어쓴다. 없는 행이 하나라도 있으면 아무것도 쓰지 않는다.
+     * 바뀌는 첫 행부터 마지막 행까지 record에 있는 열만 쓰고, 사이의 행은 읽은 값을 그대로 쓴다.
+     */
+    updateAll(keyColumn: string, records: readonly SheetRecord[]): void
     /** 행 번호로 덮어쓴다. 행 번호는 바뀔 수 있으므로 읽기부터 한 잠금 안에서 쓴다. */
     updateRow(rowNumber: number, record: SheetRecord): void
     /** keyColumn 값이 keys에 있는 행을 시트에서 실제로 지운다. 소프트 삭제하는 데이터에는 쓰지 않는다. */
@@ -47,8 +57,25 @@ export class GoogleSheetClient implements SheetClient {
     insert(numColumn: string, record: SheetRecord): SheetRecord {
         const sheet = this.openSheet(this.sheetName)
         const table = this.readTable(sheet)
-        const inserted = { ...record, [numColumn]: String(this.takeNum(table, numColumn)) }
+        const inserted = { ...record, [numColumn]: String(this.takeNums(1, (lastNum) => nextNum(table, numColumn, lastNum))) }
         this.writeRow(sheet, this.prepareNextRow(sheet), table.headers, inserted)
+        return inserted
+    }
+
+    insertAll(numColumn: string, records: readonly SheetRecord[]): SheetRecord[] {
+        if (records.length === 0) {
+            return []
+        }
+        const sheet = this.openSheet(this.sheetName)
+        const table = this.readTable(sheet)
+        const first = this.takeNums(records.length, (lastNum) => nextReadableNum(table, numColumn, lastNum))
+        const inserted = records.map((record, index) => ({ ...record, [numColumn]: String(first + index) }))
+        const rowNumber = this.prepareNextRow(sheet, inserted.length)
+        for (const { column, values } of toCellGroups(table.headers, Object.assign({}, ...inserted))) {
+            const columns = table.headers.slice(column - 1, column - 1 + values.length)
+            const cells = inserted.map((record) => columns.map((header) => record[header] ?? ''))
+            sheet.getRange(rowNumber, column, cells.length, columns.length).setNumberFormat('@').setValues(cells)
+        }
         return inserted
     }
 
@@ -91,6 +118,28 @@ export class GoogleSheetClient implements SheetClient {
         this.writeRow(sheet, row.rowNumber, table.headers, record)
     }
 
+    updateAll(keyColumn: string, records: readonly SheetRecord[]): void {
+        if (records.length === 0) {
+            return
+        }
+        const sheet = this.openSheet(this.sheetName)
+        const table = this.readTable(sheet)
+        const rowNumbers = new Map<string, number>()
+        for (const { rowNumber, record } of table.rows) {
+            if (!rowNumbers.has(record[keyColumn])) {
+                rowNumbers.set(record[keyColumn], rowNumber)
+            }
+        }
+        const changes = new Map(records.map((record) => {
+            const rowNumber = rowNumbers.get(record[keyColumn])
+            if (rowNumber === undefined) {
+                throw new ConfigError(`'${this.sheetName}' 탭에 ${keyColumn} 값이 같은 행이 없습니다`)
+            }
+            return [rowNumber, record]
+        }))
+        this.writeSpan(sheet, table.headers, changes)
+    }
+
     updateRow(rowNumber: number, record: SheetRecord): void {
         const sheet = this.openSheet(this.sheetName)
         this.writeRow(sheet, rowNumber, this.readHeaders(sheet), record)
@@ -128,27 +177,63 @@ export class GoogleSheetClient implements SheetClient {
         [...rowNumbers].sort((a, b) => b - a).forEach((rowNumber) => sheet.deleteRow(rowNumber))
     }
 
-    /** 새 행을 쓸 행 번호. 시트의 빈 행이 모자라면 늘린다. 행을 모두 지울 수 있도록 아래에 빈 행을 하나 이상 남긴다. */
-    private prepareNextRow(sheet: GoogleAppsScript.Spreadsheet.Sheet): number {
+    /**
+     * 바뀌는 행을 감싸는 범위를 열 묶음마다 한 번에 읽고 쓴다.
+     * 바꾸지 않는 셀은 값의 종류와 서식, 수식이 그대로 남게 읽은 값을 되돌려 쓴다.
+     */
+    private writeSpan(sheet: GoogleAppsScript.Spreadsheet.Sheet, headers: readonly string[], changes: ReadonlyMap<number, SheetRecord>): void {
+        const rowNumbers = [...changes.keys()]
+        const firstRow = Math.min(...rowNumbers)
+        const rowCount = Math.max(...rowNumbers) - firstRow + 1
+        for (const { column, values } of toCellGroups(headers, Object.assign({}, ...changes.values()))) {
+            const columns = headers.slice(column - 1, column - 1 + values.length)
+            const range = sheet.getRange(firstRow, column, rowCount, columns.length)
+            const current = range.getValues()
+            const formulas = range.getFormulas()
+            const formats = range.getNumberFormats()
+            const cells = current.map((row, y) => row.map((value, x) => {
+                const changed = changes.get(firstRow + y)?.[columns[x]]
+                if (changed !== undefined) {
+                    formats[y][x] = '@'
+                    return changed
+                }
+                if (formulas[y][x] !== '') {
+                    return formulas[y][x]
+                }
+                // 글자는 텍스트 서식이어야 숫자나 날짜로 바뀌지 않는다. 날짜·숫자 셀은 원래 서식을 둔다
+                if (typeof value === 'string' && value !== '') {
+                    formats[y][x] = '@'
+                }
+                return value
+            }))
+            range.setNumberFormats(formats).setValues(cells)
+        }
+    }
+
+    /** 새 행을 쓸 첫 행 번호. 시트의 빈 행이 모자라면 늘린다. 행을 모두 지울 수 있도록 아래에 빈 행을 하나 이상 남긴다. */
+    private prepareNextRow(sheet: GoogleAppsScript.Spreadsheet.Sheet, count = 1): number {
         const rowNumber = sheet.getLastRow() + 1
-        const maxRows = sheet.getMaxRows()
-        if (rowNumber >= maxRows) {
-            sheet.insertRowsAfter(maxRows, SPARE_ROWS)
+        const shortage = rowNumber + count - 1 - sheet.getMaxRows()
+        if (shortage >= 0) {
+            sheet.insertRowsAfter(sheet.getMaxRows(), shortage + SPARE_ROWS)
         }
         return rowNumber
     }
 
-    /** 다음 번호를 정하고 sequences 탭에 먼저 적는다. 행 저장에 실패해도 번호를 건너뛸 뿐 겹치지 않는다. */
-    private takeNum(table: SheetTable, numColumn: string): number {
+    /**
+     * 번호를 count개 쓴다. 첫 번호를 정하고 마지막 번호를 sequences 탭에 먼저 적은 뒤 첫 번호를 반환한다.
+     * 행 저장에 실패해도 번호를 건너뛸 뿐 겹치지 않는다.
+     */
+    private takeNums(count: number, firstNum: (lastNum: number) => number): number {
         const sheet = this.openSheet(SEQUENCE_SHEET)
         const sequences = parseSheetTable(SEQUENCE_SHEET, sheet.getDataRange().getValues(), SEQUENCE_HEADERS)
         const row = sequences.rows.find((candidate) => candidate.record.table.normalize('NFC') === this.sheetName)
         if (!row) {
             throw new ConfigError(`'${SEQUENCE_SHEET}' 탭에 table=${this.sheetName} 행이 없습니다`)
         }
-        const num = nextNum(table, numColumn, toNum(row.record.last_num, 'last_num'))
-        this.writeRow(sheet, row.rowNumber, sequences.headers, { last_num: String(num) })
-        return num
+        const first = firstNum(toNum(row.record.last_num, 'last_num'))
+        this.writeRow(sheet, row.rowNumber, sequences.headers, { last_num: String(first + count - 1) })
+        return first
     }
 
     /** 스크립트 속성에 적힌 정제 스프레드시트에서 탭을 연다. 없으면 에러를 낸다. */

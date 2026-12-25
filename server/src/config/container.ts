@@ -2,6 +2,7 @@ import { asClass, asFunction, asValue, createContainer, type AwilixContainer } f
 import { AccountRepository } from '../domain/account/repository/accountRepository.ts'
 import { ACCOUNT_HEADERS, AccountMapper } from '../domain/account/repository/mapper/accountMapper.ts'
 import { AccountService } from '../domain/account/service/accountService.ts'
+import { GoogleRawSheetClient, type RawSheetClient } from '../common/sheet/rawSheetClient.ts'
 import { RowReader } from '../common/sheet/rowReader.ts'
 import { GoogleSheetClient, type SheetClient } from '../common/sheet/sheetClient.ts'
 import { ScriptLock, type Lock } from '../common/lock/scriptLock.ts'
@@ -33,6 +34,7 @@ export interface Cradle {
     logger: Logger
     syncLogger: SyncLogger
     rowReader: RowReader
+    rawSheetClient: RawSheetClient
     accountSheet: SheetClient
     accountMapper: AccountMapper
     accountRepository: AccountRepository
@@ -69,6 +71,7 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         logger: asClass(Logger).singleton(),
         syncLogger: asClass(SyncLogger).singleton(),
         rowReader: asClass(RowReader).singleton(),
+        rawSheetClient: asClass(GoogleRawSheetClient).singleton(),
         accountSheet: asFunction(() => new GoogleSheetClient('직원_계정', ACCOUNT_HEADERS)).singleton(),
         accountMapper: asClass(AccountMapper).singleton(),
         accountRepository: asClass(AccountRepository).singleton(),

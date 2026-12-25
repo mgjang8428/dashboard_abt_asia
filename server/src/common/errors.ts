@@ -38,6 +38,14 @@ export class ConfigError extends Error {
     }
 }
 
+/** 다른 작업이 잠금을 쓰고 있어 기다리는 시간 안에 얻지 못함. */
+export class LockTimeoutError extends Error {
+    constructor() {
+        super('다른 작업이 진행 중입니다. 잠시 뒤 다시 시도해 주세요')
+        this.name = 'LockTimeoutError'
+    }
+}
+
 /** 동기화 종류. 새 동기화를 만들면 여기에 추가한다. */
 export type SyncName = 'employee'
 

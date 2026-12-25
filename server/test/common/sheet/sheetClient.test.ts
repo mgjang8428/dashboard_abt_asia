@@ -117,3 +117,157 @@ describe('GoogleSheetClient', () => {
         expect(grid).toEqual(before)
     })
 })
+
+describe('GoogleSheetClient 일괄 추가·수정', () => {
+    /** 셀마다 값, 수식, 서식을 둔다. */
+    interface Cell { value: unknown, formula: string, format: string }
+    let sheets: Record<string, Cell[][]>
+    let maxRows: number
+    /** 시트를 부른 순서. `탭 메서드`. */
+    let calls: string[]
+    let client: GoogleSheetClient
+
+    const cell = (value: unknown, format = '@', formula = ''): Cell => ({ value, formula, format })
+    const toCells = (rows: unknown[][]) => rows.map((row) => row.map((value) => cell(value)))
+    const values = (name = '직원') => sheets[name].map((row) => row.map((item) => item.value))
+
+    function fakeSheet(name: string) {
+        const grid = sheets[name]
+        const lastRow = () => grid.findLastIndex((row) => row.some((item) => item.value !== '')) + 1
+        const getRange = (row: number, column: number, rowCount = 1, columnCount = 1) => {
+            if (row + rowCount - 1 > maxRows) {
+                throw new Error('범위를 벗어났습니다')
+            }
+            const at = (y: number, x: number) => (grid[row - 1 + y] ??= grid[0].map(() => cell('', '')))[column - 1 + x]
+            const get = <T>(method: string, pick: (item: Cell) => T) => () => {
+                calls.push(`${name} ${method}`)
+                return Array.from({ length: rowCount }, (_, y) => Array.from({ length: columnCount }, (_, x) => pick(at(y, x))))
+            }
+            const set = (method: string, apply: (item: Cell, y: number, x: number) => void) => {
+                calls.push(`${name} ${method}`)
+                for (let y = 0; y < rowCount; y += 1) {
+                    for (let x = 0; x < columnCount; x += 1) {
+                        apply(at(y, x), y, x)
+                    }
+                }
+                return range
+            }
+            const range = {
+                getValues: get('getValues', (item) => item.value),
+                getFormulas: get('getFormulas', (item) => item.formula),
+                getNumberFormats: get('getNumberFormats', (item) => item.format),
+                setNumberFormat: (format: string) => set('setNumberFormat', (item) => { item.format = format }),
+                setNumberFormats: (formats: string[][]) => set('setNumberFormats', (item, y, x) => { item.format = formats[y][x] }),
+                setValues: (next: unknown[][]) => set('setValues', (item, y, x) => {
+                    const value = next[y][x]
+                    item.formula = typeof value === 'string' && value.startsWith('=') && item.format !== '@' ? value : ''
+                    // 수식의 계산 결과는 그대로라고 본다
+                    item.value = item.formula === '' ? value : item.value
+                }),
+            }
+            return range
+        }
+        return {
+            getLastRow: lastRow,
+            getLastColumn: () => grid[0].length,
+            getMaxRows: () => maxRows,
+            insertRowsAfter: (_after: number, count: number) => {
+                calls.push(`${name} insertRowsAfter`)
+                maxRows += count
+            },
+            getDataRange: () => getRange(1, 1, lastRow(), grid[0].length),
+            getRange,
+        }
+    }
+
+    beforeEach(() => {
+        sheets = {
+            직원: toCells([['직원_id', '성명', '메모', '입사일'], ['1', '가', '메모1', '2020-01-02'], ['abc', '나', '메모2', ''], ['3', '다', '메모3', '']]),
+            sequences: toCells([['table', 'last_num'], ['직원', '5']]),
+        }
+        maxRows = 6
+        calls = []
+        vi.stubGlobal('PropertiesService', { getScriptProperties: () => ({ getProperty: () => 'id' }) })
+        vi.stubGlobal('SpreadsheetApp', { openById: () => ({ getSheetByName: (name: string) => fakeSheet(name) }) })
+        client = new GoogleSheetClient('직원', ['직원_id', '성명', '입사일'])
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    const newRecords = (count: number) => Array.from({ length: count }, (_, index) => ({ 직원_id: '', 성명: `새${index}`, 입사일: '2026-01-01' }))
+
+    it('잘못된 번호는 빼고 last_num 다음부터 매기며, 마지막 번호를 행보다 먼저 한 번 적는다', () => {
+        expect(client.insertAll('직원_id', newRecords(2)).map((record) => record.직원_id)).toEqual(['6', '7'])
+
+        expect(values().slice(4)).toEqual([['6', '새0', '', '2026-01-01'], ['7', '새1', '', '2026-01-01']])
+        expect(values('sequences')[1]).toEqual(['직원', '7'])
+        expect(calls.filter((call) => call.endsWith('setValues'))).toEqual(['sequences setValues', '직원 setValues', '직원 setValues'])
+        expect(sheets.직원[4].map((item) => item.format)).toEqual(['@', '@', '', '@'])
+    })
+
+    it('시트의 번호가 last_num보다 크면 그 다음부터 매긴다', () => {
+        sheets.직원[3][0].value = '20'
+
+        expect(client.insertAll('직원_id', newRecords(1))[0].직원_id).toBe('21')
+    })
+
+    it('한 번에 많은 행이어도 빈 행을 확보하고, 시트를 부르는 횟수는 행 수와 상관없다', () => {
+        client.insertAll('직원_id', newRecords(1))
+        const oneRow = calls.filter((call) => !call.endsWith('insertRowsAfter'))
+        calls = []
+
+        client.insertAll('직원_id', newRecords(500))
+
+        expect(calls.filter((call) => !call.endsWith('insertRowsAfter'))).toEqual(oneRow)
+        expect(sheets.직원).toHaveLength(505)
+        expect(maxRows).toBeGreaterThan(505)
+    })
+
+    it('빈 목록이면 시트를 부르지 않는다', () => {
+        expect(client.insertAll('직원_id', [])).toEqual([])
+        client.updateAll('직원_id', [])
+
+        expect(calls).toEqual([])
+    })
+
+    it('여러 행을 수정하고, 모르는 열과 사이 행의 값은 그대로 둔다', () => {
+        client.updateAll('직원_id', [{ 직원_id: '3', 성명: '새 다', 입사일: '2021-01-01' }, { 직원_id: '1', 성명: '새 가', 입사일: '' }])
+
+        expect(values().slice(1)).toEqual([['1', '새 가', '메모1', ''], ['abc', '나', '메모2', ''], ['3', '새 다', '메모3', '2021-01-01']])
+    })
+
+    it('사이 행의 날짜·숫자 셀, 공백이 있는 글자, 수식은 값과 서식이 바뀌지 않는다', () => {
+        const date = new Date('2020-01-01T15:00:00Z')
+        sheets.직원[2] = [cell(2, '0'), cell('  나  ', 'General'), cell('메모2'), cell(date, 'yyyy. m. d')]
+        sheets.직원.splice(3, 0, [cell('9'), cell('계산', 'General', '="계"&"산"'), cell(''), cell('', '')])
+        const before = structuredClone(sheets.직원.slice(2, 4))
+
+        client.updateAll('직원_id', [{ 직원_id: '1', 성명: '새 가', 입사일: '' }, { 직원_id: '3', 성명: '새 다', 입사일: '' }])
+
+        expect(values()[2]).toEqual([2, '  나  ', '메모2', date])
+        expect(sheets.직원[2].map((item) => item.format)).toEqual(['0', '@', '@', 'yyyy. m. d'])
+        expect(sheets.직원[3]).toEqual(before[1])
+    })
+
+    it('수정할 때 시트를 부르는 횟수는 행 수와 상관없다', () => {
+        client.updateAll('직원_id', [{ 직원_id: '1', 성명: '가', 입사일: '' }])
+        const oneRow = calls
+        calls = []
+        sheets.직원.push(...toCells(Array.from({ length: 200 }, (_, index) => [String(100 + index), '행', '', ''])))
+        maxRows = 300
+
+        client.updateAll('직원_id', Array.from({ length: 200 }, (_, index) => ({ 직원_id: String(100 + index), 성명: '새', 입사일: '' })))
+
+        expect(calls).toEqual(oneRow)
+    })
+
+    it('없는 행이 하나라도 있으면 아무것도 쓰지 않는다', () => {
+        const before = values()
+
+        expect(() => client.updateAll('직원_id', [{ 직원_id: '1', 성명: '새' }, { 직원_id: '99', 성명: '새' }])).toThrow('값이 같은 행이 없습니다')
+        expect(values()).toEqual(before)
+    })
+
+    it('한 건 추가는 지금처럼 번호가 잘못된 행이 있으면 에러를 낸다', () => {
+        expect(() => client.insert('직원_id', newRecords(1)[0])).toThrow('직원_id 값이 숫자가 아닙니다')
+    })
+})

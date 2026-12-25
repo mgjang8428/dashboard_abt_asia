@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import { ACCOUNT_COLUMNS, ACCOUNT_HEADERS } from '../../src/domain/account/repository/mapper/accountMapper.ts'
 import type { SheetClient } from '../../src/common/sheet/sheetClient.ts'
 import type { Lock } from '../../src/common/lock/scriptLock.ts'
-import { nextNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
+import { nextNum, nextReadableNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
 import { createAppContainer, type Cradle } from '../../src/config/container.ts'
 import { UnauthenticatedError } from '../../src/common/errors.ts'
 import type { AccountResult } from '../../src/domain/account/dto/accountDto.ts'
@@ -35,6 +35,14 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             records.push(inserted)
             return { ...inserted }
         },
+        insertAll(numColumn, newRecords) {
+            return newRecords.map((record) => {
+                lastNum = nextReadableNum(read(), numColumn, lastNum)
+                const inserted = { ...record, [numColumn]: String(lastNum) }
+                records.push(inserted)
+                return { ...inserted }
+            })
+        },
         append(record) {
             records.push({ ...record })
         },
@@ -50,6 +58,19 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
                 throw new Error(`${keyColumn}=${record[keyColumn]} 행이 없습니다`)
             }
             records[index] = { ...record }
+        },
+        updateAll(keyColumn, changes) {
+            const targets = changes.map((record) => {
+                const index = records.findIndex((candidate) => candidate[keyColumn] === record[keyColumn])
+                if (index < 0) {
+                    throw new Error(`${keyColumn}=${record[keyColumn]} 행이 없습니다`)
+                }
+                return { index, record }
+            })
+            // 실제 시트처럼 record에 없는 열은 그대로 둔다
+            targets.forEach(({ index, record }) => {
+                records[index] = { ...records[index], ...record }
+            })
         },
         updateRow(rowNumber, record) {
             records[rowNumber - 2] = { ...record }
@@ -106,11 +127,19 @@ export function beforeNextLock(lock: Lock, other: () => void): void {
 /** 이후의 시트 접근마다 잠금 안이었는지 기록한다. */
 export function watchLock(sheet: SheetClient, lock: Lock) {
     const calls: { method: keyof SheetClient, locked: boolean }[] = []
-    const { insert, read, update, delete: remove } = sheet
+    const { insert, insertAll, read, update, updateAll, delete: remove } = sheet
     const record = (method: keyof SheetClient) => calls.push({ method, locked: (lock as FakeLock).locked })
     vi.spyOn(sheet, 'insert').mockImplementation((numColumn, row) => {
         record('insert')
         return insert(numColumn, row)
+    })
+    vi.spyOn(sheet, 'insertAll').mockImplementation((numColumn, rows) => {
+        record('insertAll')
+        return insertAll(numColumn, rows)
+    })
+    vi.spyOn(sheet, 'updateAll').mockImplementation((keyColumn, rows) => {
+        record('updateAll')
+        updateAll(keyColumn, rows)
     })
     vi.spyOn(sheet, 'read').mockImplementation(() => {
         record('read')
