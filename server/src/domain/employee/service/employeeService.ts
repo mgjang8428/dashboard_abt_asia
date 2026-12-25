@@ -46,6 +46,13 @@ export class EmployeeService {
         return this.employeeRepository.findAll().map(toEmployeeResult)
     }
 
+    /** 삭제된 직원을 삭제 시각 최신순으로 찾는다. 같으면 사번 순이다. 임의 사용자는 뺀다. */
+    findDeleted(): EmployeeResult[] {
+        return this.employeeRepository.findDeleted()
+            .sort((a, b) => b.deleted_at.localeCompare(a.deleted_at) || a.employee_no.localeCompare(b.employee_no))
+            .map(toEmployeeResult)
+    }
+
     /** 동기화가 비교할 직원을 삭제된 직원까지 한 번에 읽는다. */
     findAllForSync(): EmployeeSnapshotResult {
         const { employees, invalidRows } = this.employeeRepository.findAllWithInvalidRows()

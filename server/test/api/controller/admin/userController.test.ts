@@ -49,6 +49,7 @@ describe('userController', () => {
             expect(users[1]).toEqual({
                 account_id: accountId, type: 'EMPLOYEE', employee_no: '05001', name: '프레드', corporation: '법인', team: '팀',
                 part: '파트', email: '프레드@example.com', role_id: 4, status: 'ACTIVE', has_logged_in: true, is_me: false, created_at,
+                sync_warning: '',
             })
             expect(users[0]).toMatchObject({ account_id: adminId, type: 'CUSTOM', employee_no: '', has_logged_in: false, is_me: true })
             expect(roles).toEqual([
@@ -77,6 +78,112 @@ describe('userController', () => {
             getList()
 
             expect(read).toHaveBeenCalledTimes(before)
+        })
+    })
+
+    describe('동기화 경고(sync_warning)', () => {
+        const WARNING = '인사 명부와 퇴사자명부에 모두 있습니다'
+
+        const warn = (accountId: number) => cradle.employeeService.syncAll({
+            creates: [],
+            changes: [{ employee_id: cradle.accountService.findById(accountId)!.employee_id, action: 'UPDATE', sync_warning: WARNING }],
+        })
+
+        it('목록과 상태·권한 변경의 응답에 사유가 있고, 경고가 없으면 빈 문자열이다. RAW는 읽지 않는다', () => {
+            const warned = createUser('경고', { employeeNo: '1' })
+            const normal = createUser('정상', { employeeNo: '2' })
+            warn(warned)
+            const raw = vi.spyOn(cradle.rawSheetClient, 'read')
+
+            expect(find(warned).sync_warning).toBe(WARNING)
+            expect(find(normal).sync_warning).toBe('')
+            for (const [accountId, warning] of [[warned, WARNING], [normal, '']] as const) {
+                expect(put('/admin/users/status', { account_id: accountId, status: 'BLOCKED' }).data)
+                    .toMatchObject({ status: 'BLOCKED', sync_warning: warning })
+                expect(put('/admin/users/role', { account_id: accountId, role_id: 3 }).data)
+                    .toMatchObject({ role_id: 3, sync_warning: warning })
+            }
+            expect(raw).not.toHaveBeenCalled()
+        })
+
+        it('임의 사용자를 등록하면 새 열 5개는 빈 값이고, 수정해도 그대로다', () => {
+            const empty = { english_nickname: '', position: '', job: '', category: '', sync_warning: '' }
+            const profile = { name: '외부', email: 'guest@example.com', corporation: '', team: '', part: '' }
+            const { data } = serverApi({ method: 'POST', url: '/admin/users', data: { ...profile, role_id: 3 }, token })
+            const { account_id, sync_warning } = data as UserResponse
+            const employee = () => cradle.employeeService.findById(cradle.accountService.findById(account_id)!.employee_id)
+
+            expect(sync_warning).toBe('')
+            expect(employee()).toMatchObject(empty)
+
+            const updated = put('/admin/users', { ...profile, account_id, name: '새 이름' }).data
+
+            expect(updated).toMatchObject({ name: '새 이름', sync_warning: '' })
+            expect(employee()).toMatchObject(empty)
+        })
+    })
+
+    describe('GET /admin/users/deleted', () => {
+        const getDeleted = (requestToken: string | undefined = token) =>
+            serverApi({ method: 'GET', url: '/admin/users/deleted', token: requestToken })
+        const employeeIdOf = (accountId: number) => cradle.accountService.findById(accountId)!.employee_id
+
+        it('없으면 빈 배열이다', () => {
+            createUser('재직', { employeeNo: '1' })
+
+            expect(getDeleted()).toEqual({ status: 200, data: [] })
+        })
+
+        it('삭제된 직원만 직원의 삭제 시각 최신순으로 돌려주고, 메일은 담지 않는다', () => {
+            const older = employeeIdOf(createUser('먼저', { employeeNo: '20' }))
+            const newer = employeeIdOf(createUser('나중', { employeeNo: '30' }))
+            createUser('재직', { employeeNo: '10' })
+            const guest = createUser('외부')
+            cradle.accountService.softDeleteCustomUser({ account_id: guest, requester_id: adminId })
+            const olderAt = () => cradle.employeeSheet.read().rows.find((row) => row.record.직원_id === String(older))!.record.삭제시각
+            cradle.employeeService.softDelete(older)
+            cradle.employeeService.softDelete(newer)
+
+            const { status, data } = getDeleted()
+
+            expect(status).toBe(200)
+            expect(data).toEqual([
+                { employee_id: newer, employee_no: '30', name: '나중', corporation: '법인', team: '팀', deleted_at: expect.any(String) },
+                { employee_id: older, employee_no: '20', name: '먼저', corporation: '법인', team: '팀', deleted_at: olderAt() },
+            ])
+            expect(JSON.stringify(data)).not.toContain('@')
+        })
+
+        it('삭제 시각이 같으면 사번 순이다', () => {
+            const ids = ['3', '1', '2'].map((employeeNo) => employeeIdOf(createUser(`직원${employeeNo}`, { employeeNo })))
+            cradle.employeeService.syncAll({
+                creates: [],
+                changes: ids.map((employee_id) => ({ employee_id, action: 'DELETE', sync_warning: '' })),
+            })
+
+            const data = getDeleted().data as { employee_no: string }[]
+
+            expect(data.map((employee) => employee.employee_no)).toEqual(['1', '2', '3'])
+        })
+
+        it('복구하면 목록에서 빠지고, 번호가 잘못된 행은 넣지 않는다', () => {
+            const id = employeeIdOf(createUser('복구', { employeeNo: '1' }))
+            cradle.employeeService.softDelete(id)
+            const [record] = cradle.employeeSheet.read().rows.filter((row) => row.record.직원_id === String(id)).map((row) => row.record)
+            cradle.employeeSheet.append({ ...record, 직원_id: 'x', 사번: '9' })
+
+            expect((getDeleted().data as { employee_no: string }[]).map((employee) => employee.employee_no)).toEqual(['1'])
+
+            cradle.employeeService.restore(id)
+
+            expect(getDeleted().data).toEqual([])
+        })
+
+        it('로그인하지 않으면 401, 관리자가 아니면 403이다', () => {
+            const userToken = login(createUser('일반', { employeeNo: '1' }))
+
+            expect(getDeleted('').status).toBe(401)
+            expect(getDeleted(userToken).status).toBe(403)
         })
     })
 

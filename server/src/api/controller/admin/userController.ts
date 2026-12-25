@@ -5,6 +5,7 @@ import {
     parseCreateUserRequest,
     parseDeleteUserRequest,
     parseUpdateUserRequest,
+    toDeletedUserListResponse,
     toUserListResponse,
     toUserResponse,
 } from '../../dto/admin/userDto.ts'
@@ -24,6 +25,11 @@ export const getAll: Handler = (_request, context) => {
     const { accountService, roleService } = container.cradle
     const data = toUserListResponse(accountService.findAllUsers(), roleService.findAll(), context.account!.account_id)
     return { status: 200, data }
+}
+
+/** 삭제된 직원 목록을 돌려준다. */
+export const getDeleted: Handler = () => {
+    return { status: 200, data: toDeletedUserListResponse(container.cradle.employeeService.findDeleted()) }
 }
 
 /** 임의 사용자의 정보를 바꾼다. */

@@ -41,6 +41,11 @@ export class EmployeeRepository {
         return this.findAllWithDeleted().filter((employee) => employee.isActive())
     }
 
+    /** 삭제된 직원을 모두 찾는다. 임의 사용자는 뺀다. */
+    findDeleted(): Employee[] {
+        return this.findAllWithDeleted().filter((employee) => !employee.isActive() && !employee.isCustom())
+    }
+
     /** 삭제된 직원까지 모두 찾고, 읽을 수 없는 행도 함께 반환한다. 시트는 한 번만 읽는다. */
     findAllWithInvalidRows(): { employees: Employee[], invalidRows: InvalidEmployeeRow[] } {
         const { entities, invalidRows } = this.readRows()
