@@ -2,8 +2,24 @@
 
 `jmg`의 세부 진행 상황을 적는다. 팀 전체가 알아야 하는 것은 [`docs/progress.md`](../progress.md)에도 적는다.
 
+## 지금 하는 작업: 0003 직원 데이터 수동 동기화
+
+브랜치 `feature/jmg/employee-sync`. 단계는 [명세 7장](../specs/0003_employee-sync.md)에 있다.
+
+- [x] 명세 승인, 완료된 명세 0001, 0004, 0005 수정 (2026-12-25)
+- [x] 1단계: `직원`의 새 열 5개 (2026-12-25)
+- [ ] 2단계: `common/`의 RAW 읽기, 일괄 추가·수정, 잠금 에러
+- [ ] 3~9단계
+- [ ] **push하기 전에** feature 시트의 `직원` 탭에 열 5개 추가 (`docs/sheet-changes.md`)
+- [ ] 퇴사자명부 1행에 `사번` 헤더가 있는지 확인
+
+그다음은 권한 관리 명세.
+
 ## 할 일
 
+- [ ] PR 양식(`.github/pull_request_template.md`)을 `main`에도 넣을지 정하기. 양식은 기본 브랜치(`main`)에 있어야 자동으로 나온다. 넣지 않으면 README와 `docs/git-convention.md`의 "자동으로 나오는 양식"을 고친다
+- [ ] `kjw`에게 브랜치 제한 확인 부탁하기 (`feature/kjw/...`는 push되고 `feature/pjh/...`는 거부되는지)
+- [ ] `pjh`, `yys` 배포 환경 추가 (README의 "내 배포 환경 추가하기")
 - [x] `kjw` 배포 환경 추가, 배포와 로그인 확인 (2026-12-24)
 - [x] 브랜치 규칙, 팀 작업 규칙, 배포 설정을 `develop`에 합치기 (2026-12-24, `feature-fin/jmg/branch-rule`)
 - [ ] develop 웹앱에서 시스템 로그와 시스템 설정 확인
