@@ -1,0 +1,53 @@
+import type { SyncLog, SyncLogLevel, SyncResult, SyncRun, SyncStatus } from './syncApi.ts'
+
+/** 낮은 레벨부터. 화면의 버튼 순서이기도 하다. */
+export const SYNC_LOG_LEVELS: SyncLogLevel[] = ['INFO', 'WARN', 'ERROR']
+
+export const SYNC_RESULT_LABELS: Record<SyncResult, string> = {
+  SUCCESS: '성공',
+  FAILED: '실패',
+  RUNNING: '진행 중',
+  INTERRUPTED: '중단됨',
+}
+
+/** 건수의 이름. 화면에 보여주는 순서다. */
+export const SYNC_COUNTS = [
+  { key: 'inserted', label: '추가' },
+  { key: 'updated', label: '수정' },
+  { key: 'deleted', label: '삭제' },
+  { key: 'restored', label: '복구' },
+  { key: 'skipped', label: '건너뜀' },
+  { key: 'duplicated', label: '중복' },
+] as const
+
+/** 건수가 정해진 실행인지. 진행 중이거나 중단된 실행은 건수를 알 수 없다. */
+export function hasCounts({ result }: SyncRun): boolean {
+  return result === 'SUCCESS' || result === 'FAILED'
+}
+
+/** `2026-12-25T10:00:00+09:00`을 `2026-12-25 10:00:00`으로 보여준다. */
+export function formatSyncTime(value: string): string {
+  return value.slice(0, 19).replace('T', ' ')
+}
+
+/** 로그의 시각. 날짜는 실행의 시작 시각에 있으므로 시간만 보여준다. */
+export function formatLogTime(value: string): string {
+  return value.slice(11, 19)
+}
+
+/** 걸린 시간. 끝나지 않았으면 `-`. */
+export function formatDuration({ started_at, finished_at }: SyncRun): string {
+  if (finished_at === '') return '-'
+  const seconds = Math.round((Date.parse(finished_at) - Date.parse(started_at)) / 1000)
+  return seconds < 60 ? `${seconds}초` : `${Math.floor(seconds / 60)}분 ${seconds % 60}초`
+}
+
+/** 두 시트의 직원 수가 다른지. RAW를 읽지 못하면 비교하지 않는다. */
+export function isCountMismatch({ raw, cleaned }: SyncStatus): boolean {
+  return raw.count !== null && raw.count !== cleaned.count
+}
+
+/** level이 null이면 모든 로그. */
+export function filterSyncLogs(logs: SyncLog[], level: SyncLogLevel | null): SyncLog[] {
+  return level === null ? logs : logs.filter((log) => log.level === level)
+}

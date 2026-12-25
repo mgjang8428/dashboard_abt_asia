@@ -1,11 +1,5 @@
-import type { LogEntry, LogLevel } from '../model/logApi.ts'
-
-const levelStyles: Record<LogLevel, string> = {
-  DEBUG: 'bg-gray-100 text-gray-700',
-  INFO: 'bg-blue-50 text-blue-700',
-  WARN: 'bg-yellow-100 text-yellow-800',
-  ERROR: 'bg-red-50 text-red-700',
-}
+import type { LogEntry } from '../model/logApi.ts'
+import LevelBadge from './LevelBadge.tsx'
 
 interface Props {
   logs: LogEntry[]
@@ -39,9 +33,7 @@ function LogTable({ logs, emptyMessage }: Props) {
               <tr key={index}>
                 <td className="tabular-nums">{time}</td>
                 <td>
-                  <span className={`inline-block rounded-xs px-1.5 py-0.5 text-xs font-semibold ${levelStyles[level]}`}>
-                    {level}
-                  </span>
+                  <LevelBadge level={level} />
                 </td>
                 <td className="wrap-anywhere">{api}</td>
                 <td className="wrap-anywhere whitespace-pre-wrap">{message}</td>
