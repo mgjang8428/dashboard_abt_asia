@@ -8,7 +8,7 @@
 
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
-| [`jmg`](progress/jmg.md) | `feature/jmg/employee-sync` | 0003 직원 데이터 수동 동기화 | 11단계 중 10단계까지 끝남 (2026-12-25). 동기화 초기화까지 구현함. 다음은 11단계(배포, 확인). 아직 push하지 않음 |
+| [`jmg`](progress/jmg.md) | `feature/jmg/employee-sync` | 0003 직원 데이터 수동 동기화 | 11단계 중 10단계까지 끝남 (2026-12-25). 동기화 초기화까지 구현함. feature 웹앱에 배포함. 다음은 11단계의 남은 일(feature 웹앱에서 사용자 확인), 그 뒤 develop 시트 준비와 PR |
 | [`kjw`](progress/kjw.md) | | | |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
