@@ -386,7 +386,12 @@ export class EmployeeSyncService {
      * 복구를 건너뛰면 그 계정은 유효하지 않으므로, 복구할 사람의 겹침부터 건너뛴다.
      * 복구할 사람끼리 연쇄로 겹치면 함께 건너뛰므로, 앞사람이 빠져 겹치지 않게 되는 사람도 건너뛸 수 있다.
      */
-    private skipConflicts(subjects: readonly Subject[], skipped: Map<Subject, string>, rows: readonly RawEmployee[], { accounts }: Cleaned): void {
+    private skipConflicts(
+        subjects: readonly Subject[], skipped: Map<Subject, string>, rows: readonly RawEmployee[], { employees, accounts }: Cleaned,
+    ): void {
+        // 임의 사용자가 동기화보다 우선하므로, 그 계정과 겹치면 이유를 따로 알린다
+        const customIds = new Set(employees.employees.filter((employee) => employee.is_custom && employee.deleted_at === '')
+            .map((employee) => employee.employee_id))
         const rosterEmails = this.groupBy(rows.filter((row) => row.employee_no !== ''), (row) => row.email.toLowerCase())
         const restores = (subject: Subject) => subject.row !== null && !!subject.account && subject.account.deleted_at !== ''
 
@@ -411,9 +416,14 @@ export class EmployeeSyncService {
                     own.add(subject.target.employee_id)
                 }
                 const { email, account } = subject
-                if (email !== '' && ((rosterEmails.get(email) ?? []).some((row) => row.employee_no !== subject.employee_no)
-                    || (byEmail.get(email) ?? []).some((other) => !own.has(other.employee_id)))) {
-                    return [[subject, '메일이 다른 사람의 메일과 겹칩니다']]
+                if (email !== '') {
+                    const others = (byEmail.get(email) ?? []).filter((other) => !own.has(other.employee_id))
+                    if (others.some((other) => customIds.has(other.employee_id))) {
+                        return [[subject, '임의 사용자의 메일과 겹칩니다']]
+                    }
+                    if (others.length > 0 || (rosterEmails.get(email) ?? []).some((row) => row.employee_no !== subject.employee_no)) {
+                        return [[subject, '메일이 다른 사람의 메일과 겹칩니다']]
+                    }
                 }
                 if (restores(subject) && account!.sub !== ''
                     && bySub.get(account!.sub)!.some((other) => other.account_id !== account!.account_id)) {

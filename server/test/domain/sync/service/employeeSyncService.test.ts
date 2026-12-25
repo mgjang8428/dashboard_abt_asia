@@ -639,6 +639,96 @@ describe('employeeSyncService', () => {
         })
     })
 
+    describe('임의 사용자 우선', () => {
+        const REASON = '임의 사용자의 메일과 겹칩니다'
+        const GUEST = 'guest@example.com'
+
+        /** 임의 사용자를 만들고, 그 직원 행과 계정 행을 읽는 함수를 함께 반환한다. */
+        function createGuest() {
+            const user = container.cradle.accountService.createCustomUser({
+                name: '외부', email: GUEST, role_id: 3, corporation: '', team: '', part: '', requester_id: adminId,
+            })
+            const rows = () => ({
+                employee: records(employeeSheet).find((record) => record.직원_id === String(user.employee.employee_id)),
+                account: records(accountSheet).find((record) => record.계정_id === String(user.account.account_id)),
+            })
+            return { user, rows }
+        }
+
+        function expectSkipped(counts: SyncCountResult, employeeNo: string): void {
+            expect(counts).toEqual({ ...NONE, skipped: 1 })
+            expect(messages('WARN', employeeNo)).toEqual([`인사 명부 3행: ${REASON}`])
+            expect(JSON.stringify(logs)).not.toContain('@')
+        }
+
+        it('메일이 같은 새 직원은 추가하지 않는다', () => {
+            const guest = createGuest().rows
+            const before = snapshot()
+
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1')
+            expect(snapshot()).toEqual(before)
+            expect(guest().account).toMatchObject({ 이메일: GUEST, 상태: '활성' })
+        })
+
+        it('메일이 같은 삭제된 직원은 복구하지 않는다', () => {
+            syncWith([person('1')])
+            syncWith([])
+            const guest = createGuest().rows
+            const before = snapshot()
+
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1')
+            expect(snapshot()).toEqual(before)
+            expect(employeeOf('1').삭제시각).not.toBe('')
+            expect(guest().account!.삭제시각).toBe('')
+        })
+
+        it('있는 직원의 메일이 임의 사용자의 메일로 바뀌면 다른 값까지 그대로 둔다', () => {
+            syncWith([person('1')])
+            const guest = createGuest().rows
+            const before = snapshot()
+
+            expectSkipped(syncWith([person('1', { 메일: GUEST, 팀: '새 팀' })]), '1')
+            expect(snapshot()).toEqual(before)
+            expect(guest().employee).toMatchObject({ 성명: '외부', 사번: '' })
+        })
+
+        it('임의 사용자의 계정이 차단이어도 같다', () => {
+            const { user, rows } = createGuest()
+            container.cradle.accountService.changeStatus({ account_id: user.account.account_id, status: 'BLOCKED', requester_id: adminId })
+            const before = snapshot()
+
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1')
+            expect(snapshot()).toEqual(before)
+            expect(rows().account).toMatchObject({ 상태: '차단', 삭제시각: '' })
+        })
+
+        it('임의 사용자를 삭제하고 다시 실행하면 명부대로 추가하고 계정은 차단이다', () => {
+            const { user, rows } = createGuest()
+            syncWith([person('1', { 메일: GUEST })])
+            container.cradle.accountService.softDeleteCustomUser({ account_id: user.account.account_id, requester_id: adminId })
+            const deleted = rows()
+
+            expect(sync()).toEqual({ ...NONE, inserted: 1 })
+            expect(accountOf('1')).toMatchObject({ 이메일: GUEST, 상태: '차단', 삭제시각: '' })
+            expect(rows()).toEqual(deleted)
+        })
+
+        it('대소문자만 다른 메일도 겹친다', () => {
+            createGuest()
+            const before = snapshot()
+
+            expectSkipped(syncWith([person('1', { 메일: 'Guest@EXAMPLE.com' })]), '1')
+            expect(snapshot()).toEqual(before)
+        })
+
+        it('다른 직원이나 명부의 다른 행과도 겹치면 임의 사용자를 이유로 남긴다', () => {
+            createGuest()
+
+            expect(syncWith([person('1', { 메일: GUEST }), person('2', { 메일: GUEST })])).toEqual({ ...NONE, skipped: 2 })
+            expect(messages('WARN')).toEqual([`인사 명부 3행: ${REASON}`, `인사 명부 4행: ${REASON}`])
+        })
+    })
+
     describe('실행과 로그', () => {
         it.each(['RAW_EMPLOYEE_SHEET', 'RAW_RETIRED_EMPLOYEE_SHEET'])('%s 탭이나 헤더가 없으면 두 탭은 그대로다', (name) => {
             const before = snapshot()
