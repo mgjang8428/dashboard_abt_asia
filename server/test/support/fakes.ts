@@ -3,9 +3,10 @@ import { vi } from 'vitest'
 import { ACCOUNT_COLUMNS, ACCOUNT_HEADERS } from '../../src/domain/account/repository/mapper/accountMapper.ts'
 import type { SheetClient } from '../../src/common/sheet/sheetClient.ts'
 import type { Lock } from '../../src/common/lock/scriptLock.ts'
-import { nextNum, nextReadableNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
+import { nextNum, nextReadableNum, toReadableNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
 import { createAppContainer, type Cradle } from '../../src/config/container.ts'
-import { UnauthenticatedError } from '../../src/common/errors.ts'
+import type { RawSheetClient } from '../../src/common/sheet/rawSheetClient.ts'
+import { ConfigError, UnauthenticatedError } from '../../src/common/errors.ts'
 import type { AccountResult } from '../../src/domain/account/dto/accountDto.ts'
 import { Employee } from '../../src/domain/employee/entity/employee.ts'
 import type { IdToken } from '../../src/domain/auth/entity/idToken.ts'
@@ -60,12 +61,13 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             records[index] = { ...record }
         },
         updateAll(keyColumn, changes) {
+            const keyOf = (record: SheetRecord) => toReadableNum(record[keyColumn]) ?? record[keyColumn]
             const targets = changes.map((record) => {
-                const index = records.findIndex((candidate) => candidate[keyColumn] === record[keyColumn])
-                if (index < 0) {
-                    throw new Error(`${keyColumn}=${record[keyColumn]} 행이 없습니다`)
+                const found = records.flatMap((candidate, index) => (keyOf(candidate) === keyOf(record) ? [index] : []))
+                if (found.length !== 1) {
+                    throw new ConfigError(`${keyColumn}=${record[keyColumn]} 행이 ${found.length}개입니다`)
                 }
-                return { index, record }
+                return { index: found[0], record }
             })
             // 실제 시트처럼 record에 없는 열은 그대로 둔다
             targets.forEach(({ index, record }) => {
@@ -84,6 +86,37 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             records.splice(0, records.length, ...kept)
         },
         deleteAllRows: () => records.splice(0).length,
+    }
+}
+
+/** 가짜 RAW 탭. 탭 이름 속성마다 헤더와 행을 직접 넣는다. */
+export interface FakeRawSheetClient extends RawSheetClient {
+    tabs: Map<string, { headers: string[], records: SheetRecord[] }>
+}
+
+/** 넣지 않은 탭이나 빠진 헤더는 실제처럼 ConfigError를 낸다. 쓰기 메서드는 없다. */
+export function fakeRawSheetClient(): FakeRawSheetClient {
+    const tabs: FakeRawSheetClient['tabs'] = new Map()
+    return {
+        tabs,
+        read(sheetNameProperty, requiredHeaders) {
+            const tab = tabs.get(sheetNameProperty)
+            if (!tab) {
+                throw new ConfigError(`스크립트 속성 ${sheetNameProperty}가 없습니다`)
+            }
+            const missing = requiredHeaders.filter((header) => !tab.headers.includes(header))
+            if (missing.length > 0) {
+                throw new ConfigError(`'${sheetNameProperty}' 탭에 헤더가 없습니다: ${missing.join(', ')}`)
+            }
+            return {
+                sheetName: sheetNameProperty,
+                headers: [...requiredHeaders],
+                rows: tab.records.map((record, index) => ({
+                    rowNumber: index + 2,
+                    record: Object.fromEntries(requiredHeaders.map((header) => [header, record[header] ?? ''])),
+                })),
+            }
+        },
     }
 }
 
@@ -275,6 +308,7 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         tokenGenerator: asValue(fakeTokenGenerator()),
         sessionSheet: asValue(fakeSheetClient(SESSION_HEADERS)),
         settingRepository: asValue(fakeSettingRepository()),
+        rawSheetClient: asValue(fakeRawSheetClient()),
         logSheet: asValue(fakeSheetClient(DAILY_LOG_HEADERS, '시스템_로그')),
     })
 }

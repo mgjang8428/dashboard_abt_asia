@@ -8,7 +8,7 @@
 
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
-| [`jmg`](progress/jmg.md) | `feature/jmg/employee-sync` | 0003 직원 데이터 수동 동기화 | 명세 승인, 9단계 중 2단계까지 구현 (2026-12-25). 다음은 3단계 |
+| [`jmg`](progress/jmg.md) | `feature/jmg/employee-sync` | 0003 직원 데이터 수동 동기화 | 명세 승인, 9단계 중 3단계까지 구현 (2026-12-25). 다음은 4단계 |
 | [`kjw`](progress/kjw.md) | | | |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |

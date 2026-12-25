@@ -9,11 +9,14 @@ import type { RoleService } from '../../role/service/roleService.ts'
 import {
     toAccountResult,
     type AccountResult,
+    type AccountSnapshotResult,
     type ChangeRoleCommand,
     type ChangeStatusCommand,
     type CreateAccountCommand,
     type CreateCustomUserCommand,
     type DeleteCustomUserCommand,
+    type SyncAccountChange,
+    type SyncAccountCommand,
     type UpdateCustomUserCommand,
     type UserResult,
 } from '../dto/accountDto.ts'
@@ -88,6 +91,34 @@ export class AccountService {
         })
     }
 
+    /**
+     * 동기화가 비교할 계정을 삭제된 계정까지 한 번에 읽는다.
+     * 요청한 사람이 아직 활성 관리자가 아니면 에러를 낸다. 저장까지 같은 잠금 안에서 부른다.
+     */
+    findAllForSync(requesterId: number): AccountSnapshotResult {
+        return this.runAsAdmin(requesterId, () => {
+            const { accounts, invalidRows } = this.accountRepository.findAllWithInvalidRows()
+            return {
+                accounts: accounts.map(toAccountResult),
+                invalid_rows: invalidRows.map(({ sheetName, rowNumber, column, account_id, employee_id, email }) => ({
+                    sheet_name: sheetName, row_number: rowNumber, column, account_id, employee_id, email,
+                })),
+            }
+        })
+    }
+
+    /** 저장할 수 있는 형식의 메일(소문자)로 바꾼다. 비어 있거나 메일 형식이 아니면 null. */
+    toValidEmail(email: string): string | null {
+        try {
+            return Account.normalizeEmail(email)
+        } catch (error) {
+            if (error instanceof DomainError) {
+                return null
+            }
+            throw error
+        }
+    }
+
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
     findById(accountId: number): AccountResult | null {
         return this.toResult(this.accountRepository.findById(accountId))
@@ -111,6 +142,23 @@ export class AccountService {
             this.assertSubUnique(account.sub)
             this.accountRepository.update(account)
             return toAccountResult(account)
+        })
+    }
+
+    /**
+     * 동기화 결과를 한 번에 저장한다. 바꿀 것이 없으면 시트를 건드리지 않는다.
+     * 메일 중복처럼 다른 행과 비교하는 규칙은 부르는 동기화가 확인한 뒤 넘긴다.
+     */
+    syncAll({ creates, changes }: SyncAccountCommand): void {
+        if (creates.length === 0 && changes.length === 0) {
+            return
+        }
+        this.lock.run(() => {
+            const at = this.timestamp()
+            const created = creates.map((command) => Account.create(command, at))
+            const changed = this.applyChanges(changes, at)
+            this.accountRepository.insertAll(created)
+            this.accountRepository.updateAll(changed)
         })
     }
 
@@ -198,6 +246,32 @@ export class AccountService {
             this.assertSubUnique(account.sub)
             this.accountRepository.update(account)
             return toAccountResult(account)
+        })
+    }
+
+    /** 저장된 계정을 읽어 바꿀 값을 적용한다. 저장은 하지 않는다. */
+    private applyChanges(changes: readonly SyncAccountChange[], at: string): Account[] {
+        if (changes.length === 0) {
+            return []
+        }
+        const accounts = new Map(this.accountRepository.findAllWithInvalidRows().accounts.map((account) => [account.account_id, account]))
+        return changes.map(({ account_id, action, block, email }) => {
+            const account = accounts.get(account_id)
+            if (!account) {
+                throw new DomainError(`계정이 없습니다: ${account_id}`)
+            }
+            if (email !== undefined) {
+                account.syncEmail(email, at)
+            }
+            if (block) {
+                account.changeStatus('BLOCKED', at)
+            }
+            if (action === 'RESTORE') {
+                account.restore(at)
+            } else if (action === 'DELETE') {
+                account.softDelete(at)
+            }
+            return account
         })
     }
 

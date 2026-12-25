@@ -26,6 +26,9 @@ import { RoleRepository } from '../domain/role/repository/roleRepository.ts'
 import { RoleService } from '../domain/role/service/roleService.ts'
 import { PropertySettingRepository, type SettingRepository } from '../domain/setting/repository/settingRepository.ts'
 import { SettingService } from '../domain/setting/service/settingService.ts'
+import { RawEmployeeMapper } from '../domain/sync/repository/mapper/rawEmployeeMapper.ts'
+import { RawEmployeeRepository } from '../domain/sync/repository/rawEmployeeRepository.ts'
+import { EmployeeSyncService } from '../domain/sync/service/employeeSyncService.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {
@@ -61,6 +64,9 @@ export interface Cradle {
     dailyLogMapper: DailyLogMapper
     dailyLogRepository: DailyLogRepository
     systemLogService: SystemLogService
+    rawEmployeeMapper: RawEmployeeMapper
+    rawEmployeeRepository: RawEmployeeRepository
+    employeeSyncService: EmployeeSyncService
 }
 
 /** 의존성을 모두 등록한 컨테이너를 만든다. 꺼낼 때 필요한 것을 만들어 연결하고, 한 번 만든 것은 다시 쓴다. */
@@ -98,6 +104,9 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         dailyLogMapper: asClass(DailyLogMapper).singleton(),
         dailyLogRepository: asClass(DailyLogRepository).singleton(),
         systemLogService: asClass(SystemLogService).singleton(),
+        rawEmployeeMapper: asClass(RawEmployeeMapper).singleton(),
+        rawEmployeeRepository: asClass(RawEmployeeRepository).singleton(),
+        employeeSyncService: asClass(EmployeeSyncService).singleton(),
     })
 }
 

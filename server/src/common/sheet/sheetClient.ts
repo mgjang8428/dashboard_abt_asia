@@ -1,5 +1,5 @@
 import { ConfigError } from '../errors.ts'
-import { nextNum, nextReadableNum, parseSheetTable, toCellGroups, toNum, type SheetRecord, type SheetRow, type SheetTable } from './sheetFormat.ts'
+import { nextNum, nextReadableNum, parseSheetTable, toCellGroups, toNum, toReadableNum, type SheetRecord, type SheetRow, type SheetTable } from './sheetFormat.ts'
 
 const CLEANED_DATA_SHEETS = 'CLEANED_DATA_SHEETS'
 
@@ -30,7 +30,8 @@ export interface SheetClient {
     /** keyColumn 값이 같은 행을 찾아 덮어쓴다. record에 없는 열(사람이 추가한 메모 등)은 그대로 둔다. */
     update(keyColumn: string, record: SheetRecord): void
     /**
-     * keyColumn 값이 같은 행들을 한 번에 덮어쓴다. 없는 행이 하나라도 있으면 아무것도 쓰지 않는다.
+     * keyColumn 값이 같은 행들을 한 번에 덮어쓴다. 번호는 숫자로 비교한다(`02`와 `2`는 같은 번호).
+     * 없는 행이 있거나 같은 행이 둘 이상인 번호가 하나라도 있으면 아무것도 쓰지 않고 ConfigError를 낸다.
      * 바뀌는 첫 행부터 마지막 행까지 record에 있는 열만 쓰고, 사이의 행은 읽은 값을 그대로 쓴다.
      */
     updateAll(keyColumn: string, records: readonly SheetRecord[]): void
@@ -124,18 +125,19 @@ export class GoogleSheetClient implements SheetClient {
         }
         const sheet = this.openSheet(this.sheetName)
         const table = this.readTable(sheet)
-        const rowNumbers = new Map<string, number>()
+        const keyOf = (record: SheetRecord) => toReadableNum(record[keyColumn]) ?? record[keyColumn]
+        const rowNumbers = new Map<number | string, number[]>()
         for (const { rowNumber, record } of table.rows) {
-            if (!rowNumbers.has(record[keyColumn])) {
-                rowNumbers.set(record[keyColumn], rowNumber)
-            }
+            const key = keyOf(record)
+            rowNumbers.set(key, [...rowNumbers.get(key) ?? [], rowNumber])
         }
         const changes = new Map(records.map((record) => {
-            const rowNumber = rowNumbers.get(record[keyColumn])
-            if (rowNumber === undefined) {
-                throw new ConfigError(`'${this.sheetName}' 탭에 ${keyColumn} 값이 같은 행이 없습니다`)
+            const found = rowNumbers.get(keyOf(record)) ?? []
+            if (found.length !== 1) {
+                const problem = found.length === 0 ? '행이 없습니다' : '행이 둘 이상입니다'
+                throw new ConfigError(`'${this.sheetName}' 탭에 ${keyColumn} 값이 같은 ${problem}`)
             }
-            return [rowNumber, record]
+            return [found[0], record]
         }))
         this.writeSpan(sheet, table.headers, changes)
     }

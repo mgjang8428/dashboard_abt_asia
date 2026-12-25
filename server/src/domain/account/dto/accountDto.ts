@@ -87,3 +87,39 @@ export function toAccountResult(account: Account): AccountResult {
         deleted_at: account.deleted_at,
     }
 }
+
+/** 동기화로 기존 계정 하나를 바꾸는 값. */
+export interface SyncAccountChange {
+    account_id: number
+    /** RESTORE는 삭제된 계정을 되살리고, DELETE는 소프트 삭제한다. */
+    action: 'UPDATE' | 'RESTORE' | 'DELETE'
+    /** true면 차단한다. false면 상태를 그대로 둔다. */
+    block: boolean
+    /** 바꿀 메일. 없으면 그대로 둔다. */
+    email?: string
+}
+
+/** 동기화로 여러 계정을 한 번에 추가하고 바꾼다. */
+export interface SyncAccountCommand {
+    creates: (CreateAccountCommand & { status: AccountStatus })[]
+    changes: SyncAccountChange[]
+}
+
+/** 번호 칸이 잘못돼 읽을 수 없는 계정 행. */
+export interface InvalidAccountRowResult {
+    sheet_name: string
+    row_number: number
+    column: string
+    /** 계정_id를 읽을 수 없으면 null. */
+    account_id: number | null
+    /** 직원_id도 읽을 수 없으면 null. */
+    employee_id: number | null
+    email: string
+}
+
+/** 동기화가 비교할 계정 탭 전체. */
+export interface AccountSnapshotResult {
+    /** 삭제된 계정까지 포함한다. */
+    accounts: AccountResult[]
+    invalid_rows: InvalidAccountRowResult[]
+}

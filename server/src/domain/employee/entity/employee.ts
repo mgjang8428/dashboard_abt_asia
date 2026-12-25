@@ -88,6 +88,16 @@ export class Employee {
         return true
     }
 
+    /** 동기화 경고를 바꾸고 수정 시각을 기록한다. 동기화만 쓴다. 이미 같으면 그대로 두고 false를 반환한다. */
+    changeSyncWarning(warning: string, at: string): boolean {
+        if (this.sync_warning === warning) {
+            return false
+        }
+        this.sync_warning = warning
+        this.updated_at = at
+        return true
+    }
+
     /** 삭제 시각을 기록한다. */
     softDelete(at: string): void {
         this.deleted_at = at

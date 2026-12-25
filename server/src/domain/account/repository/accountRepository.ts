@@ -1,7 +1,17 @@
 import type { InvalidRow, RowReader } from '../../../common/sheet/rowReader.ts'
 import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
+import { toReadableNum } from '../../../common/sheet/sheetFormat.ts'
 import type { Account } from '../entity/account.ts'
 import { ACCOUNT_COLUMNS, type AccountMapper } from './mapper/accountMapper.ts'
+
+/** 번호 칸이 잘못돼 읽을 수 없는 행과, 누구의 행인지 알 수 있는 값. */
+export interface InvalidAccountRow extends InvalidRow {
+    /** 계정_id를 읽을 수 없으면 null. */
+    account_id: number | null
+    /** 직원_id도 읽을 수 없으면 null. */
+    employee_id: number | null
+    email: string
+}
 
 export interface AccountRepositoryDeps {
     accountSheet: SheetClient
@@ -25,9 +35,28 @@ export class AccountRepository {
         return this.accountMapper.toEntity(this.accountSheet.insert(ACCOUNT_COLUMNS.account_id, this.accountMapper.toRecord(account)))
     }
 
+    /** 다음 번호들을 매겨 한 번에 저장한다. */
+    insertAll(accounts: readonly Account[]): void {
+        this.accountSheet.insertAll(ACCOUNT_COLUMNS.account_id, accounts.map((account) => this.accountMapper.toRecord(account)))
+    }
+
     /** 삭제되지 않은 계정을 모두 찾는다. */
     findAll(): Account[] {
         return this.findAllWithDeleted().filter((account) => account.isActive())
+    }
+
+    /** 삭제된 계정까지 모두 찾고, 읽을 수 없는 행도 함께 반환한다. 시트는 한 번만 읽는다. */
+    findAllWithInvalidRows(): { accounts: Account[], invalidRows: InvalidAccountRow[] } {
+        const { entities, invalidRows } = this.readRows()
+        return {
+            accounts: entities,
+            invalidRows: invalidRows.map((row) => ({
+                ...row,
+                account_id: toReadableNum(row.record[ACCOUNT_COLUMNS.account_id]),
+                employee_id: toReadableNum(row.record[ACCOUNT_COLUMNS.employee_id]),
+                email: row.record[ACCOUNT_COLUMNS.email].toLowerCase(),
+            })),
+        }
     }
 
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
@@ -63,6 +92,11 @@ export class AccountRepository {
     /** 번호가 같은 행을 덮어쓴다. */
     update(account: Account): void {
         this.accountSheet.update(ACCOUNT_COLUMNS.account_id, this.accountMapper.toRecord(account))
+    }
+
+    /** 번호가 같은 행들을 한 번에 덮어쓴다. */
+    updateAll(accounts: readonly Account[]): void {
+        this.accountSheet.updateAll(ACCOUNT_COLUMNS.account_id, accounts.map((account) => this.accountMapper.toRecord(account)))
     }
 
     /** 삭제된 계정까지 포함해 모두 읽는다. */

@@ -65,3 +65,33 @@ export function toEmployeeResult(employee: Employee): EmployeeResult {
         deleted_at: employee.deleted_at,
     }
 }
+
+/** 동기화로 기존 직원 한 명을 바꾸는 값. */
+export interface SyncEmployeeChange {
+    employee_id: number
+    /** RESTORE는 삭제된 직원을 되살리고, DELETE는 소프트 삭제한다. */
+    action: 'UPDATE' | 'RESTORE' | 'DELETE'
+    profile?: UpdateEmployeeCommand
+    sync_warning: string
+}
+
+/** 동기화로 여러 직원을 한 번에 추가하고 바꾼다. */
+export interface SyncEmployeeCommand {
+    creates: (CreateEmployeeCommand & { sync_warning: string })[]
+    changes: SyncEmployeeChange[]
+}
+
+/** 번호 칸이 잘못돼 읽을 수 없는 직원 행. */
+export interface InvalidEmployeeRowResult {
+    sheet_name: string
+    row_number: number
+    column: string
+    employee_no: string
+}
+
+/** 동기화가 비교할 직원 탭 전체. */
+export interface EmployeeSnapshotResult {
+    /** 삭제된 직원까지 포함한다. */
+    employees: EmployeeResult[]
+    invalid_rows: InvalidEmployeeRowResult[]
+}

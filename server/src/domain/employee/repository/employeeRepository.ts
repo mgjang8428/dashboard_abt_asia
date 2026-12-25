@@ -3,6 +3,11 @@ import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
 import type { Employee } from '../entity/employee.ts'
 import { EMPLOYEE_COLUMNS, type EmployeeMapper } from './mapper/employeeMapper.ts'
 
+/** 번호 칸이 잘못돼 읽을 수 없는 행과, 누구의 행인지 알 수 있는 값. */
+export interface InvalidEmployeeRow extends InvalidRow {
+    employee_no: string
+}
+
 export interface EmployeeRepositoryDeps {
     employeeSheet: SheetClient
     employeeMapper: EmployeeMapper
@@ -25,9 +30,24 @@ export class EmployeeRepository {
         return this.employeeMapper.toEntity(this.employeeSheet.insert(EMPLOYEE_COLUMNS.employee_id, this.employeeMapper.toRecord(employee)))
     }
 
+    /** 다음 번호들을 매겨 한 번에 저장하고, 번호가 붙은 결과를 같은 순서로 반환한다. */
+    insertAll(employees: readonly Employee[]): Employee[] {
+        const records = employees.map((employee) => this.employeeMapper.toRecord(employee))
+        return this.employeeSheet.insertAll(EMPLOYEE_COLUMNS.employee_id, records).map((record) => this.employeeMapper.toEntity(record))
+    }
+
     /** 삭제되지 않은 직원을 모두 찾는다. */
     findAll(): Employee[] {
         return this.findAllWithDeleted().filter((employee) => employee.isActive())
+    }
+
+    /** 삭제된 직원까지 모두 찾고, 읽을 수 없는 행도 함께 반환한다. 시트는 한 번만 읽는다. */
+    findAllWithInvalidRows(): { employees: Employee[], invalidRows: InvalidEmployeeRow[] } {
+        const { entities, invalidRows } = this.readRows()
+        return {
+            employees: entities,
+            invalidRows: invalidRows.map((row) => ({ ...row, employee_no: row.record[EMPLOYEE_COLUMNS.employee_no] })),
+        }
     }
 
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
@@ -53,6 +73,11 @@ export class EmployeeRepository {
     /** 번호가 같은 행을 덮어쓴다. */
     update(employee: Employee): void {
         this.employeeSheet.update(EMPLOYEE_COLUMNS.employee_id, this.employeeMapper.toRecord(employee))
+    }
+
+    /** 번호가 같은 행들을 한 번에 덮어쓴다. */
+    updateAll(employees: readonly Employee[]): void {
+        this.employeeSheet.updateAll(EMPLOYEE_COLUMNS.employee_id, employees.map((employee) => this.employeeMapper.toRecord(employee)))
     }
 
     /** 삭제된 직원까지 포함해 모두 읽는다. */

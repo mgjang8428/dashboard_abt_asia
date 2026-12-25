@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfigError } from '../../../src/common/errors.ts'
 import { GoogleSheetClient } from '../../../src/common/sheet/sheetClient.ts'
 
 describe('GoogleSheetClient', () => {
@@ -265,6 +266,31 @@ describe('GoogleSheetClient 일괄 추가·수정', () => {
 
         expect(() => client.updateAll('직원_id', [{ 직원_id: '1', 성명: '새' }, { 직원_id: '99', 성명: '새' }])).toThrow('값이 같은 행이 없습니다')
         expect(values()).toEqual(before)
+    })
+
+    it.each(['03', '3.0'])('시트에 %j로 적힌 번호도 3과 같은 행으로 수정한다', (written) => {
+        sheets.직원[3][0].value = written
+
+        client.updateAll('직원_id', [{ 직원_id: '3', 성명: '새 다' }])
+
+        expect(values()[3].slice(0, 2)).toEqual(['3', '새 다'])
+    })
+
+    it.each(['3', '03', '3.0'])('바꿀 번호와 같은 행(%j)이 둘이면 아무것도 쓰지 않고 ConfigError를 낸다', (written) => {
+        sheets.직원.push(...toCells([[written, '라', '', '']]))
+        const before = values()
+
+        expect(() => client.updateAll('직원_id', [{ 직원_id: '1', 성명: '새' }, { 직원_id: '3', 성명: '새' }])).toThrow(ConfigError)
+        expect(values()).toEqual(before)
+        expect(calls.filter((call) => call.includes('set'))).toEqual([])
+    })
+
+    it('바꾸지 않는 번호가 겹치는 것은 수정을 막지 않는다', () => {
+        sheets.직원.push(...toCells([['1', '라', '', '']]))
+
+        client.updateAll('직원_id', [{ 직원_id: '3', 성명: '새 다' }])
+
+        expect(values()[3][1]).toBe('새 다')
     })
 
     it('한 건 추가는 지금처럼 번호가 잘못된 행이 있으면 에러를 낸다', () => {
