@@ -10,7 +10,7 @@ import type { SyncLogResult, SyncRunResult } from '../../../../src/domain/sync/d
 import { RAW_EMPLOYEE_HEADERS } from '../../../../src/domain/sync/repository/mapper/rawEmployeeMapper.ts'
 import { SYNC_LOG_HEADERS } from '../../../../src/domain/sync/repository/mapper/syncLogMapper.ts'
 import { serverApi } from '../../../../src/main.ts'
-import { createAccount, registerFakes, savedLogs, type FakeLock, type FakeRawSheetClient } from '../../../support/fakes.ts'
+import { beforeNextLock, createAccount, registerFakes, savedLogs, type FakeLock, type FakeRawSheetClient } from '../../../support/fakes.ts'
 
 /** 인사 명부의 한 행. */
 function person(employeeNo: string, overrides: SheetRecord = {}): SheetRecord {
@@ -469,6 +469,300 @@ describe('syncController', () => {
             breakRaw()
 
             expect(status()).toEqual({ status: 200, data: { ...before, raw: { count: null, message } } })
+        })
+    })
+
+    describe('초기화', () => {
+        const reset = (body: unknown = { sync: 'employee' }) => send('POST', '/admin/syncs/reset', { data: body })
+        const resetLogs = () => savedLogs(cradle).filter(([, message]) => message.startsWith('직원 동기화 초기화'))
+        const accountOf = (email: string) => rows('accountSheet').find((record) => record.이메일 === email)!
+        const loginAs = (accountId: number) => cradle.sessionService.create(accountId)
+
+        /** 동기화한 직원의 계정을 활성으로 바꾸고 계정 번호를 반환한다. */
+        function activate(email: string, roleId = 4): number {
+            const accountId = Number(accountOf(email).계정_id)
+            cradle.accountService.changeStatus({ account_id: accountId, status: 'ACTIVE', requester_id: adminId })
+            if (roleId !== 4) {
+                cradle.accountService.changeRole({ account_id: accountId, role_id: roleId, requester_id: adminId })
+            }
+            return accountId
+        }
+
+        it('사번이 있는 직원과 계정을 소프트 삭제된 행까지 지우고 지운 행 수를 돌려준다', () => {
+            start()
+            // 2번은 명부에서 빠져 소프트 삭제된다
+            setRoster([person('1'), person('3')])
+            start()
+
+            expect(reset()).toEqual({ status: 200, data: { employees: 3, accounts: 3 } })
+            expect(rows('employeeSheet').map((record) => record.사번)).toEqual([''])
+            expect(rows('accountSheet').map((record) => record.이메일)).toEqual(['admin@example.com'])
+        })
+
+        it('임의 사용자, 요청자 본인, 동기화 기록, 로그, 세션은 그대로다', () => {
+            const custom = createAccount(cradle, 'custom@example.com')
+            const removed = createAccount(cradle, 'removed@example.com')
+            cradle.accountService.softDeleteCustomUser({ account_id: removed.account_id, requester_id: adminId })
+            start()
+            // 요청자가 사번이 있는 직원인 경우
+            const ownId = cradle.accountService.findById(adminId)!.employee_id
+            cradle.employeeService.update(ownId, { employee_no: 'A1' })
+            const kept = () => [
+                rows('employeeSheet').filter((record) => record.사번 === '' || record.사번 === 'A1'),
+                rows('accountSheet').filter((record) => !/^u\d/.test(record.이메일)),
+                rows('syncRunSheet'), rows('syncLogSheet'), cradle.sessionSheet.read().rows,
+            ]
+            const before = kept()
+
+            expect(reset().data).toEqual({ employees: 2, accounts: 2 })
+
+            expect(kept()).toEqual(before)
+            expect(rows('employeeSheet')).toEqual(before[0])
+            expect(rows('accountSheet')).toEqual(before[1])
+            expect(cradle.accountService.findById(custom.account_id)).not.toBeNull()
+            expect(send('GET', '/admin/syncs').status).toBe(200)
+        })
+
+        it('다른 관리자가 직원이면 지워지고 그 사람의 남은 토큰은 401이다', () => {
+            start()
+            const otherToken = loginAs(activate('u1@example.com', 1)).accessToken
+            expect(send('GET', '/admin/syncs', { token: otherToken }).status).toBe(200)
+
+            reset()
+
+            expect(send('GET', '/admin/syncs', { token: otherToken }).status).toBe(401)
+        })
+
+        it('다시 동기화하면 직원 번호는 남은 직원 다음부터, 계정은 지운 번호 다음부터 차단·일반으로 생긴다', () => {
+            start()
+            const deletedIds = rows('accountSheet').slice(1).map((record) => Number(record.계정_id))
+            activate('u1@example.com')
+
+            reset()
+            start()
+
+            expect(rows('employeeSheet').map((record) => record.직원_id)).toEqual(['1', '2', '3'])
+            const created = rows('accountSheet').slice(1)
+            expect(created).toMatchObject([{ 상태: '차단', 권한_id: '4', sub: '' }, { 상태: '차단', 권한_id: '4', sub: '' }])
+            expect(created.map((record) => Number(record.계정_id))).toEqual([Math.max(...deletedIds) + 1, Math.max(...deletedIds) + 2])
+        })
+
+        it('last_num이 탭의 번호보다 작아도 지운 계정 번호를 다시 쓰지 않는다', () => {
+            const [admin] = rows('accountSheet')
+            const [own] = rows('employeeSheet')
+            // 사람이 직접 넣은 행은 last_num을 올리지 않는다
+            cradle.employeeSheet.append({ ...own, 직원_id: '50', 사번: '9' })
+            cradle.accountSheet.append({ ...admin, 계정_id: '70', 직원_id: '50', 이메일: 'manual@example.com' })
+
+            expect(reset().data).toEqual({ employees: 1, accounts: 1 })
+            start()
+
+            expect(rows('accountSheet').slice(1).map((record) => record.계정_id)).toEqual(['71', '72'])
+            expect(rows('employeeSheet').slice(1).map((record) => record.직원_id)).toEqual(['2', '3'])
+        })
+
+        it('직원 행이 없는 계정이 남아 있어도 다시 동기화한 새 직원에게 연결되지 않는다', () => {
+            const [admin] = rows('accountSheet')
+            // 시트에서 직원 행만 지운 경우
+            cradle.accountSheet.append({ ...admin, 계정_id: '70', 직원_id: '40', 이메일: 'orphan@example.com' })
+            // 소프트 삭제된 계정이 가리키는 번호도 피한다
+            cradle.accountSheet.append({ ...admin, 계정_id: '71', 직원_id: '50', 이메일: 'gone@example.com', 삭제시각: '2026-12-22T10:00:00+09:00' })
+            const orphans = rows('accountSheet').slice(1)
+
+            reset()
+            start()
+
+            expect(rows('employeeSheet').slice(1).map((record) => record.직원_id)).toEqual(['51', '52'])
+            expect(rows('accountSheet').slice(1, 3)).toEqual(orphans)
+            expect(rows('accountSheet').slice(3).map((record) => record.직원_id)).toEqual(['51', '52'])
+        })
+
+        it('본인 직원에 연결된 계정이 둘이면 둘 다 남는다', () => {
+            start()
+            const [admin] = rows('accountSheet')
+            cradle.accountSheet.append({ ...admin, 계정_id: '70', 이메일: 'second@example.com' })
+            const own = () => rows('accountSheet').filter((record) => record.직원_id === admin.직원_id)
+            const before = own()
+
+            expect(reset().data).toEqual({ employees: 2, accounts: 2 })
+
+            expect(before).toHaveLength(2)
+            expect(rows('accountSheet')).toEqual(before)
+        })
+
+        it.each([
+            ['직원', 'employeeSheet', '행이 없으면', null],
+            ['직원', 'employeeSheet', 'last_num이 숫자가 아니면', 'x'],
+            ['직원_계정', 'accountSheet', '행이 없으면', null],
+            ['직원_계정', 'accountSheet', 'last_num이 숫자가 아니면', 'x'],
+        ] as const)('sequences에 %s(%s)의 %s 500이고 지우지 않으며 초기화 로그가 없다', (tab, sheet, _problem, lastNum) => {
+            start()
+            const values = [['table', 'last_num'], ...(lastNum === null ? [] : [[tab, lastNum]])]
+            const sequences = { getDataRange: () => ({ getValues: () => values }) }
+            const real = new GoogleSheetClient(tab, [])
+            vi.spyOn(cradle[sheet], 'checkLastNum').mockImplementation(() => real.checkLastNum())
+            vi.stubGlobal('PropertiesService', { getScriptProperties: () => ({ getProperty: () => 'id' }) })
+            vi.stubGlobal('SpreadsheetApp', { openById: () => ({ getSheetByName: () => sequences }) })
+            const before = data()
+
+            expect(reset().status).toBe(500)
+            expect(data()).toEqual(before)
+            expect(resetLogs()).toEqual([])
+            vi.unstubAllGlobals()
+        })
+
+        it('지워진 사람의 토큰으로는 다시 동기화해 활성으로 바꾼 뒤에도 들어올 수 없다', () => {
+            start()
+            const tokens = loginAs(activate('u2@example.com', 1))
+
+            reset()
+            start()
+            const newId = activate('u2@example.com', 1)
+
+            expect(cradle.accountService.findById(newId)).toMatchObject({ status: 'ACTIVE' })
+            expect(send('GET', '/admin/syncs', { token: tokens.accessToken }).status).toBe(401)
+            expect(() => cradle.sessionService.refresh(tokens.refreshToken)).toThrow('다시 로그인해 주세요')
+        })
+
+        it('결과 한 줄만 WARN으로 남고 성명, 메일, 사번이 없으며 실행 기록은 늘지 않는다', () => {
+            start()
+            const runCount = rows('syncRunSheet').length
+
+            reset()
+
+            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 성공: 직원 2, 계정 2']])
+            expect(rows('syncRunSheet')).toHaveLength(runCount)
+        })
+
+        it('지울 것이 없으면 200이고 0건을 남기며 직원 번호는 맞춘다', () => {
+            const resetNum = vi.spyOn(cradle.employeeSheet, 'resetLastNum')
+
+            expect(reset()).toEqual({ status: 200, data: { employees: 0, accounts: 0 } })
+            expect(resetNum).toHaveBeenCalledWith('직원_id', [cradle.accountService.findById(adminId)!.employee_id])
+            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 성공: 직원 0, 계정 0']])
+        })
+
+        it('계정을 지운 뒤 직원을 지우다 실패하면 500이고 건수를 남기며, 다시 초기화하면 지워진다', () => {
+            start()
+            vi.spyOn(cradle.employeeSheet, 'deleteRows').mockImplementationOnce(() => {
+                throw new Error('삭제 실패')
+            })
+
+            expect(reset().status).toBe(500)
+            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 실패: 직원 0, 계정 2']])
+            expect([rows('employeeSheet').length, rows('accountSheet').length]).toEqual([3, 1])
+
+            expect(reset().data).toEqual({ employees: 2, accounts: 0 })
+            expect(rows('employeeSheet')).toHaveLength(1)
+        })
+
+        it('지우는 도중에 실패하면 그때까지 지운 건수를 남긴다', () => {
+            start()
+            vi.spyOn(cradle.accountSheet, 'deleteRows').mockImplementationOnce((_rowNumbers, onDeleted) => {
+                onDeleted?.(1)
+                throw new Error('삭제 실패')
+            })
+            const before = rows('employeeSheet')
+
+            expect(reset().status).toBe(500)
+            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 실패: 직원 0, 계정 1']])
+            expect(rows('employeeSheet')).toEqual(before)
+        })
+
+        it.each([
+            ['직원', 'employeeSheet', { 직원_id: 'x' }, "'직원' 탭 5행의 직원_id"],
+            ['직원', 'employeeSheet', { 직원_id: '02' }, "'직원' 탭 3행의 직원_id, '직원' 탭 5행의 직원_id"],
+            ['직원_계정', 'accountSheet', { 계정_id: '' }, "'직원_계정' 탭 5행의 계정_id"],
+            ['직원_계정', 'accountSheet', { 직원_id: '1.5' }, "'직원_계정' 탭 5행의 직원_id"],
+            ['직원_계정', 'accountSheet', { 권한_id: '일반' }, "'직원_계정' 탭 5행의 권한_id"],
+            ['직원_계정', 'accountSheet', { 계정_id: '02' }, "'직원_계정' 탭 3행의 계정_id, '직원_계정' 탭 5행의 계정_id"],
+        ] as const)('%s 탭(%s)의 번호가 %j인 행이 있으면 400과 위치를 알리고 지우지 않는다', (_tab, sheet, change, places) => {
+            start()
+            // 소프트 삭제된 행이어도 같다
+            cradle[sheet].append({ ...rows(sheet)[1], 삭제시각: '2026-12-22T10:00:00+09:00', ...change })
+            const before = data()
+
+            expect(reset()).toEqual({
+                status: 400,
+                data: {
+                    code: 'INVALID',
+                    message: `번호가 잘못되거나 겹치는 행이 있어 초기화할 수 없습니다. 시트에서 고친 뒤 다시 시도해 주세요: ${places}`,
+                },
+            })
+            expect(data()).toEqual(before)
+            expect(resetLogs()).toEqual([])
+        })
+
+        it.each([
+            ['모르는 sync', () => reset({ sync: 'job' }), 400],
+            ['로그인하지 않음', () => send('POST', '/admin/syncs/reset', { token: '', data: { sync: 'employee' } }), 401],
+            ['관리자가 아님', () => {
+                const userToken = loginAs(createAccount(cradle, 'user@example.com').account_id).accessToken
+                return send('POST', '/admin/syncs/reset', { token: userToken, data: { sync: 'employee' } })
+            }, 403],
+        ])('%s이면 거부하고 지우지 않으며 초기화 로그가 없다', (_name, request, code) => {
+            start()
+            const before = data().map((records) => records.slice(0, 3))
+
+            expect(request().status).toBe(code)
+            expect(data().map((records) => records.slice(0, 3))).toEqual(before)
+            expect(resetLogs()).toEqual([])
+        })
+
+        it('잠금을 얻지 못하면 400이고 지우지 않으며 초기화 로그가 없다', () => {
+            start()
+            const before = data()
+            vi.spyOn(cradle.lock, 'run').mockImplementationOnce(() => {
+                throw new LockTimeoutError()
+            })
+
+            expect(reset()).toEqual({
+                status: 400, data: { code: 'INVALID', message: '다른 작업이 진행 중입니다. 잠시 뒤 다시 시도해 주세요' },
+            })
+            expect(data()).toEqual(before)
+            expect(resetLogs()).toEqual([])
+        })
+
+        it('잠금을 얻은 뒤 요청자가 관리자가 아니면 403이고 지우지 않는다', () => {
+            start()
+            let before: SheetRecord[][] = []
+            beforeNextLock(cradle.lock, () => {
+                const [account] = rows('accountSheet')
+                cradle.accountSheet.update('계정_id', { ...account, 권한_id: '4' })
+                before = data()
+            })
+
+            expect(reset().status).toBe(403)
+            expect(data()).toEqual(before)
+            expect(resetLogs()).toEqual([])
+        })
+
+        it('확인과 삭제, 직원 번호 초기화를 잠금 하나 안에서 한다', () => {
+            start()
+            const lock = cradle.lock as FakeLock
+            /** 시트를 부를 때의 잠금 번호. 잠금 밖이면 0. */
+            const calls: number[] = []
+            const watch = (sheet: SheetClient, method: 'read' | 'checkLastNum' | 'raiseLastNum' | 'deleteRows' | 'resetLastNum') => {
+                const original = sheet[method] as (...args: unknown[]) => unknown
+                vi.spyOn(sheet, method).mockImplementation(((...args: unknown[]) => {
+                    calls.push(lock.locked ? lock.count : 0)
+                    return original(...args)
+                }) as never)
+            }
+            // 인증 필터의 읽기를 빼려고 service를 바로 부른다
+            watch(cradle.employeeSheet, 'read')
+            watch(cradle.accountSheet, 'read')
+            watch(cradle.employeeSheet, 'checkLastNum')
+            watch(cradle.accountSheet, 'checkLastNum')
+            watch(cradle.accountSheet, 'raiseLastNum')
+            watch(cradle.accountSheet, 'deleteRows')
+            watch(cradle.employeeSheet, 'deleteRows')
+            watch(cradle.employeeSheet, 'resetLastNum')
+
+            cradle.employeeResetService.reset(adminId)
+
+            expect(calls.length).toBeGreaterThanOrEqual(8)
+            expect(new Set(calls)).toEqual(new Set([lock.count]))
         })
     })
 })

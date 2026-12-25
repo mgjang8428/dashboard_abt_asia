@@ -2,6 +2,7 @@ import { useSync } from '../viewmodel/useSync.ts'
 import LevelFilter from './LevelFilter.tsx'
 import SyncAction from './SyncAction.tsx'
 import SyncLogTable from './SyncLogTable.tsx'
+import SyncResetZone from './SyncResetZone.tsx'
 import SyncRunTable from './SyncRunTable.tsx'
 import SyncStatusPanel from './SyncStatusPanel.tsx'
 
@@ -29,12 +30,16 @@ function SyncPage() {
     running,
     finished,
     startError,
+    resetting,
+    resetResult,
+    resetError,
     selectedRun,
     logsState,
     logsView,
     levels,
     level,
     start,
+    reset,
     retryStatus,
     retryRuns,
     selectRun,
@@ -53,7 +58,13 @@ function SyncPage() {
         {statusState === 'ready' && status && <SyncStatusPanel status={status} />}
       </section>
 
-      <SyncAction running={running} finished={finished} startError={startError} onStart={start} />
+      <SyncAction
+        running={running}
+        resetting={resetting}
+        finished={finished}
+        startError={startError}
+        onStart={start}
+      />
 
       <section className="flex flex-col gap-3">
         <h4>실행 기록</h4>
@@ -78,6 +89,14 @@ function SyncPage() {
           )}
         </section>
       )}
+
+      <SyncResetZone
+        running={running}
+        resetting={resetting}
+        result={resetResult}
+        error={resetError}
+        onReset={reset}
+      />
     </main>
   )
 }

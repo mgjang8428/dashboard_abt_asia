@@ -13,6 +13,16 @@ export interface InvalidAccountRow extends InvalidRow {
     email: string
 }
 
+/** 초기화할 계정을 고르는 데 필요한 탭 전체. */
+export interface AccountRows {
+    sheetName: string
+    /** 계정 번호의 열 이름. */
+    numColumn: string
+    /** 삭제된 계정까지 포함한다. */
+    rows: { rowNumber: number, account: Account }[]
+    invalidRows: InvalidRow[]
+}
+
 export interface AccountRepositoryDeps {
     accountSheet: SheetClient
     accountMapper: AccountMapper
@@ -59,6 +69,17 @@ export class AccountRepository {
         }
     }
 
+    /** 삭제된 계정까지 모두 행 번호와 함께 찾고, 읽을 수 없는 행도 함께 반환한다. 시트는 한 번만 읽는다. */
+    findAllWithRowNumbers(): AccountRows {
+        const table = this.accountSheet.read()
+        const rowNumbers = new Map(table.rows.map(({ rowNumber, record }) => [record, rowNumber]))
+        const { entities, invalidRows } = this.rowReader.read(table, (record) => ({
+            rowNumber: rowNumbers.get(record)!,
+            account: this.accountMapper.toEntity(record),
+        }))
+        return { sheetName: table.sheetName, numColumn: ACCOUNT_COLUMNS.account_id, rows: entities, invalidRows }
+    }
+
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
     findById(accountId: number): Account | null {
         return this.findActive((account) => account.account_id === accountId)
@@ -97,6 +118,21 @@ export class AccountRepository {
     /** 번호가 같은 행들을 한 번에 덮어쓴다. */
     updateAll(accounts: readonly Account[]): void {
         this.accountSheet.updateAll(ACCOUNT_COLUMNS.account_id, accounts.map((account) => this.accountMapper.toRecord(account)))
+    }
+
+    /** 시트에서 행을 실제로 지운다. 초기화에서만 쓴다. */
+    deleteRows(rowNumbers: readonly number[], onDeleted: (count: number) => void): void {
+        this.accountSheet.deleteRows(rowNumbers, onDeleted)
+    }
+
+    /** 마지막으로 매긴 계정 번호를 읽을 수 있는지 확인한다. */
+    checkLastNum(): void {
+        this.accountSheet.checkLastNum()
+    }
+
+    /** 마지막으로 매긴 계정 번호가 탭의 가장 큰 번호보다 작으면 그 번호로 올린다. */
+    raiseLastNum(): void {
+        this.accountSheet.raiseLastNum(ACCOUNT_COLUMNS.account_id)
     }
 
     /** 삭제된 계정까지 포함해 모두 읽는다. */

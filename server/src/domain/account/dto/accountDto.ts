@@ -1,4 +1,4 @@
-import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
+import type { EmployeeResult, SheetPlaceResult } from '../../employee/dto/employeeDto.ts'
 import type { Account, AccountStatus } from '../entity/account.ts'
 
 export interface CreateAccountCommand {
@@ -103,6 +103,14 @@ export interface SyncAccountChange {
 export interface SyncAccountCommand {
     creates: (CreateAccountCommand & { status: AccountStatus })[]
     changes: SyncAccountChange[]
+}
+
+/** 초기화가 지울 계정을 고르는 데 쓰는 계정 탭 전체. */
+export interface AccountResetSnapshotResult {
+    /** 삭제된 계정까지 포함한다. */
+    accounts: { row_number: number, account_id: number, employee_id: number }[]
+    /** 번호 칸이 잘못됐거나 계정_id가 겹치는 칸. */
+    invalid_places: SheetPlaceResult[]
 }
 
 /** 번호 칸이 잘못돼 읽을 수 없는 계정 행. */

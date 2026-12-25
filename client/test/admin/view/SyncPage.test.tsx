@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import SyncAction from '../../../src/admin/view/SyncAction.tsx'
 import SyncPage from '../../../src/admin/view/SyncPage.tsx'
+import SyncResetDialog from '../../../src/admin/view/SyncResetDialog.tsx'
+import SyncResetZone from '../../../src/admin/view/SyncResetZone.tsx'
 import {
   toFinishedView,
   toLogsView,
@@ -14,6 +16,7 @@ import SyncLogTable from '../../../src/admin/view/SyncLogTable.tsx'
 import SyncRunTable from '../../../src/admin/view/SyncRunTable.tsx'
 import SyncStatusPanel from '../../../src/admin/view/SyncStatusPanel.tsx'
 import { syncRun, syncStatus } from '../syncFixtures.ts'
+import { isResetConfirmed } from '../../../src/admin/model/syncList.ts'
 
 // 화면 전체는 상태만 바꿔 그린다. 화면에 보여줄 값을 만드는 함수는 그대로 쓴다
 vi.mock('../../../src/admin/viewmodel/useSync.ts', async (importOriginal) => ({
@@ -30,12 +33,16 @@ const page = (state: Partial<ReturnType<typeof useSync>> = {}) => {
     running: false,
     finished: null,
     startError: null,
+    resetting: false,
+    resetResult: null,
+    resetError: null,
     selectedRun: null,
     logsState: 'ready',
     logsView: toLogsView([], null),
     levels: ['INFO', 'WARN', 'ERROR'],
     level: null,
     start: vi.fn(),
+    reset: vi.fn(),
     retryStatus: vi.fn(),
     retryRuns: vi.fn(),
     selectRun: vi.fn(),
@@ -53,7 +60,7 @@ const text = (element: ReactElement) =>
     .replace(/\s+/g, ' ')
 
 const action = (props: Partial<Parameters<typeof SyncAction>[0]>) => (
-  <SyncAction running={false} finished={null} startError={null} onStart={() => {}} {...props} />
+  <SyncAction running={false} resetting={false} finished={null} startError={null} onStart={() => {}} {...props} />
 )
 
 describe('직원 데이터 수동 동기화 화면', () => {
@@ -89,7 +96,7 @@ describe('직원 데이터 수동 동기화 화면', () => {
   it('두 직원 수가 다르면 안내하고, 임의 사용자와 삭제된 직원 수는 보여주지 않는다', () => {
     const shown = text(<SyncStatusPanel status={toStatusView(syncStatus({ cleaned: { count: 8 } }))} />)
 
-    expect(shown).toContain('최근 실행의 건너뜀 건수와 로그를 확인해 주세요')
+    expect(shown).toContain('최근 실행의 건너뜀 건수와 로그를 확인해 주세요. 초기화했다면 다시 동기화해 주세요')
     expect(shown).not.toMatch(/임의 사용자|삭제된 직원/)
   })
 
@@ -163,5 +170,45 @@ describe('직원 데이터 수동 동기화 화면', () => {
     expect(text(element)).toContain('건너뜀 사유')
     expect(text(element)).not.toContain('추가함')
     expect(toLogsView(logs, 'ERROR')).toEqual({ logs: [], emptyMessage: 'ERROR 로그가 없습니다' })
+  })
+})
+
+const resetZone = (props: Partial<Parameters<typeof SyncResetZone>[0]> = {}) => (
+  <SyncResetZone running={false} resetting={false} result={null} error={null} onReset={() => {}} {...props} />
+)
+
+describe('동기화 초기화', () => {
+  it('작업 주의 그룹은 실행 기록과 로그보다 아래에 있다', () => {
+    const shown = text(page({ selectedRun: toRunView(syncRun()) }))
+
+    expect(shown.indexOf('작업 주의')).toBeGreaterThan(shown.indexOf('로그가 없습니다'))
+    expect(shown).toContain('동기화 초기화')
+  })
+
+  it('동기화 중에는 초기화 버튼이, 초기화 중에는 동기화 버튼이 꺼진다', () => {
+    expect(renderToStaticMarkup(resetZone())).not.toContain('disabled=""')
+    expect(renderToStaticMarkup(resetZone({ running: true }))).toMatch(/<button[^>]*disabled=""[^>]*>동기화 초기화/)
+    expect(renderToStaticMarkup(action({ resetting: true }))).toMatch(/<button[^>]*disabled=""[^>]*>지금 동기화/)
+  })
+
+  it('진행 중, 지운 수, 실패 이유를 화면 읽기 프로그램에 전달한다', () => {
+    expect(renderToStaticMarkup(resetZone({ resetting: true }))).toMatch(/role="status"[^>]*><p[^>]*>초기화하는 중입니다/)
+    expect(text(resetZone({ result: { employees: 12, accounts: 11 } }))).toContain('지운 직원 12명, 계정 11개')
+    expect(renderToStaticMarkup(resetZone({ error: '실패 이유' }))).toMatch(/role="alert"[^>]*>실패 이유/)
+  })
+
+  it('경고 창은 알릴 것 다섯 가지를 보여주고, 처음에는 입력이 비어 실행 버튼이 꺼져 있다', () => {
+    const html = renderToStaticMarkup(<SyncResetDialog onConfirm={() => {}} onCancel={() => {}} />)
+
+    expect(html.match(/<li>/g)).toHaveLength(5)
+    expect(html).toMatch(/<input[^>]*value=""/)
+    expect(html).toMatch(/<button type="submit" disabled=""[^>]*>초기화 실행/)
+  })
+
+  it('초기화를 정확히 입력해야 실행할 수 있다', () => {
+    expect(isResetConfirmed('초기화')).toBe(true)
+    for (const input of ['', '초기', '초기화 ', ' 초기화', '초기화해', 'reset']) {
+      expect(isResetConfirmed(input)).toBe(false)
+    }
   })
 })

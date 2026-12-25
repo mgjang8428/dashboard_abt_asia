@@ -8,6 +8,7 @@ import type { EmployeeService } from '../../employee/service/employeeService.ts'
 import type { RoleService } from '../../role/service/roleService.ts'
 import {
     toAccountResult,
+    type AccountResetSnapshotResult,
     type AccountResult,
     type AccountSnapshotResult,
     type ChangeRoleCommand,
@@ -103,6 +104,30 @@ export class AccountService {
                 invalid_rows: invalidRows.map(({ sheetName, rowNumber, column, account_id, employee_id, email }) => ({
                     sheet_name: sheetName, row_number: rowNumber, column, account_id, employee_id, email,
                 })),
+            }
+        })
+    }
+
+    /**
+     * 초기화가 지울 계정을 고를 수 있게 삭제된 계정까지 한 번에 읽는다.
+     * 요청한 사람이 아직 활성 관리자가 아니면 에러를 낸다. 지우기까지 같은 잠금 안에서 부른다.
+     */
+    findAllForReset(requesterId: number): AccountResetSnapshotResult {
+        return this.runAsAdmin(requesterId, () => {
+            const { sheetName, numColumn, rows, invalidRows } = this.accountRepository.findAllWithRowNumbers()
+            const counts = new Map<number, number>()
+            for (const { account } of rows) {
+                counts.set(account.account_id!, (counts.get(account.account_id!) ?? 0) + 1)
+            }
+            const duplicated = rows.filter(({ account }) => counts.get(account.account_id!)! > 1)
+            return {
+                accounts: rows.map(({ rowNumber, account }) => ({
+                    row_number: rowNumber, account_id: account.account_id!, employee_id: account.employee_id,
+                })),
+                invalid_places: [
+                    ...invalidRows.map(({ rowNumber, column }) => ({ sheet_name: sheetName, row_number: rowNumber, column })),
+                    ...duplicated.map(({ rowNumber }) => ({ sheet_name: sheetName, row_number: rowNumber, column: numColumn })),
+                ],
             }
         })
     }
@@ -247,6 +272,23 @@ export class AccountService {
             this.assertSubUnique(account.sub)
             this.accountRepository.update(account)
             return toAccountResult(account)
+        })
+    }
+
+    /** 초기화에서만 쓴다. 지우기 전에 마지막 계정 번호를 읽을 수 있는지 확인한다. 읽을 수 없으면 에러를 낸다. */
+    checkLastNum(): void {
+        this.lock.run(() => this.accountRepository.checkLastNum())
+    }
+
+    /**
+     * 초기화에서만 쓴다. findAllForReset과 같은 잠금 안에서 읽은 행 번호의 계정을 시트에서 실제로 지운다.
+     * 지운 수는 지울 때마다 onDeleted에 넘긴다.
+     * 로그인 토큰이 계정 번호로 사람을 찾으므로, 지운 번호를 다시 쓰지 않게 마지막 번호를 먼저 맞춘다.
+     */
+    deleteForReset(rowNumbers: readonly number[], onDeleted: (count: number) => void): void {
+        this.lock.run(() => {
+            this.accountRepository.raiseLastNum()
+            this.accountRepository.deleteRows(rowNumbers, onDeleted)
         })
     }
 

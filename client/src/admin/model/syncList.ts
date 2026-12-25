@@ -42,6 +42,14 @@ export function formatDuration({ started_at, finished_at }: SyncRun): string {
   return seconds < 60 ? `${seconds}초` : `${Math.floor(seconds / 60)}분 ${seconds % 60}초`
 }
 
+/** 초기화를 실행하려면 입력해야 하는 말. */
+export const RESET_CONFIRM_WORD = '초기화'
+
+/** 입력한 말이 정확한지. 앞뒤 공백도 허용하지 않는다. */
+export function isResetConfirmed(input: string): boolean {
+  return input === RESET_CONFIRM_WORD
+}
+
 /** 두 시트의 직원 수가 다른지. RAW를 읽지 못했거나 실행한 적이 없으면(확인할 기록이 없음) 비교하지 않는다. */
 export function isCountMismatch({ raw, cleaned, last_run }: SyncStatus): boolean {
   return last_run !== null && raw.count !== null && raw.count !== cleaned.count

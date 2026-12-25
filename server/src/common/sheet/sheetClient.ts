@@ -41,10 +41,22 @@ export interface SheetClient {
     updateRow(rowNumber: number, record: SheetRecord): void
     /** keyColumn 값이 keys에 있는 행을 시트에서 실제로 지운다. 소프트 삭제하는 데이터에는 쓰지 않는다. */
     delete(keyColumn: string, keys: readonly string[]): void
-    /** 행 번호로 시트에서 실제로 지운다. */
-    deleteRows(rowNumbers: readonly number[]): void
+    /**
+     * 행 번호로 시트에서 실제로 지운다. 이어진 행은 한 번에 지운다.
+     * 한 묶음을 지울 때마다 onDeleted에 그 행 수를 넘긴다. 도중에 실패해도 지운 수를 알 수 있다.
+     */
+    deleteRows(rowNumbers: readonly number[], onDeleted?: (count: number) => void): void
     /** 헤더만 남기고 아래의 모든 행을 시트에서 실제로 지운 뒤, 지운 행 수를 반환한다. */
     deleteAllRows(): number
+    /** sequences에 이 탭의 행이 있고 last_num이 숫자인지 확인한다. 아니면 에러를 낸다. 아무것도 쓰지 않는다. */
+    checkLastNum(): void
+    /** sequences의 last_num이 numColumn의 가장 큰 번호보다 작으면 그 번호로 올린다. 행을 지우기 전에 부르면 지운 번호를 다시 쓰지 않는다. */
+    raiseLastNum(numColumn: string): void
+    /**
+     * sequences의 last_num을 남은 행의 numColumn과 referencedNums(다른 탭이 가리키는 번호) 중 가장 큰 값(없으면 0)으로 바꾼다.
+     * 아무도 쓰지 않는 지운 번호는 다시 쓰게 된다.
+     */
+    resetLastNum(numColumn: string, referencedNums: readonly number[]): void
 }
 
 /** SpreadsheetApp으로 실제 스프레드시트를 읽고 쓰는 SheetClient. */
@@ -158,8 +170,8 @@ export class GoogleSheetClient implements SheetClient {
         this.removeRows(sheet, rows.map(({ rowNumber }) => rowNumber))
     }
 
-    deleteRows(rowNumbers: readonly number[]): void {
-        this.removeRows(this.openSheet(this.sheetName), rowNumbers)
+    deleteRows(rowNumbers: readonly number[], onDeleted?: (count: number) => void): void {
+        this.removeRows(this.openSheet(this.sheetName), rowNumbers, onDeleted)
     }
 
     deleteAllRows(): number {
@@ -171,17 +183,61 @@ export class GoogleSheetClient implements SheetClient {
         if (count <= 0) {
             return 0
         }
-        // 고정되지 않은 행을 모두 지우면 에러가 나므로, 빈 행이 없으면 하나 만든다
-        if (sheet.getMaxRows() === lastRow) {
-            sheet.insertRowsAfter(lastRow, 1)
-        }
+        this.keepSpareRow(sheet, count)
         sheet.deleteRows(2, count)
         return count
     }
 
-    /** 행을 지우면 아래 행이 올라오므로 아래에서부터 지운다. */
-    private removeRows(sheet: GoogleAppsScript.Spreadsheet.Sheet, rowNumbers: readonly number[]): void {
-        [...rowNumbers].sort((a, b) => b - a).forEach((rowNumber) => sheet.deleteRow(rowNumber))
+    checkLastNum(): void {
+        // 값을 그대로 두므로 읽고 확인만 한다
+        this.writeLastNum((lastNum) => lastNum)
+    }
+
+    raiseLastNum(numColumn: string): void {
+        const maxNum = this.findMaxNum(numColumn)
+        this.writeLastNum((lastNum) => Math.max(lastNum, maxNum))
+    }
+
+    resetLastNum(numColumn: string, referencedNums: readonly number[]): void {
+        const maxNum = referencedNums.reduce((max, num) => Math.max(max, num), this.findMaxNum(numColumn))
+        this.writeLastNum(() => maxNum)
+    }
+
+    /**
+     * 이어진 행끼리 묶어 한 번에 지운다. 지우면 아래 행이 올라오므로 아래 묶음부터 지운다.
+     * 한 행씩 지우면 행이 많을 때 GAS 실행 시간 제한을 넘을 수 있다.
+     */
+    private removeRows(
+        sheet: GoogleAppsScript.Spreadsheet.Sheet, rowNumbers: readonly number[], onDeleted?: (count: number) => void,
+    ): void {
+        const sorted = [...new Set(rowNumbers)].sort((a, b) => b - a)
+        if (sorted.length === 0) {
+            return
+        }
+        this.keepSpareRow(sheet, sorted.length)
+        let count = 1
+        sorted.forEach((rowNumber, index) => {
+            if (sorted[index + 1] === rowNumber - 1) {
+                count += 1
+                return
+            }
+            sheet.deleteRows(rowNumber, count)
+            onDeleted?.(count)
+            count = 1
+        })
+    }
+
+    /** 고정되지 않은 행을 모두 지우면 에러가 나므로, 데이터 행 count개를 지우면 헤더만 남는 시트에는 빈 행을 하나 만든다. */
+    private keepSpareRow(sheet: GoogleAppsScript.Spreadsheet.Sheet, count: number): void {
+        const maxRows = sheet.getMaxRows()
+        if (maxRows - 1 <= count) {
+            sheet.insertRowsAfter(maxRows, 1)
+        }
+    }
+
+    /** numColumn의 가장 큰 번호. 번호가 잘못된 행은 빼고, 없으면 0. */
+    private findMaxNum(numColumn: string): number {
+        return nextReadableNum(this.read(), numColumn, 0) - 1
     }
 
     /**
@@ -242,15 +298,23 @@ export class GoogleSheetClient implements SheetClient {
      * 행 저장에 실패해도 번호를 건너뛸 뿐 겹치지 않는다.
      */
     private takeNums(count: number, firstNum: (lastNum: number) => number): number {
+        return this.writeLastNum((lastNum) => firstNum(lastNum) + count - 1) - count + 1
+    }
+
+    /** sequences 탭에서 이 탭의 last_num을 읽어 next가 정한 값으로 바꾸고, 그 값을 반환한다. 같으면 쓰지 않는다. */
+    private writeLastNum(next: (lastNum: number) => number): number {
         const sheet = this.openSheet(SEQUENCE_SHEET)
         const sequences = parseSheetTable(SEQUENCE_SHEET, sheet.getDataRange().getValues(), SEQUENCE_HEADERS)
         const row = sequences.rows.find((candidate) => candidate.record.table.normalize('NFC') === this.sheetName)
         if (!row) {
             throw new ConfigError(`'${SEQUENCE_SHEET}' 탭에 table=${this.sheetName} 행이 없습니다`)
         }
-        const first = firstNum(toNum(row.record.last_num, 'last_num'))
-        this.writeRow(sheet, row.rowNumber, sequences.headers, { last_num: String(first + count - 1) })
-        return first
+        const lastNum = toNum(row.record.last_num, 'last_num')
+        const value = next(lastNum)
+        if (value !== lastNum) {
+            this.writeRow(sheet, row.rowNumber, sequences.headers, { last_num: String(value) })
+        }
+        return value
     }
 
     /** 스크립트 속성에 적힌 정제 스프레드시트에서 탭을 연다. 없으면 에러를 낸다. */

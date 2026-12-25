@@ -20,8 +20,8 @@ describe('GoogleSheetClient', () => {
             getLastRow: () => grid.findLastIndex((row) => row.some((cell) => cell !== '')) + 1,
             getLastColumn: () => 4,
             getMaxRows: () => maxRows,
+            getDataRange: () => ({ getValues: () => grid.map((row) => [...row]) }),
             insertRowsAfter: (_after: number, count: number) => { maxRows += count },
-            deleteRow: (row: number) => { grid.splice(row - 1, 1) },
             deleteRows: (row: number, count: number) => {
                 // 실제 시트처럼 헤더 아래의 행을 모두 지우려 하면 에러를 낸다
                 if (count >= maxRows - 1) {
@@ -82,6 +82,70 @@ describe('GoogleSheetClient', () => {
     it('여러 행을 지워도 다른 행을 지우지 않는다', () => {
         client.deleteRows([4, 5])
         expect(grid.map((row) => row[0])).toEqual(['메모', 'a', ''])
+    })
+
+    /** 헤더와 데이터 행 n0..n{count-1}. 아래에 빈 행 하나를 둔다. */
+    const fill = (count: number) => {
+        grid = [grid[0], ...Array.from({ length: count }, (_, index) => [`n${index + 2}`, '2026-12-23', String(index), '[]'])]
+        maxRows = grid.length + 1
+    }
+    const remaining = () => grid.slice(1).map((row) => row[0]).filter((name) => name !== '')
+
+    it('이어진 행은 한 번에 지우고, 떨어진 행은 아래 묶음부터 지정한 행만 지운다', () => {
+        fill(10)
+        const counts: number[] = []
+
+        client.deleteRows([3, 4, 5, 8, 10, 11], (count) => counts.push(count))
+
+        expect(deletes).toEqual([[10, 2], [8, 1], [3, 3]])
+        expect(counts).toEqual([2, 1, 3])
+        expect(remaining()).toEqual(['n2', 'n6', 'n7', 'n9'])
+    })
+
+    it('순서가 섞이고 겹친 행 번호도 한 번씩만 지운다', () => {
+        fill(5)
+
+        client.deleteRows([5, 3, 4, 3, 5])
+
+        expect(deletes).toEqual([[3, 3]])
+        expect(remaining()).toEqual(['n2', 'n6'])
+    })
+
+    it('빈 행이 없는 시트에서 데이터 행을 모두 지워도 헤더가 남고 에러가 나지 않는다', () => {
+        fill(3)
+        maxRows = 4
+
+        client.deleteRows([2, 3, 4])
+
+        expect(deletes).toEqual([[2, 3]])
+        expect(grid).toEqual([['메모', '날짜', '순번', '로그']])
+        expect(maxRows).toBe(2)
+    })
+
+    it('사이에 빈 행이 있어 나눠 지우며 데이터 행을 모두 지워도 헤더가 남고 에러가 나지 않는다', () => {
+        maxRows = 5
+
+        client.deleteRows([2, 4, 5])
+
+        expect(deletes).toEqual([[4, 2], [2, 1]])
+        expect(grid).toEqual([['메모', '날짜', '순번', '로그'], ['', '', '', '']])
+        expect(maxRows).toBe(2)
+    })
+
+    it('키로 지울 때도 이어진 행은 한 번에 지운다', () => {
+        fill(5)
+
+        client.delete('순번', ['1', '2', '4'])
+
+        expect(deletes).toEqual([[6, 1], [3, 2]])
+        expect(remaining()).toEqual(['n2', 'n5'])
+    })
+
+    it('지울 행 번호가 없으면 시트를 바꾸지 않는다', () => {
+        client.deleteRows([])
+
+        expect(deletes).toEqual([])
+        expect(maxRows).toBe(6)
     })
 
     it('헤더만 남기고 내용이 있는 마지막 행까지 한 번에 지운다', () => {
@@ -302,6 +366,53 @@ describe('GoogleSheetClient 일괄 추가·수정', () => {
         client.updateAll('직원_id', [{ 직원_id: '3', 성명: '새 다' }])
 
         expect(values()[3][1]).toBe('새 다')
+    })
+
+    it.each([['2', '3'], ['3', '3'], ['9', '9'], ['0', '3']])('last_num %s은 가장 큰 번호보다 작을 때만 %s으로 올린다', (before, after) => {
+        sheets.sequences[1][1].value = before
+
+        client.raiseLastNum('직원_id')
+
+        expect(values('sequences')[1]).toEqual(['직원', after])
+    })
+
+    it.each([['0'], ['3'], ['9']])('last_num %s을 남은 행의 가장 큰 번호로 바꾼다', (before) => {
+        sheets.sequences[1][1].value = before
+
+        client.resetLastNum('직원_id', [])
+
+        expect(values('sequences')[1]).toEqual(['직원', '3'])
+    })
+
+    it('남은 행이 없으면 last_num을 0으로 바꾼다', () => {
+        sheets.직원.splice(1)
+
+        client.resetLastNum('직원_id', [])
+
+        expect(values('sequences')[1]).toEqual(['직원', '0'])
+    })
+
+    it.each([[[2], '3'], [[7, 4], '7']])('다른 탭이 가리키는 번호 %j까지 비교해 last_num을 %s으로 바꾼다', (referenced, expected) => {
+        client.resetLastNum('직원_id', referenced)
+
+        expect(values('sequences')[1]).toEqual(['직원', expected])
+    })
+
+    it('last_num을 확인할 때는 아무것도 쓰지 않는다', () => {
+        client.checkLastNum()
+
+        expect(calls.filter((call) => call.includes('set'))).toEqual([])
+    })
+
+    it.each([
+        ['행이 없으면', ['직원_계정', '5'], "'sequences' 탭에 table=직원 행이 없습니다"],
+        ['last_num이 비었으면', ['직원', ''], 'last_num 값이 숫자가 아닙니다'],
+        ['last_num이 숫자가 아니면', ['직원', '다섯'], 'last_num 값이 숫자가 아닙니다'],
+    ])('sequences에 %s 확인에서 에러를 낸다', (_name, row, message) => {
+        sheets.sequences = toCells([['table', 'last_num'], row])
+
+        expect(() => client.checkLastNum()).toThrow(message)
+        expect(calls.filter((call) => call.includes('set'))).toEqual([])
     })
 
     it('한 건 추가는 지금처럼 번호가 잘못된 행이 있으면 에러를 낸다', () => {

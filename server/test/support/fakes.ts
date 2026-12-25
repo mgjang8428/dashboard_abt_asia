@@ -86,11 +86,22 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             const kept = records.filter((record) => !keys.includes(record[keyColumn]))
             records.splice(0, records.length, ...kept)
         },
-        deleteRows(rowNumbers) {
+        deleteRows(rowNumbers, onDeleted) {
             const kept = records.filter((_, index) => !rowNumbers.includes(index + 2))
+            const count = records.length - kept.length
             records.splice(0, records.length, ...kept)
+            if (count > 0) {
+                onDeleted?.(count)
+            }
         },
         deleteAllRows: () => records.splice(0).length,
+        checkLastNum() {},
+        raiseLastNum(numColumn) {
+            lastNum = Math.max(lastNum, nextReadableNum(read(), numColumn, 0) - 1)
+        },
+        resetLastNum(numColumn, referencedNums) {
+            lastNum = Math.max(nextReadableNum(read(), numColumn, 0) - 1, ...referencedNums)
+        },
     }
 }
 

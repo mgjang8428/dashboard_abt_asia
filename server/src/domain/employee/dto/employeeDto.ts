@@ -81,6 +81,21 @@ export interface SyncEmployeeCommand {
     changes: SyncEmployeeChange[]
 }
 
+/** 시트에서 사람이 고쳐야 하는 칸의 위치. */
+export interface SheetPlaceResult {
+    sheet_name: string
+    row_number: number
+    column: string
+}
+
+/** 초기화가 지울 직원을 고르는 데 쓰는 직원 탭 전체. */
+export interface EmployeeResetSnapshotResult {
+    /** 삭제된 직원까지 포함한다. */
+    employees: { row_number: number, employee_id: number, is_custom: boolean }[]
+    /** 번호 칸이 잘못됐거나 직원_id가 겹치는 칸. */
+    invalid_places: SheetPlaceResult[]
+}
+
 /** 번호 칸이 잘못돼 읽을 수 없는 직원 행. */
 export interface InvalidEmployeeRowResult {
     sheet_name: string

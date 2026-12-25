@@ -4,9 +4,11 @@ import {
   getSyncLogs,
   getSyncRuns,
   getSyncStatus,
+  resetEmployeeSync,
   startEmployeeSync,
   type SyncLog,
   type SyncLogLevel,
+  type SyncResetResult,
   type SyncRun,
   type SyncStatus,
 } from '../model/syncApi.ts'
@@ -23,6 +25,11 @@ export interface SyncState {
   finishedRun: SyncRun | null
   /** 실행 요청이 실패한 이유. */
   startError: string | null
+  resetting: boolean
+  /** 방금 끝난 초기화가 지운 수. 없으면 null. */
+  resetResult: SyncResetResult | null
+  /** 초기화 요청이 실패한 이유. */
+  resetError: string | null
   /** 로그를 보는 실행의 번호. 고르지 않았으면 null. */
   selectedRunId: number | null
   logsState: LoadState
@@ -31,12 +38,14 @@ export interface SyncState {
   level: SyncLogLevel | null
   /** 현황과 실행 기록을 따로 불러온다. */
   load: () => Promise<void>
-  /** 화면을 열 때 부른다. 실행 중이 아니면 이전 실행의 결과와 에러를 비우고 불러온다. */
+  /** 화면을 열 때 부른다. 동기화나 초기화 중이 아니면 이전 결과와 에러를 비우고 불러온다. */
   open: () => Promise<void>
   loadStatus: () => Promise<void>
   loadRuns: () => Promise<void>
-  /** 동기화를 실행한다. 성공하든 실패하든 현황과 실행 기록을 다시 불러온다. */
+  /** 동기화를 실행한다. 성공하든 실패하든 현황과 실행 기록을 다시 불러온다. 초기화 중에는 실행하지 않는다. */
   start: () => Promise<void>
+  /** 초기화한다. 성공하든 실패하든 현황을 다시 불러온다. 동기화 중에는 실행하지 않는다. */
+  reset: () => Promise<void>
   selectRun: (runId: number) => Promise<void>
   selectLevel: (level: SyncLogLevel | null) => void
 }
@@ -57,6 +66,9 @@ export function createSyncStore() {
     running: false,
     finishedRun: null,
     startError: null,
+    resetting: false,
+    resetResult: null,
+    resetError: null,
     selectedRunId: null,
     logsState: 'loading',
     logs: [],
@@ -67,7 +79,8 @@ export function createSyncStore() {
     },
 
     async open() {
-      if (!get().running) set({ finishedRun: null, startError: null })
+      const { running, resetting } = get()
+      if (!running && !resetting) set({ finishedRun: null, startError: null, resetResult: null, resetError: null })
       await get().load()
     },
 
@@ -103,8 +116,8 @@ export function createSyncStore() {
     },
 
     async start() {
-      if (get().running) return
-      set({ running: true, finishedRun: null, startError: null })
+      if (get().running || get().resetting) return
+      set({ running: true, finishedRun: null, startError: null, resetResult: null, resetError: null })
       try {
         set({ finishedRun: await startEmployeeSync() })
       } catch (error) {
@@ -120,6 +133,25 @@ export function createSyncStore() {
       }
       set({ running: false })
       await get().load()
+    },
+
+    async reset() {
+      if (get().running || get().resetting) return
+      set({ resetting: true, finishedRun: null, startError: null, resetResult: null, resetError: null })
+      try {
+        set({ resetResult: await resetEmployeeSync() })
+      } catch (error) {
+        console.error(error)
+        // 500 이상이거나 응답을 받지 못했으면 지우는 도중에 실패했을 수 있다
+        set({
+          resetError:
+            error instanceof ApiError && error.status < 500
+              ? error.message
+              : '일부만 지워졌을 수 있습니다. 다시 초기화해 주세요',
+        })
+      }
+      set({ resetting: false })
+      await get().loadStatus()
     },
 
     async selectRun(runId) {
@@ -143,5 +175,5 @@ export function createSyncStore() {
   }))
 }
 
-/** 동기화 중에 다른 메뉴에 다녀와도 다시 실행할 수 없도록 화면 밖에 하나만 둔다. */
+/** 동기화나 초기화 중에 다른 메뉴에 다녀와도 다시 실행할 수 없도록 화면 밖에 하나만 둔다. */
 export const syncStore = createSyncStore()

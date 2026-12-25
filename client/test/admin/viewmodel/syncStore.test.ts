@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSyncLogs, getSyncRuns, getSyncStatus, startEmployeeSync, type SyncRun } from '../../../src/admin/model/syncApi.ts'
+import {
+  getSyncLogs,
+  getSyncRuns,
+  getSyncStatus,
+  resetEmployeeSync,
+  startEmployeeSync,
+  type SyncRun,
+} from '../../../src/admin/model/syncApi.ts'
 import { createSyncStore } from '../../../src/admin/viewmodel/syncStore.ts'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { syncRun, syncStatus } from '../syncFixtures.ts'
@@ -166,5 +173,57 @@ describe('syncStore', () => {
     await first
 
     expect(store.getState()).toMatchObject({ status: syncStatus(), runs: [syncRun()] })
+  })
+
+  it('초기화 중에는 다시 초기화하거나 동기화하지 않고, 화면을 다시 열어도 유지한다', async () => {
+    const slow = deferred<Awaited<ReturnType<typeof resetEmployeeSync>>>()
+    vi.mocked(resetEmployeeSync).mockReturnValue(slow.promise)
+    const store = createSyncStore()
+
+    const first = store.getState().reset()
+    await store.getState().reset()
+    await store.getState().start()
+    await store.getState().open()
+    expect(resetEmployeeSync).toHaveBeenCalledTimes(1)
+    expect(startEmployeeSync).not.toHaveBeenCalled()
+    expect(store.getState().resetting).toBe(true)
+    vi.mocked(getSyncStatus).mockClear()
+
+    slow.resolve({ employees: 2, accounts: 2 })
+    await first
+    expect(store.getState()).toMatchObject({ resetting: false, resetResult: { employees: 2, accounts: 2 }, resetError: null })
+    expect(getSyncStatus).toHaveBeenCalledTimes(1)
+
+    await store.getState().open()
+    expect(store.getState().resetResult).toBeNull()
+  })
+
+  it('동기화 중에는 초기화하지 않는다', async () => {
+    const slow = deferred<SyncRun>()
+    vi.mocked(startEmployeeSync).mockReturnValue(slow.promise)
+    const store = createSyncStore()
+
+    const running = store.getState().start()
+    await store.getState().reset()
+    expect(resetEmployeeSync).not.toHaveBeenCalled()
+
+    slow.resolve(syncRun())
+    await running
+  })
+
+  const partial = '일부만 지워졌을 수 있습니다. 다시 초기화해 주세요'
+  it.each([
+    [new ApiError(400, 'CODE', '다른 작업이 진행 중입니다'), '다른 작업이 진행 중입니다'],
+    [new ApiError(403, 'CODE', '권한이 없습니다'), '권한이 없습니다'],
+    [new ApiError(500, 'CODE', '서버 오류가 발생했습니다'), partial],
+    [new Error('timeout'), partial],
+  ])('초기화가 실패하면(%s) 이유를 두고 현황을 다시 불러온다', async (error, message) => {
+    vi.mocked(resetEmployeeSync).mockRejectedValue(error)
+    const store = createSyncStore()
+
+    await store.getState().reset()
+
+    expect(store.getState()).toMatchObject({ resetting: false, resetResult: null, resetError: message })
+    expect(getSyncStatus).toHaveBeenCalledTimes(1)
   })
 })

@@ -28,6 +28,7 @@ import { PropertySettingRepository, type SettingRepository } from '../domain/set
 import { SettingService } from '../domain/setting/service/settingService.ts'
 import { RawEmployeeMapper } from '../domain/sync/repository/mapper/rawEmployeeMapper.ts'
 import { RawEmployeeRepository } from '../domain/sync/repository/rawEmployeeRepository.ts'
+import { EmployeeResetService } from '../domain/sync/service/employeeResetService.ts'
 import { EmployeeSyncService } from '../domain/sync/service/employeeSyncService.ts'
 import { SYNC_LOG_HEADERS, SyncLogMapper } from '../domain/sync/repository/mapper/syncLogMapper.ts'
 import { SYNC_RUN_HEADERS, SyncRunMapper } from '../domain/sync/repository/mapper/syncRunMapper.ts'
@@ -72,6 +73,7 @@ export interface Cradle {
     rawEmployeeMapper: RawEmployeeMapper
     rawEmployeeRepository: RawEmployeeRepository
     employeeSyncService: EmployeeSyncService
+    employeeResetService: EmployeeResetService
     syncRunSheet: SheetClient
     syncRunMapper: SyncRunMapper
     syncRunRepository: SyncRunRepository
@@ -119,6 +121,7 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         rawEmployeeMapper: asClass(RawEmployeeMapper).singleton(),
         rawEmployeeRepository: asClass(RawEmployeeRepository).singleton(),
         employeeSyncService: asClass(EmployeeSyncService).singleton(),
+        employeeResetService: asClass(EmployeeResetService).singleton(),
         syncRunSheet: asFunction(() => new GoogleSheetClient('동기화_실행', SYNC_RUN_HEADERS)).singleton(),
         syncRunMapper: asClass(SyncRunMapper).singleton(),
         syncRunRepository: asClass(SyncRunRepository).singleton(),

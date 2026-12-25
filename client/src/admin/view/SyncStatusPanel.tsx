@@ -34,7 +34,11 @@ function SyncStatusPanel({ status }: { status: StatusView }) {
         )}
       </dl>
       {!last && <p className="text-sm text-gray-500">아직 동기화한 적이 없습니다</p>}
-      {mismatch && <p className="text-sm text-yellow-800">최근 실행의 건너뜀 건수와 로그를 확인해 주세요</p>}
+      {mismatch && (
+        <p className="text-sm text-yellow-800">
+          최근 실행의 건너뜀 건수와 로그를 확인해 주세요. 초기화했다면 다시 동기화해 주세요
+        </p>
+      )}
     </div>
   )
 }

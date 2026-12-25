@@ -99,6 +99,9 @@ export function useSync() {
   const running = useStore(syncStore, (s) => s.running)
   const finishedRun = useStore(syncStore, (s) => s.finishedRun)
   const startError = useStore(syncStore, (s) => s.startError)
+  const resetting = useStore(syncStore, (s) => s.resetting)
+  const resetResult = useStore(syncStore, (s) => s.resetResult)
+  const resetError = useStore(syncStore, (s) => s.resetError)
   const selectedRunId = useStore(syncStore, (s) => s.selectedRunId)
   const logsState = useStore(syncStore, (s) => s.logsState)
   const logs = useStore(syncStore, (s) => s.logs)
@@ -118,12 +121,16 @@ export function useSync() {
     running,
     finished: finishedRun && toFinishedView(finishedRun),
     startError,
+    resetting,
+    resetResult,
+    resetError,
     selectedRun: selected ? toRunView(selected) : null,
     logsState,
     logsView: toLogsView(logs, level),
     levels: SYNC_LOG_LEVELS,
     level,
     start: () => void syncStore.getState().start(),
+    reset: () => void syncStore.getState().reset(),
     retryStatus: () => void syncStore.getState().loadStatus(),
     retryRuns: () => void syncStore.getState().loadRuns(),
     selectRun: (runId: number) => void syncStore.getState().selectRun(runId),

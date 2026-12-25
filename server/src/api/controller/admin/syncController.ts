@@ -3,6 +3,7 @@ import {
     parseStartSyncRequest,
     parseSyncLogRequest,
     toSyncLogResponse,
+    toSyncResetResponse,
     toSyncRunResponse,
     toSyncStatusResponse,
 } from '../../dto/admin/syncDto.ts'
@@ -16,6 +17,14 @@ export const start: Handler = (request, context) => {
     parseStartSyncRequest(request)
     const run = container.cradle.employeeSyncService.run(context.account!.account_id)
     return { status: 200, data: toSyncRunResponse(run) }
+}
+
+/** 동기화한 데이터를 시트에서 실제로 지우고 지운 행 수를 돌려준다. */
+export const reset: Handler = (request, context) => {
+    // 지금은 직원 동기화뿐이라 종류는 확인만 한다
+    parseStartSyncRequest(request)
+    const result = container.cradle.employeeResetService.reset(context.account!.account_id)
+    return { status: 200, data: toSyncResetResponse(result) }
 }
 
 /** 최근 실행을 최신순으로 돌려준다. */

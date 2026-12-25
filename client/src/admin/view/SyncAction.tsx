@@ -2,16 +2,18 @@ import type { FinishedView } from '../viewmodel/useSync.ts'
 
 interface Props {
   running: boolean
+  /** 초기화 중. 동기화를 누를 수 없다. */
+  resetting: boolean
   finished: FinishedView | null
   startError: string | null
   onStart: () => void
 }
 
 /** 실행 버튼과 방금 실행한 결과. */
-function SyncAction({ running, finished, startError, onStart }: Props) {
+function SyncAction({ running, resetting, finished, startError, onStart }: Props) {
   return (
     <div className="flex flex-col items-start gap-2">
-      <button type="button" onClick={onStart} disabled={running}>
+      <button type="button" onClick={onStart} disabled={running || resetting}>
         {running ? '동기화하는 중...' : '지금 동기화'}
       </button>
 

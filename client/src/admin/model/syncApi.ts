@@ -41,6 +41,12 @@ export interface SyncStatus {
   last_run: SyncRun | null
 }
 
+/** 초기화로 지운 행 수. */
+export interface SyncResetResult {
+  employees: number
+  accounts: number
+}
+
 /** 직원 데이터를 동기화하고, 끝난 실행을 받는다. 실패한 실행도 result가 FAILED인 응답으로 온다. */
 export async function startEmployeeSync(): Promise<SyncRun> {
   return (await api.post<SyncRun>('/admin/syncs', { sync: 'employee' })).data
@@ -58,4 +64,9 @@ export async function getSyncLogs(runId: number): Promise<SyncLog[]> {
 
 export async function getSyncStatus(): Promise<SyncStatus> {
   return (await api.get<SyncStatus>('/admin/syncs/status')).data
+}
+
+/** 동기화 초기화. 사번이 있는 직원과 그 계정을 시트에서 실제로 지운다. */
+export async function resetEmployeeSync(): Promise<SyncResetResult> {
+  return (await api.post<SyncResetResult>('/admin/syncs/reset', { sync: 'employee' })).data
 }

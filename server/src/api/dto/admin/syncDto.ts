@@ -1,10 +1,12 @@
 import { DomainError, type SyncName } from '../../../common/errors.ts'
-import type { EmployeeSyncStatusResult, SyncLogResult, SyncRunResult } from '../../../domain/sync/dto/syncDto.ts'
+import type { EmployeeResetResult, EmployeeSyncStatusResult, SyncLogResult, SyncRunResult } from '../../../domain/sync/dto/syncDto.ts'
 import type { ApiRequest } from '../../types.ts'
 
 export type SyncRunResponse = SyncRunResult
 
 export type SyncLogResponse = SyncLogResult
+
+export type SyncResetResponse = EmployeeResetResult
 
 export interface SyncStatusResponse {
     raw: { count: number | null, message: string | null }
@@ -13,7 +15,7 @@ export interface SyncStatusResponse {
     last_run: SyncRunResponse | null
 }
 
-/** 실행할 동기화. 지금은 `employee`뿐이다. */
+/** 실행하거나 초기화할 동기화. 지금은 `employee`뿐이다. */
 export function parseStartSyncRequest({ data }: ApiRequest): SyncName {
     if ((data as { sync?: unknown } | null | undefined)?.sync !== 'employee') {
         throw new DomainError('sync이(가) 올바르지 않습니다')
@@ -37,6 +39,10 @@ export function toSyncRunResponse(run: SyncRunResult): SyncRunResponse {
 
 export function toSyncLogResponse({ level, key, message, created_at }: SyncLogResult): SyncLogResponse {
     return { level, key, message, created_at }
+}
+
+export function toSyncResetResponse({ employees, accounts }: EmployeeResetResult): SyncResetResponse {
+    return { employees, accounts }
 }
 
 export function toSyncStatusResponse({ raw, cleaned, last_success_at, last_run }: EmployeeSyncStatusResult): SyncStatusResponse {

@@ -6,4 +6,5 @@ export const syncRoutes: Routes = {
     'GET /admin/syncs': syncController.getRecent,
     'GET /admin/syncs/logs': syncController.getLogs,
     'GET /admin/syncs/status': syncController.getStatus,
+    'POST /admin/syncs/reset': syncController.reset,
 }

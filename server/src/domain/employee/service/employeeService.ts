@@ -5,6 +5,7 @@ import { toInvalidRowsMessage } from '../../../common/sheet/rowReader.ts'
 import {
     toEmployeeResult,
     type CreateEmployeeCommand,
+    type EmployeeResetSnapshotResult,
     type EmployeeResult,
     type EmployeeSnapshotResult,
     type SyncEmployeeChange,
@@ -61,6 +62,25 @@ export class EmployeeService {
             invalid_rows: invalidRows.map(({ sheetName, rowNumber, column, employee_no }) => ({
                 sheet_name: sheetName, row_number: rowNumber, column, employee_no,
             })),
+        }
+    }
+
+    /** 초기화가 지울 직원을 고를 수 있게 삭제된 직원까지 한 번에 읽는다. 지우기까지 같은 잠금 안에서 부른다. */
+    findAllForReset(): EmployeeResetSnapshotResult {
+        const { sheetName, numColumn, rows, invalidRows } = this.employeeRepository.findAllWithRowNumbers()
+        const counts = new Map<number, number>()
+        for (const { employee } of rows) {
+            counts.set(employee.employee_id!, (counts.get(employee.employee_id!) ?? 0) + 1)
+        }
+        const duplicated = rows.filter(({ employee }) => counts.get(employee.employee_id!)! > 1)
+        return {
+            employees: rows.map(({ rowNumber, employee }) => ({
+                row_number: rowNumber, employee_id: employee.employee_id!, is_custom: employee.isCustom(),
+            })),
+            invalid_places: [
+                ...invalidRows.map(({ rowNumber, column }) => ({ sheet_name: sheetName, row_number: rowNumber, column })),
+                ...duplicated.map(({ rowNumber }) => ({ sheet_name: sheetName, row_number: rowNumber, column: numColumn })),
+            ],
         }
     }
 
@@ -123,6 +143,27 @@ export class EmployeeService {
             this.employeeRepository.update(employee)
             return toEmployeeResult(employee)
         })
+    }
+
+    /** 초기화에서만 쓴다. 지우기 전에 마지막 직원 번호를 읽을 수 있는지 확인한다. 읽을 수 없으면 에러를 낸다. */
+    checkLastNum(): void {
+        this.lock.run(() => this.employeeRepository.checkLastNum())
+    }
+
+    /**
+     * 초기화에서만 쓴다. findAllForReset과 같은 잠금 안에서 읽은 행 번호의 직원을 시트에서 실제로 지운다.
+     * 지운 수는 지울 때마다 onDeleted에 넘긴다.
+     */
+    deleteForReset(rowNumbers: readonly number[], onDeleted: (count: number) => void): void {
+        this.lock.run(() => this.employeeRepository.deleteRows(rowNumbers, onDeleted))
+    }
+
+    /**
+     * 초기화에서만 쓴다. 다음 직원 번호를 남은 직원의 번호와 referencedIds(남은 계정이 가리키는 번호) 중
+     * 가장 큰 값 다음으로 되돌린다.
+     */
+    resetLastNum(referencedIds: readonly number[]): void {
+        this.lock.run(() => this.employeeRepository.resetLastNum(referencedIds))
     }
 
     /** 저장된 직원을 읽어 바꿀 값을 적용한다. 저장은 하지 않는다. */

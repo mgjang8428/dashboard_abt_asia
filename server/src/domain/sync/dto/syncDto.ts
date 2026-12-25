@@ -45,6 +45,12 @@ export interface SyncLogResult {
     created_at: string
 }
 
+/** 초기화로 시트에서 실제로 지운 행 수. */
+export interface EmployeeResetResult {
+    employees: number
+    accounts: number
+}
+
 /** 직원 동기화의 현황. */
 export interface EmployeeSyncStatusResult {
     /** 인사 명부를 읽지 못하면 count는 null이고 message에 이유를 담는다. 읽었으면 message는 null이다. */
