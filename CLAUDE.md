@@ -2,6 +2,14 @@
 
 React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Google Apps Script(GAS) 웹앱으로 배포하는 프로젝트다. 에이비티아시아뿐 아니라 **모든 계열 법인**의 직원이 대상이고, 관리자가 접근을 허용한 사람도 쓸 수 있다. 사람이 읽는 설치·작업 안내는 `README.md`, 기능 명세와 결정 기록은 `docs/`에 있다.
 
+## 최우선 규칙: GAS를 직접 건드리지 않는다
+
+**GAS에 임의로 프로젝트를 생성/읽기/수정/삭제해서는 안 된다. GAS는 오로지 GitHub Actions를 통해서만 배포한다.** 다른 규칙이나 문서와 다르면 이 규칙을 따르고, 모든 에이전트에게도 적용한다.
+
+- 모든 GAS 프로젝트와 그 안의 코드, 배포, 트리거, 스크립트 속성, 실행 기록, 권한 승인이 해당한다. 확인용·실험용도 안 된다.
+- `clasp`, 브라우저, API 등 어떤 방법으로도 하지 않는다(`clasp list-scripts`, `pull`, `push`, `create-script` 등). 시트에서 **확장 프로그램 > Apps Script**를 여는 것도 새 프로젝트를 만들 수 있으므로 하지 않는다.
+- GAS에서 확인하거나 설정할 것이 있으면 무엇을 왜 해야 하는지 알리고, 사용자가 직접 한다. README의 GAS 설정과 `clasp` 명령은 사람이 하는 절차다.
+
 ## 작업 규칙
 
 - **세션을 시작하면 `docs/progress.md`와 작업자의 `docs/progress/[이름].md`를 먼저 읽는다.** 지금 하던 작업, 사용자 확인을 기다리는 것, 다음 할 일이 있다. 작업 단위가 끝나거나 상태가 바뀌면 두 파일을 함께 갱신한다.
@@ -11,11 +19,6 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
   - `feature/jmg/**` 브랜치 push → `feature` environment 웹앱에 배포 (`.github/workflows/deploy-feature-jmg.yml`)
   - `feature/kjw/**` 브랜치 push → `feature-kjw` environment 웹앱에 배포 (`.github/workflows/deploy-feature-kjw.yml`). 다른 사람은 자기 배포 설정(`deploy-feature-[이름].yml`)을 추가해야 배포된다
   - `develop` 브랜치 push → `develop` environment 웹앱에 배포 (`.github/workflows/deploy-develop.yml`)
-- **GAS 프로젝트를 직접 건드리지 않는다.** 개발 중에 새 GAS 프로젝트를 만들지 않고, 이미 있는 프로젝트(이 프로젝트의 것이 아닌 것도 포함)를 고치거나 지우지 않는다. 에이전트도 같다.
-  - `clasp`으로 프로젝트를 만들거나, 코드를 올리거나, 배포·버전을 만들거나 지우지 않는다(`create-script`, `push`, `create-deployment` 등). 브라우저나 API로도 하지 않는다. 확인용·실험용도 안 된다.
-  - 코드, 배포, 트리거, 스크립트 속성, 권한 승인이 모두 해당한다. 시트에서 **확장 프로그램 > Apps Script**를 여는 것도 새 프로젝트를 만들 수 있으므로 하지 않는다.
-  - GAS에 코드가 올라가는 길은 사용자가 요청한 push로 실행되는 GitHub Actions뿐이다.
-  - GAS에서 해야 할 일이 있으면 무엇을 왜 해야 하는지 알리고, 사용자가 직접 한다. README의 GAS 설정과 `clasp` 명령도 사람이 하는 절차다.
 - **`develop`에는 PR로만 합친다.** `main`, `develop`에서 직접 커밋하거나 push하지 않는다. GitHub 설정이 허용하더라도 하지 않는다. PR의 base는 `develop`이고, 사용자가 요청할 때만 만들고 합친다.
 - **기능 개발은 브랜치를 만들고 시작한다.** 이름은 `feature/[이름]/[기능명]`이다(예: `feature/jmg/project-list`).
   - 파일을 고치기 전에 지금 브랜치를 확인한다. 그 기능의 브랜치가 아니면 최신 `develop`에서 새로 만든다.
