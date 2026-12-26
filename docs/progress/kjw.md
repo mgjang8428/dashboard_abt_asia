@@ -9,9 +9,9 @@
 브랜치 `feature/kjw/applicant-detail` (`feature/kjw/applicant-edit`에서 만듦, 2026-12-27). 앞 브랜치가 `develop`에 합쳐지면 `git rebase --onto`로 옮긴다.
 
 - [x] 디자인 승인, 명세 0006·0007과 fix 0003에 반영 (2026-12-27)
-- [ ] 0007 9단계: server `memo_updated_at`
-- [ ] 0007 10단계: client 상세 칸
-- [ ] 0007 11단계: 전체 검사, 관리자·C레벨·일반 화면 캡처
+- [x] 0007 9단계: server `memo_updated_at` (2026-12-27)
+- [x] 0007 10단계: client 상세 칸 (2026-12-27)
+- [x] 0007 11단계: 전체 검사(client 439개, server 1031개 통과), 관리자·C레벨·일반 화면 캡처 (2026-12-27)
 - [ ] 0007 12단계: 작업자가 캡처를 확인한 뒤 push, feature 웹앱에서 확인
 - [ ] 0007 9장의 12~14번 답하기 (답이 없으면 적어 둔 기본값대로 만듦)
 
