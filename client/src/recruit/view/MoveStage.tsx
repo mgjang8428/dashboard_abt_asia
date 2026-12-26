@@ -34,7 +34,14 @@ function MoveStage({ stage, stageText, saving, onMove }: Props) {
   }
 
   return (
-    <div ref={areaRef} className="relative">
+    <div
+      ref={areaRef}
+      // Tab으로 창 밖으로 나가면 닫는다. 다른 창이나 탭으로 갈 때는 relatedTarget이 없어 그대로 둔다
+      onBlur={({ relatedTarget }) => {
+        if (relatedTarget && !areaRef.current?.contains(relatedTarget)) close()
+      }}
+      className="relative"
+    >
       <button
         ref={chipRef}
         type="button"
