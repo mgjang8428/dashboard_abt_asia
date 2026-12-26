@@ -64,4 +64,22 @@ describe('ApplicantDetail', () => {
     expect(html).toContain('&lt;b&gt;경력&lt;/b&gt;')
     expect(html).toContain('href="https://example.com/resume" target="_blank" rel="noopener noreferrer"')
   })
+
+  it('이력서 링크는 "PDF 이력서 열기", 포트폴리오 링크는 "열기"로 보여준다', () => {
+    const html = renderToStaticMarkup(
+      <ApplicantDetail detail={toDetail({ ...applicant, portfolio_link: 'https://example.com/portfolio' })} />,
+    )
+
+    expect(html).toMatch(/href="https:\/\/example\.com\/resume"[^>]*>PDF 이력서 열기<\/a>/)
+    expect(html).toMatch(/href="https:\/\/example\.com\/portfolio"[^>]*>열기<\/a>/)
+  })
+
+  it('이력서 링크가 null이면 "없음"이고, 필드가 없으면 이름표도 없다', () => {
+    const { resume_link: _resume, ...hidden } = applicant
+
+    expect(renderToStaticMarkup(<ApplicantDetail detail={toDetail({ ...applicant, resume_link: null })} />)).toMatch(
+      /이력서<\/dt><dd[^>]*>없음<\/dd>/,
+    )
+    expect(renderToStaticMarkup(<ApplicantDetail detail={toDetail(hidden)} />)).not.toContain('이력서')
+  })
 })

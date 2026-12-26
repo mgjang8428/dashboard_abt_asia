@@ -2,12 +2,12 @@ import type { ApplicantStage } from '../model/postingApi.ts'
 import type { Detail, DetailItem } from '../viewmodel/boardDisplay.ts'
 import MoveStage from './MoveStage.tsx'
 
-function itemValue({ value, isLink }: DetailItem) {
+function itemValue({ value, linkText }: DetailItem) {
   if (!value) return '없음'
-  if (!isLink) return value
+  if (!linkText) return value
   return (
     <a href={value} target="_blank" rel="noopener noreferrer">
-      열기
+      {linkText}
     </a>
   )
 }

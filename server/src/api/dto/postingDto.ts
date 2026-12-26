@@ -30,7 +30,8 @@ export interface ApplicantResponse {
     applied_on: string
     career_summary: string
     portfolio_link: string | null
-    resume_link: string | null
+    /** 관리자, C레벨에게만 있다. 웹 주소가 아니면 null. */
+    resume_link?: string | null
     /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
     days_in_stage?: number | null
     /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. */
@@ -103,7 +104,7 @@ function toPostingResponse({ posting_id, title, status, link }: PostingResult): 
 }
 
 export function toApplicantResponse(applicant: ApplicantResult): ApplicantResponse {
-    const { days_in_stage, is_overdue, desired_salary, memo, email, updated_at } = applicant
+    const { resume_link, days_in_stage, is_overdue, desired_salary, memo, email, updated_at } = applicant
     return {
         applicant_id: applicant.applicant_id,
         name: applicant.name,
@@ -112,7 +113,7 @@ export function toApplicantResponse(applicant: ApplicantResult): ApplicantRespon
         applied_on: applicant.applied_on,
         career_summary: applicant.career_summary,
         portfolio_link: applicant.portfolio_link,
-        resume_link: applicant.resume_link,
+        ...(resume_link !== undefined && { resume_link }),
         ...(days_in_stage !== undefined && { days_in_stage }),
         ...(is_overdue !== undefined && { is_overdue }),
         ...(desired_salary !== undefined && { desired_salary }),

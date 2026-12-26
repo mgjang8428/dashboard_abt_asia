@@ -34,7 +34,8 @@ export interface ApplicantResult {
     applied_on: string
     career_summary: string
     portfolio_link: string | null
-    resume_link: string | null
+    /** 연봉을 볼 수 있는 사람에게만 담는다. */
+    resume_link?: string | null
     /** 옮긴 시각을 읽을 수 없으면 null. */
     days_in_stage?: number | null
     is_overdue?: boolean
@@ -81,9 +82,9 @@ export function toApplicantResult(
         applied_on: applicant.applied_on,
         career_summary: applicant.career_summary,
         portfolio_link: applicant.portfolioWebLink(),
-        resume_link: applicant.resumeWebLink(),
         ...(!hidesPeriod && { days_in_stage: applicant.daysInStage(today), is_overdue: applicant.isOverdue(today) }),
-        ...(scope !== 'WITHOUT_SALARY' && { desired_salary: applicant.desired_salary }),
+        // 이력서 PDF에는 연봉이 적혀 있을 수 있어 연봉과 같이 막는다
+        ...(scope !== 'WITHOUT_SALARY' && { resume_link: applicant.resumeWebLink(), desired_salary: applicant.desired_salary }),
         ...(scope === 'FULL' && { memo: applicant.memo, email: applicant.email, updated_at: applicant.updated_at }),
     }
 }

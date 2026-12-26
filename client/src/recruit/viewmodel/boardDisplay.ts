@@ -67,8 +67,8 @@ export interface InterviewerChip {
 export interface DetailItem {
   label: string
   value: string | null
-  /** value가 새 탭에서 여는 주소인지. */
-  isLink?: boolean
+  /** 있으면 value는 새 탭에서 여는 주소이고, 이 글자를 링크로 보여준다. */
+  linkText?: string
 }
 
 export interface Detail {
@@ -153,7 +153,7 @@ export function toInterviewerChips({ interviewers, invitations }: Board): Interv
 
 /** 상세 패널. 응답에 없는 값은 항목을 만들지 않는다. */
 export function toDetail(applicant: Applicant, saving = false): Detail {
-  const { days_in_stage, desired_salary, memo, email } = applicant
+  const { days_in_stage, desired_salary, memo, email, resume_link } = applicant
   const round = saving ? null : roundText(applicant)
   const items: DetailItem[] = []
   if (days_in_stage !== undefined) {
@@ -163,9 +163,9 @@ export function toDetail(applicant: Applicant, saving = false): Detail {
   items.push(
     { label: '지원일', value: applicant.applied_on },
     { label: '경력 요약', value: applicant.career_summary },
-    { label: '이력서', value: applicant.resume_link, isLink: true },
-    { label: '포트폴리오', value: applicant.portfolio_link, isLink: true },
   )
+  if (resume_link !== undefined) items.push({ label: '이력서', value: resume_link, linkText: 'PDF 이력서 열기' })
+  items.push({ label: '포트폴리오', value: applicant.portfolio_link, linkText: '열기' })
   if (desired_salary !== undefined) items.push({ label: '희망 연봉', value: salaryText(desired_salary) })
   if (memo !== undefined) items.push({ label: '메모', value: memo })
 

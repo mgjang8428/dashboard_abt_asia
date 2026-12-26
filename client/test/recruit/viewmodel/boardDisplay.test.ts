@@ -104,9 +104,9 @@ describe('boardDisplay', () => {
   })
 
   it('응답에 없는 값은 항목을 만들지 않는다', () => {
-    const { days_in_stage: _days, is_overdue: _overdue, ...hidden } = applicant
+    const { days_in_stage: _days, is_overdue: _overdue, resume_link: _resume, ...hidden } = applicant
 
-    expect(labels(hidden)).toEqual(['지원일', '경력 요약', '이력서', '포트폴리오'])
+    expect(labels(hidden)).toEqual(['지원일', '경력 요약', '포트폴리오'])
     expect(labels({ ...applicant, email: '', desired_salary: '', memo: '' })).toEqual([
       '며칠째',
       '이메일',
@@ -125,7 +125,18 @@ describe('boardDisplay', () => {
 
     expect(item('며칠째')?.value).toBe('8일째')
     expect(item('희망 연봉')?.value).toBe('4,500만원')
-    expect(item('이력서')).toMatchObject({ value: 'https://example.com/resume', isLink: true })
-    expect(item('포트폴리오')?.value).toBeNull()
+    expect(item('이력서')).toMatchObject({ value: 'https://example.com/resume', linkText: 'PDF 이력서 열기' })
+    expect(item('포트폴리오')).toMatchObject({ value: null, linkText: '열기' })
+  })
+
+  it('이력서 링크가 null이면 항목을 만들고, 필드가 없으면 만들지 않는다', () => {
+    const { resume_link: _resume, ...hidden } = applicant
+
+    expect(toDetail({ ...applicant, resume_link: null }).items).toContainEqual({
+      label: '이력서',
+      value: null,
+      linkText: 'PDF 이력서 열기',
+    })
+    expect(labels(hidden)).not.toContain('이력서')
   })
 })
