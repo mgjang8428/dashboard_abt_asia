@@ -1,6 +1,6 @@
 import type { InvalidRow, RowReader } from '../../../common/sheet/rowReader.ts'
 import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
-import type { Applicant } from '../entity/applicant.ts'
+import type { Applicant, ApplicantProfile } from '../entity/applicant.ts'
 import { APPLICANT_COLUMNS, type ApplicantMapper } from './mapper/applicantMapper.ts'
 
 /** 지원자와 그 지원자가 적힌 시트의 행 번호. */
@@ -61,15 +61,14 @@ export class ApplicantRepository {
      * 단계를 옮길 때 바뀌는 칸만 적는다. 번호로 찾으면 같은 번호의 삭제된 행에 쓸 수 있어 행 번호로 쓴다.
      * 행 번호는 바뀔 수 있으므로 찾기부터 한 잠금 안에서 부른다.
      */
-    updateStage({ rowNumber, applicant }: ApplicantRow): void {
-        const record = this.applicantMapper.toRecord(applicant)
-        const columns = [
-            APPLICANT_COLUMNS.stage,
-            APPLICANT_COLUMNS.stage_changed_at,
-            APPLICANT_COLUMNS.interview_round,
-            APPLICANT_COLUMNS.updated_at,
-        ]
-        this.applicantSheet.updateRow(rowNumber, Object.fromEntries(columns.map((column) => [column, record[column]])))
+    updateStage(row: ApplicantRow): void {
+        this.updateColumns(row, ['stage', 'stage_changed_at', 'interview_round', 'updated_at'])
+    }
+
+    /** 고친 값과 수정시각의 칸만 적는다. 메모를 고쳤으면 메모_수정시각도 적는다. updateStage처럼 행 번호로 쓴다. */
+    updateProfile(row: ApplicantRow, changed: readonly (keyof ApplicantProfile)[]): void {
+        const memoFields = changed.includes('memo') ? ['memo_updated_at' as const] : []
+        this.updateColumns(row, [...changed, ...memoFields, 'updated_at'])
     }
 
     /** `삭제시각` 칸만 적는다. */
@@ -78,6 +77,12 @@ export class ApplicantRepository {
             [APPLICANT_COLUMNS.applicant_id]: String(applicant.applicant_id),
             [APPLICANT_COLUMNS.deleted_at]: applicant.deleted_at,
         })
+    }
+
+    private updateColumns({ rowNumber, applicant }: ApplicantRow, fields: readonly (keyof typeof APPLICANT_COLUMNS)[]): void {
+        const record = this.applicantMapper.toRecord(applicant)
+        const columns = fields.map((field) => APPLICANT_COLUMNS[field])
+        this.applicantSheet.updateRow(rowNumber, Object.fromEntries(columns.map((column) => [column, record[column]])))
     }
 
     /** 탭을 읽어 엔티티와 읽을 수 없는 행으로 나눈다. */

@@ -16,8 +16,10 @@ import {
     type MoveApplicantCommand,
     type PostingSummaryResult,
     type StageCountsResult,
+    type UpdateApplicantCommand,
+    type UpdateApplicantMemoCommand,
 } from '../dto/applicantDto.ts'
-import { Applicant, BOARD_STAGES, type ApplicantStage } from '../entity/applicant.ts'
+import { Applicant, BOARD_STAGES, type ApplicantProfile, type ApplicantStage } from '../entity/applicant.ts'
 import { StageHistory } from '../entity/stageHistory.ts'
 import type { ApplicantRepository, ApplicantRow } from '../repository/applicantRepository.ts'
 import type { StageHistoryRepository } from '../repository/stageHistoryRepository.ts'
@@ -35,6 +37,18 @@ const STAGE_LABELS: Record<ApplicantStage, string> = {
     HIRED: '입사확정',
     ON_HOLD: '보류',
     REJECTED: '불합격',
+}
+
+/** 로그에 적는 항목 이름. 값은 적지 않는다. */
+const PROFILE_LABELS: Record<keyof ApplicantProfile, string> = {
+    name: '이름',
+    applied_on: '지원일',
+    email: '이메일',
+    career_summary: '경력_요약',
+    resume_link: '이력서_링크',
+    portfolio_link: '포트폴리오_링크',
+    desired_salary: '희망_연봉',
+    memo: '메모',
 }
 
 /** 공고 하나와, 순서를 정할 때만 쓰는 값. */
@@ -173,11 +187,8 @@ export class ApplicantService {
     move({ applicant_id, updated_at, stage, requester_id }: MoveApplicantCommand): ApplicantResult {
         const { applicant, message } = this.runAsAdmin(requester_id, () => {
             this.assertAllRowsReadable()
-            const row = this.getRow(applicant_id)
+            const row = this.getUnchangedRow(applicant_id, updated_at)
             const { applicant } = row
-            if (applicant.updated_at !== updated_at) {
-                throw new DomainError('다른 사람이 먼저 바꿨습니다. 새로고침해 주세요')
-            }
             const previous = applicant.stage
             const at = formatDateTime(this.now())
             if (!applicant.moveTo(stage, this.findLastRound(applicant_id), at)) {
@@ -197,6 +208,35 @@ export class ApplicantService {
         })
         if (message) {
             this.logger.info(message)
+        }
+        return toApplicantResult(applicant as Applicant & { stage: ApplicantStage }, 'FULL', this.now())
+    }
+
+    /** 지원자의 정보를 고친다. 바뀐 것이 없으면 아무것도 쓰지 않는다. 마감 공고의 지원자도 고칠 수 있다. */
+    update({ applicant_id, updated_at, requester_id, ...changes }: UpdateApplicantCommand): ApplicantResult {
+        return this.edit(applicant_id, updated_at, requester_id, changes)
+    }
+
+    /** 지원자의 메모를 고친다. 같은 메모면 아무것도 쓰지 않는다. */
+    updateMemo({ applicant_id, updated_at, requester_id, memo }: UpdateApplicantMemoCommand): ApplicantResult {
+        return this.edit(applicant_id, updated_at, requester_id, { memo })
+    }
+
+    /**
+     * 바뀐 열만 쓰고, 관리자가 보드에서 받는 모양으로 돌려준다.
+     * 새 번호를 매기지 않으므로 번호 칸이 잘못된 다른 행이 있어도 막지 않는다.
+     */
+    private edit(applicantId: number, updatedAt: string, requesterId: number, changes: Partial<ApplicantProfile>): ApplicantResult {
+        const { applicant, changed } = this.runAsAdmin(requesterId, () => {
+            const row = this.getUnchangedRow(applicantId, updatedAt)
+            const changed = row.applicant.edit(changes, formatDateTime(this.now()))
+            if (changed.length > 0) {
+                this.applicantRepository.updateProfile(row, changed)
+            }
+            return { applicant: row.applicant, changed }
+        })
+        if (changed.length > 0) {
+            this.logger.info(`지원자 수정: 지원자 ${applicantId}번, ${changed.map((field) => PROFILE_LABELS[field]).join(', ')}`)
         }
         return toApplicantResult(applicant as Applicant & { stage: ApplicantStage }, 'FULL', this.now())
     }
@@ -240,6 +280,15 @@ export class ApplicantService {
         }
         if (!this.postingService.findById(row.applicant.posting_id)) {
             throw new DomainError('공고가 없습니다')
+        }
+        return row
+    }
+
+    /** 화면이 받은 뒤로 바뀌지 않은 지원자를 가져온다. 먼저 바뀌었으면 에러를 낸다. */
+    private getUnchangedRow(applicantId: number, updatedAt: string): ApplicantRow {
+        const row = this.getRow(applicantId)
+        if (row.applicant.updated_at !== updatedAt) {
+            throw new DomainError('다른 사람이 먼저 바꿨습니다. 새로고침해 주세요')
         }
         return row
     }

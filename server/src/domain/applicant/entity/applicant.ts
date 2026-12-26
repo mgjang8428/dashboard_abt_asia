@@ -173,6 +173,35 @@ export class Applicant {
         return true
     }
 
+    /**
+     * 적은 값 중 앞뒤 공백과 줄바꿈을 정리해도 시트와 다른 것만 바꾸고, 바꾼 값의 이름을 반환한다.
+     * 적지 않은 값은 그대로 두고, 규칙도 바뀌는 값만 확인한다. 빈 문자열은 값을 지운다.
+     * 바뀐 것이 없으면 수정 시각도 그대로 둔다. 단계를 알 수 없는 지원자는 보드에 없으므로 고칠 수 없다.
+     */
+    edit(changes: Partial<ApplicantProfile>, at: string): (keyof ApplicantProfile)[] {
+        if (this.stage === null) {
+            throw new DomainError('단계를 알 수 없는 지원자는 고칠 수 없습니다')
+        }
+        const values: Partial<ApplicantProfile> = {}
+        for (const field of PROFILE_FIELDS) {
+            const value = changes[field]
+            if (value !== undefined && normalizeValue(field, value) !== normalizeValue(field, this[field])) {
+                values[field] = normalizeValue(field, value)
+            }
+        }
+        const changed = Object.keys(values) as (keyof ApplicantProfile)[]
+        if (changed.length === 0) {
+            return changed
+        }
+        assertProfile(values, at.slice(0, 10))
+        Object.assign(this, values)
+        if (values.memo !== undefined) {
+            this.memo_updated_at = at
+        }
+        this.updated_at = at
+        return changed
+    }
+
     /** 삭제 시각을 기록한다. */
     softDelete(at: string): void {
         this.deleted_at = at
@@ -202,27 +231,38 @@ function nextInterviewRound(from: ApplicantStage | null, to: ApplicantStage, las
 }
 
 function normalizeProfile(profile: ApplicantProfile): ApplicantProfile {
-    const values = Object.fromEntries(PROFILE_FIELDS.map((field) => [field, profile[field].trim()])) as ApplicantProfile
-    return { ...values, career_summary: values.career_summary.replace(/\r\n?/g, '\n') }
+    return Object.fromEntries(PROFILE_FIELDS.map((field) => [field, normalizeValue(field, profile[field])])) as ApplicantProfile
 }
 
-/** today는 한국 날짜 `YYYY-MM-DD`. 이름과 지원일 말고는 비워 둘 수 있다. */
-function assertProfile(values: ApplicantProfile, today: string): void {
+/** 앞뒤 공백을 지운다. 여러 줄을 적는 경력 요약은 줄바꿈도 맞춘다. */
+function normalizeValue(field: keyof ApplicantProfile, value: string): string {
+    const trimmed = value.trim()
+    return field === 'career_summary' ? trimmed.replace(/\r\n?/g, '\n') : trimmed
+}
+
+/** 적은 값만 확인한다. today는 한국 날짜 `YYYY-MM-DD`. 이름과 지원일 말고는 비워 둘 수 있다. */
+function assertProfile(values: Partial<ApplicantProfile>, today: string): void {
     // 시트가 수식으로 볼 수 있는 값
-    if (PROFILE_FIELDS.some((field) => values[field].startsWith('='))) {
+    if (PROFILE_FIELDS.some((field) => values[field]?.startsWith('='))) {
         throw new DomainError("'='로 시작하는 값은 적을 수 없습니다")
     }
-    const { name, applied_on, email, career_summary, resume_link, portfolio_link, desired_salary, memo } = values
+    // 비워 둘 수 있는 값은 적지 않았으면 빈 값으로 보면 확인을 통과한다
+    const {
+        name, applied_on,
+        email = '', career_summary = '', resume_link = '', portfolio_link = '', desired_salary = '', memo = '',
+    } = values
     if (name === '') {
         throw new DomainError('이름은 필수입니다')
     }
-    assertLength(name, 50, '이름')
-    // `YYYY-MM-DD`만 받는다. 시각이 붙으면 길이가 달라진다
-    if (applied_on.length !== 10 || toKoreanDate(applied_on) !== applied_on) {
-        throw new DomainError('지원일은 2026-01-31 형식의 날짜여야 합니다')
-    }
-    if (applied_on > today) {
-        throw new DomainError('지원일은 오늘보다 뒤일 수 없습니다')
+    assertLength(name ?? '', 50, '이름')
+    if (applied_on !== undefined) {
+        // `YYYY-MM-DD`만 받는다. 시각이 붙으면 길이가 달라진다
+        if (applied_on.length !== 10 || toKoreanDate(applied_on) !== applied_on) {
+            throw new DomainError('지원일은 2026-01-31 형식의 날짜여야 합니다')
+        }
+        if (applied_on > today) {
+            throw new DomainError('지원일은 오늘보다 뒤일 수 없습니다')
+        }
     }
     if (email !== '' && !EMAIL_PATTERN.test(email)) {
         throw new DomainError('이메일 형식이 아닙니다')

@@ -475,3 +475,217 @@ describe('PUT /admin/applicants/stage', () => {
         expect(sheets()).toEqual(before)
     })
 })
+
+describe('PUT /admin/applicants, PUT /admin/applicants/memo', () => {
+    let adminId: number
+    let adminToken: string
+
+    const AT = '2026-12-01T10:00:00+09:00'
+    const CHANGED = { status: 400, data: { code: 'INVALID', message: '다른 사람이 먼저 바꿨습니다. 새로고침해 주세요' } }
+
+    beforeEach(() => {
+        const { cradle } = registerFakes(container)
+        insertPosting(cradle, { posting_id: 'P-1', status: '진행' })
+        insertPosting(cradle, { posting_id: 'P-2', status: '마감' })
+        insertPosting(cradle, { posting_id: 'P-9', deleted_at: '2026-12-20T00:00:00+09:00' })
+        ;({ account_id: adminId, token: adminToken } = login(1))
+        // 1번의 삭제된 행이 위에 있다
+        insert('1', { name: '삭제된행', deleted_at: '2026-12-19T00:00:00+09:00' })
+        // 링크, 지원일, 연봉이 규칙에 맞지 않는 지원자
+        insert('1', { name: '비밀이름', applied_on: '어제', resume_link: 'javascript:alert(1)', desired_salary: '협의' })
+        insert('2', { posting_id: 'P-2' })
+        insert('3', { posting_id: 'P-9' })
+        insert('4', { stage: '모름' })
+        insert('5', { deleted_at: '2026-12-19T00:00:00+09:00' })
+    })
+
+    function insert(applicant_id: string, values: Parameters<typeof insertApplicant>[1] = {}): void {
+        insertApplicant(container.cradle, {
+            applicant_id,
+            posting_id: 'P-1',
+            name: '지원자',
+            applied_on: '2026-12-01',
+            stage: '서류접수',
+            stage_changed_at: AT,
+            updated_at: AT,
+            ...values,
+        })
+    }
+
+    function login(roleId: number): { account_id: number, token: string } {
+        const { accountService, sessionService } = container.cradle
+        const employeeId = insertEmployee(container.cradle)
+        insertInvitation(container.cradle, 'P-1', employeeId)
+        const { account_id } = accountService.create({ employee_id: employeeId, email: `user${employeeId}@example.com`, role_id: roleId })
+        return { account_id, token: sessionService.create(account_id).accessToken }
+    }
+
+    const put = (url: string, data: unknown, token: string | undefined = adminToken) =>
+        serverApi({ method: 'PUT', url, token, data })
+
+    const update = (values: Record<string, unknown> = {}, token: string | undefined = adminToken) =>
+        put('/admin/applicants', { applicant_id: 1, updated_at: AT, ...values }, token)
+
+    const saveMemo = (values: Record<string, unknown> = {}, token: string | undefined = adminToken) =>
+        put('/admin/applicants/memo', { applicant_id: 1, updated_at: AT, memo: '비밀메모', ...values }, token)
+
+    const applicants = () => container.cradle.applicantSheet.read().rows.map(({ record }) => record)
+
+    const updatedAt = (response: { data?: unknown }) => (response.data as ApplicantResponse).updated_at!
+
+    it('유효한 행의 바뀐 열과 수정시각만 쓰고, 관리자 보드의 지원자를 돌려준다', () => {
+        const before = applicants()
+        const updateRow = vi.spyOn(container.cradle.applicantSheet, 'updateRow')
+        const info = vi.spyOn(container.cradle.logger, 'info')
+
+        const response = update({ name: ' 새비밀이름 ', email: 'a@example.com', career_summary: '첫 줄\r\n둘째 줄', memo: '무시' })
+
+        expect(response.status).toBe(200)
+        const at = applicants()[1].수정시각
+        const changes = { 이름: '새비밀이름', 이메일: 'a@example.com', 경력_요약: '첫 줄\n둘째 줄', 수정시각: at }
+        expect(at).not.toBe(AT)
+        expect(updateRow.mock.calls).toEqual([[3, changes]])
+        expect(applicants()).toEqual(before.map((row, index) => (index === 1 ? { ...row, ...changes } : row)))
+        expect(info.mock.calls).toEqual([['지원자 수정: 지원자 1번, 이름, 이메일, 경력_요약']])
+        const board = serverApi({ method: 'GET', url: '/postings/board', token: adminToken, params: { posting_id: 'P-1' } })
+        expect(response.data).toEqual((board.data as BoardResponse).applicants.find((item) => item.applicant_id === 1))
+        expect(container.cradle.stageHistorySheet.read().rows).toEqual([])
+        vi.restoreAllMocks()
+    })
+
+    it('메모를 고치면 메모, 메모_수정시각, 수정시각만 바뀌고, 빈 문자열이면 지운다', () => {
+        const before = applicants()[1]
+        const info = vi.spyOn(container.cradle.logger, 'info')
+
+        const saved = saveMemo()
+        const at = updatedAt(saved)
+        expect(applicants()[1]).toEqual({ ...before, 메모: '비밀메모', 메모_수정시각: at, 수정시각: at })
+
+        const cleared = saveMemo({ memo: '', updated_at: at })
+        const clearedAt = updatedAt(cleared)
+        expect(applicants()[1]).toEqual({ ...before, 메모_수정시각: clearedAt, 수정시각: clearedAt })
+        expect(info.mock.calls).toEqual([['지원자 수정: 지원자 1번, 메모'], ['지원자 수정: 지원자 1번, 메모']])
+        vi.restoreAllMocks()
+    })
+
+    it('빈 문자열이면 값을 지우고, 연봉을 바꾸면 그 항목만 로그에 적는다', () => {
+        const info = vi.spyOn(container.cradle.logger, 'info')
+
+        expect(update({ resume_link: '', desired_salary: '4500' }).status).toBe(200)
+
+        expect(applicants()[1]).toMatchObject({ 이력서_링크: '', 희망_연봉: '4500', 지원일: '어제' })
+        expect(info.mock.calls).toEqual([['지원자 수정: 지원자 1번, 이력서_링크, 희망_연봉']])
+        vi.restoreAllMocks()
+    })
+
+    it.each<[string, () => ReturnType<typeof update>]>([
+        ['보낸 항목 없음', () => update()],
+        ['앞뒤 공백만 다름', () => update({ name: '  비밀이름 ', email: ' ' })],
+        ['규칙에 맞지 않는 시트 값 그대로', () => update({ applied_on: '어제', resume_link: 'javascript:alert(1)', desired_salary: '협의' })],
+        ['같은 메모', () => saveMemo({ memo: '  ' })],
+    ])('%s이면 쓰지 않고 로그 없이 지금 지원자를 돌려준다', (_name, request) => {
+        const before = applicants()
+        const updateRow = vi.spyOn(container.cradle.applicantSheet, 'updateRow')
+        const info = vi.spyOn(container.cradle.logger, 'info')
+
+        const response = request()
+
+        expect(response).toMatchObject({ status: 200, data: { applicant_id: 1, updated_at: AT } })
+        expect(applicants()).toEqual(before)
+        expect(updateRow).not.toHaveBeenCalled()
+        expect(info).not.toHaveBeenCalled()
+        vi.restoreAllMocks()
+    })
+
+    it.each<[string, Record<string, unknown>]>([
+        ['이름 지우기', { name: ' ' }],
+        ['이름 51자', { name: '가'.repeat(51) }],
+        ['지원일 지우기', { applied_on: '' }],
+        ['미래 지원일', { applied_on: '2026-12-23' }],
+        ['이메일 형식', { email: 'a@example' }],
+        ['http 링크', { portfolio_link: 'http://example.com' }],
+        ['연봉 0', { desired_salary: '0' }],
+        ['= 경력', { career_summary: '=A1' }],
+        ['맞는 값과 틀린 값', { name: '새이름', desired_salary: '4,500' }],
+        ['문자열 아님', { name: 1 }],
+        ['null', { email: null }],
+        ['updated_at 없음', { updated_at: undefined, name: '새이름' }],
+        ['번호가 문자열', { applicant_id: '1', name: '새이름' }],
+        ['없는 지원자', { applicant_id: 99, name: '새이름' }],
+        ['삭제된 지원자', { applicant_id: 5, name: '새이름' }],
+        ['삭제된 공고', { applicant_id: 3, name: '새이름' }],
+        ['단계를 알 수 없음', { applicant_id: 4, name: '새이름' }],
+    ])('정보 수정에서 %s이면 400이고 시트가 그대로다', (_name, values) => {
+        const before = applicants()
+
+        expect(update(values).status).toBe(400)
+        expect(applicants()).toEqual(before)
+    })
+
+    it.each<[string, Record<string, unknown>]>([
+        ['201자', { memo: '가'.repeat(201) }],
+        ['두 줄', { memo: '첫 줄\n둘째 줄' }],
+        ['= 시작', { memo: '=A1' }],
+        ['메모 없음', { memo: undefined }],
+        ['updated_at 없음', { updated_at: undefined }],
+        ['단계를 알 수 없음', { applicant_id: 4 }],
+        ['삭제된 지원자', { applicant_id: 5 }],
+    ])('메모가 %s이면 400이고 시트가 그대로다', (_name, values) => {
+        const before = applicants()
+
+        expect(saveMemo(values).status).toBe(400)
+        expect(applicants()).toEqual(before)
+    })
+
+    it('updated_at이 시트와 다르면 400이고, 받은 updated_at으로는 이어서 저장할 수 있다', () => {
+        const first = updatedAt(saveMemo())
+        const before = applicants()
+        expect(update({ name: '새이름' })).toEqual(CHANGED)
+        expect(saveMemo({ memo: '다른메모' })).toEqual(CHANGED)
+        expect(applicants()).toEqual(before)
+
+        const second = update({ name: '새이름', updated_at: first })
+        expect(second.status).toBe(200)
+        expect(saveMemo({ memo: '다른메모', updated_at: updatedAt(second) }).status).toBe(200)
+    })
+
+    it('시트에 직접 적어 수정시각이 빈 지원자는 빈 문자열로 고친다', () => {
+        insert('6', { updated_at: '' })
+
+        expect(update({ applicant_id: 6, updated_at: '', name: '새이름' }).status).toBe(200)
+    })
+
+    it('마감 공고의 지원자도 고치고, 번호 칸이 잘못된 행이 있어도 막지 않는다', () => {
+        container.cradle.applicantSheet.append({ 지원자_id: '하나' })
+
+        expect(update({ applicant_id: 2, name: '새이름' }).status).toBe(200)
+        expect(saveMemo().status).toBe(200)
+    })
+
+    it('잠금을 기다리는 동안 다른 사람이 고치면 400이다', () => {
+        beforeNextLock(container.cradle.lock, () => { saveMemo() })
+
+        expect(update({ name: '새이름' })).toEqual(CHANGED)
+        expect(applicants()[1].이름).toBe('비밀이름')
+    })
+
+    it.each([2, 3])('권한 %i은 403이고 시트가 그대로다', (roleId) => {
+        const { token } = login(roleId)
+        const before = applicants()
+
+        expect(update({ name: '새이름' }, token).status).toBe(403)
+        expect(saveMemo({}, token).status).toBe(403)
+        expect(applicants()).toEqual(before)
+    })
+
+    it('로그인하지 않으면 401이고, 잠금을 기다리는 동안 차단된 관리자는 403이다', () => {
+        const before = applicants()
+
+        for (const url of ['/admin/applicants', '/admin/applicants/memo']) {
+            expect(serverApi({ method: 'PUT', url, data: { applicant_id: 1, updated_at: AT, memo: '메모' } }).status).toBe(401)
+        }
+        beforeNextLock(container.cradle.lock, () => writeStatus(container.cradle, adminId, '차단'))
+        expect(saveMemo()).toEqual(FORBIDDEN)
+        expect(applicants()).toEqual(before)
+    })
+})

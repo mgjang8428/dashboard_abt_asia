@@ -25,6 +25,24 @@ export interface MoveApplicantCommand {
     requester_id: number
 }
 
+/** 고치는 값만 담는다. 없는 값은 그대로 두고, 빈 문자열은 값을 지운다. */
+export interface UpdateApplicantCommand extends Partial<Omit<ApplicantProfile, 'memo'>> {
+    applicant_id: number
+    /** 화면이 받은 수정시각. 시트와 다르면 먼저 바뀐 것이다. */
+    updated_at: string
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
+}
+
+export interface UpdateApplicantMemoCommand {
+    applicant_id: number
+    /** 화면이 받은 수정시각. 시트와 다르면 먼저 바뀐 것이다. */
+    updated_at: string
+    memo: string
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
+}
+
 /** 지원자. 보는 사람에게 보내지 않는 값은 필드 자체가 없다. */
 export interface ApplicantResult {
     applicant_id: number
