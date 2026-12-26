@@ -26,7 +26,7 @@ describe('invitationService', () => {
         const { cradle } = createTestContainer()
         const employeeId = insertEmployee(cradle)
         insertInvitation(cradle, 'P-2', employeeId)
-        const query = { is_admin: false, role_id: 4, employee_id: employeeId, posting_ids: ['P-1', 'P-2'] }
+        const query = { is_admin: false, role_id: 3, employee_id: employeeId, posting_ids: ['P-1', 'P-2'] }
 
         expect(cradle.invitationService.findViewScopes(query)).toEqual(['NONE', 'WITHOUT_SALARY'])
 

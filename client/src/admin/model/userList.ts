@@ -3,7 +3,7 @@ import type { AccountStatus, User, UserType } from './userApi.ts'
 /** 관리자 권한의 번호. */
 export const ADMIN_ROLE_ID = 1
 /** 일반 권한의 번호. 등록할 때 처음 골라 두는 값이다. */
-export const GENERAL_ROLE_ID = 4
+export const GENERAL_ROLE_ID = 3
 
 export interface UserFilter {
   type: UserType

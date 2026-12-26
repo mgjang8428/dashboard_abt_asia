@@ -4,7 +4,7 @@ import { ACCOUNT_HEADERS, AccountMapper } from '../../../../../src/domain/accoun
 describe('accountMapper', () => {
     const mapper = new AccountMapper()
     const record = {
-        계정_id: '3', 직원_id: '5', 이메일: 'a@example.com', sub: 'google-sub-1', 상태: '활성', 권한_id: '4',
+        계정_id: '3', 직원_id: '5', 이메일: 'a@example.com', sub: 'google-sub-1', 상태: '활성', 권한_id: '3',
         등록시각: '2026-12-22T10:00:00+09:00', 수정시각: '2026-12-22T10:01:00+09:00', 삭제시각: '2026-12-22T10:02:00+09:00',
     }
 
@@ -12,7 +12,7 @@ describe('accountMapper', () => {
         const account = mapper.toEntity(record)
 
         expect({ ...account }).toEqual({
-            account_id: 3, employee_id: 5, email: 'a@example.com', sub: 'google-sub-1', status: 'ACTIVE', role_id: 4,
+            account_id: 3, employee_id: 5, email: 'a@example.com', sub: 'google-sub-1', status: 'ACTIVE', role_id: 3,
             created_at: '2026-12-22T10:00:00+09:00', updated_at: '2026-12-22T10:01:00+09:00', deleted_at: '2026-12-22T10:02:00+09:00',
         })
         expect(mapper.toRecord(account)).toEqual(record)

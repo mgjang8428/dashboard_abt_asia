@@ -40,7 +40,7 @@ describe('userApi', () => {
   const profile = { name: '김외부', email: 'guest@example.com', corporation: '', team: '', part: '' }
 
   it.each([
-    ['등록', 'POST', () => createUser({ ...profile, role_id: 4 }), { ...profile, role_id: 4 }],
+    ['등록', 'POST', () => createUser({ ...profile, role_id: 3 }), { ...profile, role_id: 3 }],
     ['수정', 'PUT', () => updateUser({ ...profile, account_id: 2 }), { ...profile, account_id: 2 }],
   ])('임의 사용자를 %s하고 그 사용자를 받는다', async (_name, method, send, body) => {
     vi.mocked(callServer).mockResolvedValue({ status: 200, data: { account_id: 2 } })

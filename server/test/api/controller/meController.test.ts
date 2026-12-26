@@ -11,7 +11,7 @@ describe('meController', () => {
         const { accountService, sessionService } = registerFakes(container).cradle
         createEmployee('제인')
         employeeId = createEmployee('프레드')
-        const { account_id } = accountService.create({ employee_id: employeeId, email: 'fred@example.com', role_id: 4 })
+        const { account_id } = accountService.create({ employee_id: employeeId, email: 'fred@example.com', role_id: 3 })
         token = sessionService.create(account_id).accessToken
     })
 
@@ -39,6 +39,7 @@ describe('meController', () => {
                 is_admin: false,
                 role_name: '일반',
                 employee: { name: '프레드', corporation: '법인', team: '팀', part: '파트' },
+                menus: ['recruit'],
             },
         })
     })
@@ -47,7 +48,7 @@ describe('meController', () => {
         container.cradle.employeeService.softDelete(employeeId)
 
         expect(serverApi({ method: 'GET', url: '/me', token }))
-            .toEqual({ status: 200, data: { email: 'fred@example.com', is_admin: false, role_name: '일반', employee: null } })
+            .toEqual({ status: 200, data: { email: 'fred@example.com', is_admin: false, role_name: '일반', employee: null, menus: ['recruit'] } })
     })
 
     it('관리자면 is_admin이 true다', () => {
@@ -59,7 +60,7 @@ describe('meController', () => {
     })
 
     it('권한 탭에 없는 권한이면 role_name이 null이다', () => {
-        deleteRole(container.cradle, 4)
+        deleteRole(container.cradle, 3)
 
         expect(serverApi({ method: 'GET', url: '/me', token })).toMatchObject({ status: 200, data: { role_name: null } })
     })

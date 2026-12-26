@@ -187,7 +187,7 @@ npm test        # 테스트 (Vitest)
 | `src/main.ts` | GAS 진입점 (`doGet`, `serverApi`). API를 추가할 때 수정하지 않음 |
 | `src/config/container.ts` | Awilix 컨테이너. mapper, repository, service를 등록하고 연결 |
 | `src/config/filterConfig.ts` | 모든 API에 적용할 필터 목록과 순서 |
-| `src/config/securityConfig.ts` | 로그인 없이 열어 둘 API 목록, 로그인이 필요한 API에 적용할 필터 |
+| `src/config/securityConfig.ts` | 로그인 없이 열어 둘 API 목록, API와 메뉴의 연결, 로그인이 필요한 API에 적용할 필터 |
 | `src/api/filter/` | API 요청의 앞단·뒷단 공통 처리. `filterChain.ts`가 필터를 순서대로 실행하고, 필터는 역할별 폴더에 둠 (`auth/` 인증) |
 | `src/api/advice/` | 필터와 controller에서 난 에러를 응답으로 변환 |
 | `src/api/route/` | 경로와 controller 연결 |
@@ -264,7 +264,7 @@ npm test        # 테스트 (Vitest)
    }
    ```
 
-   등록한 API는 기본적으로 로그인이 필요합니다. 로그인 없이 열어 둘 API만 `config/securityConfig.ts`의 `anonymousRoutes`에도 적습니다. 로그인한 계정은 controller의 두 번째 인자인 `context.account`에 들어 있습니다.
+   등록한 API는 기본적으로 로그인이 필요합니다. 로그인 없이 열어 둘 API만 `config/securityConfig.ts`의 `anonymousRoutes`에도 적습니다. `/admin/` 밖의 API는 같은 파일의 `menuRoutes`(메뉴에 속함)나 `openRoutes`(메뉴와 상관없음)에도 적습니다. 적지 않으면 관리자만 쓸 수 있으므로, 관리자가 아닌 계정으로도 확인합니다. 로그인한 계정은 controller의 두 번째 인자인 `context.account`에 들어 있습니다.
 
 에러는 controller에서 응답으로 만들지 않고 던집니다. `DomainError`는 400, `UnauthenticatedError`는 401, `ForbiddenError`는 403, `NotFoundError`는 404, 그 외는 500으로 바뀌고, 응답 `data`는 항상 `{ code, message }`입니다.
 
@@ -302,7 +302,7 @@ server는 정제 데이터 스프레드시트를 읽고 씁니다. 탭과 헤더
 
    `동기화_로그`도 헤더만 넣고 `sequences`에는 넣지 않습니다. 두 탭을 쓰는 방법은 [직원 데이터 동기화](#직원-데이터-동기화)에 있습니다.
 
-   `권한`에는 `1` 관리자, `2` C레벨, `4` 일반을 한 행씩 넣습니다. `3`은 쓰지 않습니다. 면접관은 권한이 아니라 공고마다 초대(`면접관_초대`)로 정합니다. `권한_id`가 `1`인 계정이 관리자이고, 관리자만 관리자 API(`/admin/`)를 쓸 수 있습니다.
+   `권한`에는 `1` 관리자, `2` C레벨, `3` 일반을 한 행씩 넣습니다. 면접관은 권한이 아니라 공고마다 초대(`면접관_초대`)로 정합니다. `권한_id`가 `1`인 계정이 관리자이고, 관리자만 관리자 API(`/admin/`)를 쓸 수 있습니다.
 
    `공고`는 지금은 앱이 읽기만 하므로 `sequences`에 넣지 않고, 행은 시트에 직접 적습니다. `면접관_초대`는 채용 공고 화면에서 초대하면 한 행이 생기고, 취소하면 `삭제시각`이 적힙니다. `지원자`는 화면에서 등록하고, 이때 `단계_이력`에도 한 행이 생깁니다. `단계_이력`은 직접 적지 않습니다.
 

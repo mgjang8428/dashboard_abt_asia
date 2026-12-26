@@ -30,7 +30,7 @@
 
 ### 하지 않는 것
 
-- 권한 4단계와 권한별 제한 (별도 명세)
+- 권한별 메뉴 접근 제한 ([0009](0009_menu-access.md))
 - 관리자의 계정 추가 화면 (그 전까지는 시트에 직접 추가)
 - Google 계정이 아닌 로그인(비밀번호, 인증번호 등)
 - 접속 기록 저장, 모든 기기에서 로그아웃
@@ -142,22 +142,26 @@ RefreshToken은 `<세션 키>.<비밀 값>` 형태다. 세션 키는 로그인�
 | POST | `/auth/login` | anonymous | `data: { code }` | `{ accessToken, refreshToken }` | 400, 401, 403 |
 | POST | `/auth/refresh` | anonymous | `data: { refreshToken }` | `{ accessToken, refreshToken }` | 400, 401 |
 | POST | `/auth/logout` | secure | 없음 | `null` | 401 |
-| GET | `/me` | secure | 없음 | `{ email, is_admin, role_name, employee }` | 401 |
+| GET | `/me` | secure | 없음 | `{ email, is_admin, role_name, employee, menus }` | 401 |
 
 - `ApiRequest`에 AccessToken을 담는 `token?: string`을 추가한다. client와 server의 타입을 함께 고친다.
 - `employee`는 직원 정보가 삭제됐으면 `null`이고, 있으면 `{ name, corporation, team, part }`이다. 번호와 `sub`는 보내지 않는다.
 - `role_name`은 `권한` 탭의 권한명이다. 탭에 없거나 삭제된 권한이면 `null`이다.
+- `menus`는 볼 수 있는 메뉴의 배열이다(예: `["recruit"]`). 화면에 보여줄 때만 쓰고, 접근은 server의 메뉴 필터가 막는다([0009](0009_menu-access.md)).
 
 ### 필터 체인
 
 ```
-serverApi → 공통 필터 → 라우트 찾기(404) → 인증 필터(secure만, 401) → controller
-           └────────── 어디서든 에러가 나면 advice가 에러 응답으로 변환 ──────────┘
+serverApi → 공통 필터 → 라우트 찾기(404) → secure 필터(secure만) → controller
+           └──────── 어디서든 에러가 나면 advice가 에러 응답으로 변환 ────────┘
+
+secure 필터: 인증 필터(401) → 관리자 필터(403) → 메뉴 필터(403)
 ```
 
 - advice: 필터와 controller에서 난 에러를 아래 형식으로 바꾼다. 에러 응답은 여기서만 만든다.
 - 라우트는 기본이 secure이고, anonymous로 열 API만 `config/securityConfig.ts`에 적는다. 공통 필터는 아직 없다.
 - 인증 필터: 토큰으로 계정을 찾아 `context.account`에 담는다. controller는 이 값을 쓴다.
+- 메뉴 필터: 꺼진 메뉴의 API와 메뉴에 연결하지 않은 API는 관리자가 아니면 403이다. `/admin/` 밖에 새 API를 만들면 `config/securityConfig.ts`의 `menuRoutes`나 `openRoutes`에 적는다([0009](0009_menu-access.md)).
 
 ### 에러 응답
 
@@ -169,7 +173,7 @@ serverApi → 공통 필터 → 라우트 찾기(404) → 인증 필터(secure�
 |---|---|---|---|
 | 400 | `INVALID` | 요청 값이 잘못됨, `DomainError` | 에러 메시지 그대로 |
 | 401 | `UNAUTHENTICATED` | 토큰 없음·만료, 삭제·차단된 계정의 토큰, `code` 교환 실패, 갱신 거부 | 다시 로그인해 주세요 |
-| 403 | `FORBIDDEN` | 계정 확인 규칙에서 거부됨 | 등록되지 않은 계정입니다: (메일) / 차단된 계정입니다: (메일) |
+| 403 | `FORBIDDEN` | 계정 확인 규칙에서 거부됨, 꺼진 메뉴의 API | 등록되지 않은 계정입니다: (메일) / 차단된 계정입니다: (메일) / 이 메뉴를 볼 권한이 없습니다 |
 | 404 | `NOT_FOUND` | 없는 라우트 | 없는 API입니다: (method url) |
 | 500 | `INTERNAL` | 그 외 모든 에러 | 서버 오류가 발생했습니다 |
 
@@ -275,3 +279,4 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
 | 2026-12-24 | 첫 로그인의 `sub`를 저장하기 직전에 메일과 상태를 다시 확인 | 관리자의 메일 변경과 겹치면 예전 메일의 사람이 새 메일의 계정에 연결되던 문제 (사용자 승인) |
 | 2026-12-24 | `GET /me`에 `role_name` 추가, 머리글의 이름 오른쪽에 권한 이름 표시 | 사용자 요청 |
 | 2026-12-24 | 테스트 사용자를 등록하지 않아도 된다고 정정 | feature 웹앱에서 등록하지 않은 계정도 Google 화면을 통과하는 것을 확인 |
+| 2026-12-26 | `GET /me`에 `menus`, 필터 체인에 메뉴 필터 추가 | [0009](0009_menu-access.md) 권한별 메뉴 접근 제한 (사용자 승인) |

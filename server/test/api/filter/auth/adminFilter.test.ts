@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../../../src/api/route/index.ts'
 import type { ApiRequest, ApiResponse, Handler } from '../../../../src/api/types.ts'
 import { container } from '../../../../src/config/container.ts'
-import { anonymousRoutes } from '../../../../src/config/securityConfig.ts'
+import { anonymousRoutes, openRoutes } from '../../../../src/config/securityConfig.ts'
 import { serverApi } from '../../../../src/main.ts'
 import { registerFakes, savedLogs } from '../../../support/fakes.ts'
 
@@ -14,11 +14,13 @@ describe('adminFilter', () => {
         registerFakes(container)
         routes['GET /admin/test'] = controller
         routes['GET /test'] = controller
+        openRoutes.push('GET /test')
     })
 
     afterEach(() => {
         delete routes['GET /admin/test']
         delete routes['GET /test']
+        openRoutes.splice(openRoutes.indexOf('GET /test'), 1)
     })
 
     function login(roleId: number): string {
@@ -52,12 +54,12 @@ describe('adminFilter', () => {
     })
 
     it('url을 문자열이 아닌 값으로 보내도 막는다', () => {
-        expect(call(['/admin/test'], login(4)).status).toBe(403)
+        expect(call(['/admin/test'], login(3)).status).toBe(403)
         expect(controller).not.toHaveBeenCalled()
     })
 
     it('관리자 API가 아니면 관리자가 아니어도 쓸 수 있다', () => {
-        expect(call('/test', login(4)).status).toBe(200)
+        expect(call('/test', login(3)).status).toBe(200)
     })
 
     it('관리자 API는 로그인 없이 쓸 수 있는 목록에 없다', () => {
@@ -70,7 +72,7 @@ describe('adminFilter', () => {
         call('/admin/test')
         expect(savedLogs(container.cradle)).toEqual([])
 
-        call('/admin/test', login(4))
+        call('/admin/test', login(3))
         expect(savedLogs(container.cradle)).toEqual([['WARN', '관리자 API 접근 거부']])
         warn.mockRestore()
     })

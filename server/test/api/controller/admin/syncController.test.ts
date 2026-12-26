@@ -47,7 +47,7 @@ describe('syncController', () => {
     }
 
     const createCustomUser = (email: string) => cradle.accountService.createCustomUser({
-        name: '외부', email, role_id: 4, corporation: '', team: '', part: '', requester_id: adminId,
+        name: '외부', email, role_id: 3, corporation: '', team: '', part: '', requester_id: adminId,
     })
     const send = (method: ApiRequest['method'], url: string, extra: Partial<ApiRequest> = {}) => serverApi({ method, url, token, ...extra })
     const start = () => send('POST', '/admin/syncs', { data: { sync: 'employee' } })
@@ -157,7 +157,7 @@ describe('syncController', () => {
             // 필터를 지난 뒤, RAW를 읽는 동안 권한을 잃는다
             vi.spyOn(raw, 'read').mockImplementationOnce((tab, headers) => {
                 const [account] = rows('accountSheet')
-                cradle.accountSheet.update('계정_id', { ...account, 권한_id: '4' })
+                cradle.accountSheet.update('계정_id', { ...account, 권한_id: '3' })
                 before[1] = rows('accountSheet')
                 return read(tab, headers)
             })
@@ -444,7 +444,7 @@ describe('syncController', () => {
                 expect(rows('syncRunSheet')).toEqual([])
             })
 
-        const loginAsUser = () => cradle.sessionService.create(createAccount(cradle, 'user@example.com', 4).account_id).accessToken
+        const loginAsUser = () => cradle.sessionService.create(createAccount(cradle, 'user@example.com', 3).account_id).accessToken
     })
 
     describe('현황', () => {
@@ -631,10 +631,10 @@ describe('syncController', () => {
         const loginAs = (accountId: number) => cradle.sessionService.create(accountId)
 
         /** 동기화한 직원의 계정을 활성으로 바꾸고 계정 번호를 반환한다. */
-        function activate(email: string, roleId = 4): number {
+        function activate(email: string, roleId = 3): number {
             const accountId = Number(accountOf(email).계정_id)
             cradle.accountService.changeStatus({ account_id: accountId, status: 'ACTIVE', requester_id: adminId })
-            if (roleId !== 4) {
+            if (roleId !== 3) {
                 cradle.accountService.changeRole({ account_id: accountId, role_id: roleId, requester_id: adminId })
             }
             return accountId
@@ -695,7 +695,7 @@ describe('syncController', () => {
 
             expect(rows('employeeSheet').map((record) => record.직원_id)).toEqual(['1', '2', '3'])
             const created = rows('accountSheet').slice(1)
-            expect(created).toMatchObject([{ 상태: '차단', 권한_id: '4', sub: '' }, { 상태: '차단', 권한_id: '4', sub: '' }])
+            expect(created).toMatchObject([{ 상태: '차단', 권한_id: '3', sub: '' }, { 상태: '차단', 권한_id: '3', sub: '' }])
             expect(created.map((record) => Number(record.계정_id))).toEqual([Math.max(...deletedIds) + 1, Math.max(...deletedIds) + 2])
         })
 
@@ -880,7 +880,7 @@ describe('syncController', () => {
             let before: SheetRecord[][] = []
             beforeNextLock(cradle.lock, () => {
                 const [account] = rows('accountSheet')
-                cradle.accountSheet.update('계정_id', { ...account, 권한_id: '4' })
+                cradle.accountSheet.update('계정_id', { ...account, 권한_id: '3' })
                 before = data()
             })
 
@@ -979,7 +979,7 @@ describe('syncController', () => {
                 expect([employeeId('1'), employeeId('2')]).toEqual(oldIds)
                 for (const id of oldIds) {
                     expect(cradle.invitationService.findViewScopes({
-                        is_admin: false, role_id: 4, employee_id: id, posting_ids: ['예전1', '예전2'],
+                        is_admin: false, role_id: 3, employee_id: id, posting_ids: ['예전1', '예전2'],
                     })).toEqual(['NONE', 'NONE'])
                 }
                 expect(cradle.invitationService.findRecentParticipantIds()).toEqual([])

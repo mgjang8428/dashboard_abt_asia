@@ -65,7 +65,7 @@ describe('logController', () => {
         expect(cradle.logSheet.read().rows).toHaveLength(1)
     })
 
-    it.each([['관리자가 아니면', () => login(4), 403], ['로그인하지 않으면', () => '', 401]])('%s 보거나 지울 수 없다', (_name, getToken, status) => {
+    it.each([['관리자가 아니면', () => login(3), 403], ['로그인하지 않으면', () => '', 401]])('%s 보거나 지울 수 없다', (_name, getToken, status) => {
         token = getToken()
         const before = cradle.logSheet.read().rows
         expect(send('GET', '/admin/logs/dates').status).toBe(status)

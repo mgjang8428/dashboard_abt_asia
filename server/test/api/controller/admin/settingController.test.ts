@@ -32,7 +32,7 @@ describe('settingController', () => {
         expect(cradle.settingService.find()).toEqual(initial)
     })
 
-    it.each([['관리자가 아니면', () => login(4), 403], ['로그인하지 않으면', () => '', 401]])('%s 보거나 바꿀 수 없다', (_name, getToken, status) => {
+    it.each([['관리자가 아니면', () => login(3), 403], ['로그인하지 않으면', () => '', 401]])('%s 보거나 바꿀 수 없다', (_name, getToken, status) => {
         token = getToken()
         expect(send('GET').status).toBe(status)
         expect(send('PUT', { log_debug: true, log_info: false }).status).toBe(status)

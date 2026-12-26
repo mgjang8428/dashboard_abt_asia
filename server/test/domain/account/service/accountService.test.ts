@@ -42,7 +42,7 @@ describe('accountService', () => {
                 email: 'fred@example.com',
                 sub: '',
                 status: 'ACTIVE',
-                role_id: 4,
+                role_id: 3,
                 is_admin: false,
                 created_at: '2026-12-22T10:00:00+09:00',
                 updated_at: '2026-12-22T10:00:00+09:00',
@@ -108,7 +108,7 @@ describe('accountService', () => {
     describe('시트에 대문자가 섞인 메일이 직접 입력된 계정', () => {
         beforeEach(() => {
             sheet.insert(ACCOUNT_COLUMNS.account_id, {
-                계정_id: '', 직원_id: String(newEmployee()), 이메일: 'Fred@Example.com', sub: '', 상태: '활성', 권한_id: '4',
+                계정_id: '', 직원_id: String(newEmployee()), 이메일: 'Fred@Example.com', sub: '', 상태: '활성', 권한_id: '3',
                 등록시각: '', 수정시각: '', 삭제시각: '',
             })
         })
@@ -128,17 +128,17 @@ describe('accountService', () => {
             const employee_id = newEmployee()
             employeeService.softDelete(employee_id)
 
-            expect(() => service.create({ employee_id: 99, email: 'a@example.com', role_id: 4 })).toThrow('연결할 직원이 없습니다: 99')
-            expect(() => service.create({ employee_id, email: 'a@example.com', role_id: 4 })).toThrow(`연결할 직원이 없습니다: ${employee_id}`)
+            expect(() => service.create({ employee_id: 99, email: 'a@example.com', role_id: 3 })).toThrow('연결할 직원이 없습니다: 99')
+            expect(() => service.create({ employee_id, email: 'a@example.com', role_id: 3 })).toThrow(`연결할 직원이 없습니다: ${employee_id}`)
             expect(rows()).toHaveLength(0)
         })
 
         it('직원 한 명에 계정은 하나만 만들 수 있고, 삭제하면 다시 만들 수 있다', () => {
             const { account_id, employee_id } = create('a@example.com')
 
-            expect(() => service.create({ employee_id, email: 'b@example.com', role_id: 4 })).toThrow('이미 계정이 있는 직원입니다: 1')
+            expect(() => service.create({ employee_id, email: 'b@example.com', role_id: 3 })).toThrow('이미 계정이 있는 직원입니다: 1')
             service.softDelete(account_id)
-            expect(service.create({ employee_id, email: 'b@example.com', role_id: 4 }).account_id).toBe(2)
+            expect(service.create({ employee_id, email: 'b@example.com', role_id: 3 }).account_id).toBe(2)
             expect(() => service.restore(account_id)).toThrow('이미 계정이 있는 직원입니다: 1')
         })
 
@@ -279,7 +279,7 @@ describe('accountService', () => {
             const cradle = createTestContainer().cradle
             const { accountService, employeeSheet } = cradle
             const admin = createAccount(cradle, 'admin@example.com', 1).account_id
-            const user = accountService.createCustomUser({ ...profile, role_id: 4, requester_id: admin })
+            const user = accountService.createCustomUser({ ...profile, role_id: 3, requester_id: admin })
             const record = () => employeeSheet.read().rows
                 .find((row) => row.record.직원_id === String(user.employee.employee_id))!.record
 
@@ -307,7 +307,7 @@ describe('accountService', () => {
             cradle = createTestContainer().cradle
             users = cradle.accountService
             adminId = createAccount(cradle, 'admin@example.com', 1).account_id
-            userId = users.createCustomUser({ ...profile, role_id: 4, requester_id: adminId }).account.account_id
+            userId = users.createCustomUser({ ...profile, role_id: 3, requester_id: adminId }).account.account_id
         })
 
         const update = (change: Partial<typeof profile>) =>
@@ -350,7 +350,7 @@ describe('accountService', () => {
 
             update({ name: ' 새사람 ', email: 'NEW@example.com' })
             users.changeStatus({ account_id: userId, status: 'ACTIVE', requester_id: adminId })
-            users.changeRole({ account_id: userId, role_id: 4, requester_id: adminId })
+            users.changeRole({ account_id: userId, role_id: 3, requester_id: adminId })
 
             expect(takeLogs(cradle)).toEqual([])
         })
@@ -360,7 +360,7 @@ describe('accountService', () => {
             vi.spyOn(cradle.accountSheet, 'insert').mockImplementation(() => { throw new Error('저장 실패') })
             cradle.logger.take()
 
-            expect(() => users.createCustomUser({ ...profile, email: 'x@example.com', role_id: 4, requester_id: adminId })).toThrow('저장 실패')
+            expect(() => users.createCustomUser({ ...profile, email: 'x@example.com', role_id: 3, requester_id: adminId })).toThrow('저장 실패')
             // 직원 탭은 저장되고 계정 탭 저장만 실패한다
             expect(() => update({ name: '다른이름', email: 'other@example.com' })).toThrow('저장 실패')
             expect(() => users.changeStatus({ account_id: userId, status: 'BLOCKED', requester_id: adminId })).toThrow('저장 실패')

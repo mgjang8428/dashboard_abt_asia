@@ -30,7 +30,7 @@
 
 ### 하지 않는 것
 
-- 권한 관리 화면(권한별로 할 수 있는 일 바꾸기 등). 별도 명세로 만든다
+- 권한별로 볼 수 있는 메뉴 바꾸기. [0009](0009_menu-access.md)에서 만든다
 - C레벨, 일반에 따라 달라지는 화면과 API. 그 기능(공고, 지원자)을 만들 때 정한다
 - 직원 등록과 직원 정보 수정. 직원은 RAW 동기화(0003)로만 추가하고 바꾼다
 - 직원 삭제. RAW에 있으면 다음 동기화 때 되살아나므로, 접근을 막을 때는 차단한다
@@ -117,7 +117,7 @@ domain/account/   사용자 목록, 임의 사용자 등록·수정·삭제, 상
 | DELETE | `/admin/users` | `account_id` | `null` | 400 |
 | PUT | `/admin/users/status` | `{ account_id, status }` | 바뀐 사용자 한 명 | 400 |
 | PUT | `/admin/users/role` | `{ account_id, role_id }` | 바뀐 사용자 한 명 | 400 |
-| GET | `/me` | | 기존 값에 `is_admin` 추가 (`true` / `false`), `role_name` 추가 (권한 이름) | |
+| GET | `/me` | | 기존 값에 `is_admin` 추가 (`true` / `false`), `role_name` 추가 (권한 이름), `menus` 추가 (볼 수 있는 메뉴, 0009) | |
 
 - 사용자 한 명: `{ account_id, type, employee_no, name, corporation, team, part, email, role_id, status, has_logged_in, is_me, created_at }`
   - `type`: `EMPLOYEE`(직원) / `CUSTOM`(임의 사용자)
@@ -203,3 +203,4 @@ feature 웹앱에서 직접 확인
 | 2026-12-24 | **관리** 버튼을 이름 왼쪽으로 옮기고, 이름 오른쪽에 권한 이름 표시 | 사용자 요청 |
 | 2026-12-25 | 0003에서 추가할 내용을 적음(구현 전): 응답의 `sync_warning`, `GET /admin/users/deleted`, 직원 목록의 경고 아이콘, **삭제된 직원** 탭 | 0003 직원 데이터 수동 동기화 (사용자 승인) |
 | 2026-12-26 | 권한을 나열한 문장에서 면접관을 뺌. 이 명세의 동작은 바뀌지 않음 | [fix 0001](../fixes/0001_remove-interviewer-role.md) (사용자 승인) |
+| 2026-12-26 | `GET /me`의 `menus`와 0009 링크를 적음. 사용자 관리의 동작은 바뀌지 않음 | [0009](0009_menu-access.md) (사용자 승인) |

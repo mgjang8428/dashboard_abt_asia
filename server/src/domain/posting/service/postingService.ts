@@ -35,7 +35,7 @@ export class PostingService {
         return posting && toPostingResult(posting)
     }
 
-    /** 삭제되지 않은 공고의 본문을 읽는다. 로그인한 사람은 모두 볼 수 있다. */
+    /** 삭제되지 않은 공고의 본문을 읽는다. 채용 공고 메뉴를 볼 수 있는 사람은 모두 볼 수 있다. 메뉴 확인은 필터가 한다. */
     findBody(postingId: string): string {
         const row = this.postingRepository.findRowById(postingId)
         if (!row) {

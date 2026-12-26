@@ -7,6 +7,8 @@ export interface Me {
   is_admin: boolean
   /** 권한의 이름. 권한 탭에 없으면 null. */
   role_name: string | null
+  /** 볼 수 있는 메뉴. 화면에 보여줄 때만 쓴다. */
+  menus: string[]
   /** 직원 정보가 삭제됐으면 null. */
   employee: {
     name: string

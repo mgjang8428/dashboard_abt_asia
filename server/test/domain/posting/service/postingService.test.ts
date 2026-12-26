@@ -3,9 +3,9 @@ import { createTestContainer, insertEmployee, insertInvitation, insertPosting } 
 
 describe('postingService', () => {
     it.each([
-        [3, [['P-4', 'NONE'], ['P-3', 'NONE'], ['P-2', 'NONE'], ['P-1', 'NONE']]],
+        [4, [['P-4', 'NONE'], ['P-3', 'NONE'], ['P-2', 'NONE'], ['P-1', 'NONE']]],
         [2, [['P-4', 'NONE'], ['P-3', 'NONE'], ['P-2', 'WITH_SALARY'], ['P-1', 'WITH_SALARY']]],
-        [4, [['P-4', 'NONE'], ['P-3', 'NONE'], ['P-2', 'WITHOUT_SALARY'], ['P-1', 'WITHOUT_SALARY']]],
+        [3, [['P-4', 'NONE'], ['P-3', 'NONE'], ['P-2', 'WITHOUT_SALARY'], ['P-1', 'WITHOUT_SALARY']]],
     ])('권한 %i의 목록을 등록시각 최신순으로 돌려주고, 초대와 상관없이 모든 공고를 담는다', (roleId, expected) => {
         const { cradle } = createTestContainer()
         const employeeId = insertEmployee(cradle)

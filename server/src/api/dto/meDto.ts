@@ -1,6 +1,7 @@
 import type { AccountResult } from '../../domain/account/dto/accountDto.ts'
 import type { EmployeeResult } from '../../domain/employee/dto/employeeDto.ts'
 import type { RoleResult } from '../../domain/role/dto/roleDto.ts'
+import type { Menu } from '../../domain/setting/entity/menuAccess.ts'
 
 export interface MeResponse {
     email: string
@@ -14,10 +15,12 @@ export interface MeResponse {
         team: string
         part: string
     } | null
+    /** 볼 수 있는 메뉴. 화면에 보여줄 때만 쓴다. */
+    menus: Menu[]
 }
 
 /** 화면에 필요한 값만 담는다. 번호, sub, 사번은 보내지 않는다. */
-export function toMeResponse(account: AccountResult, employee: EmployeeResult | null, role: RoleResult | null): MeResponse {
+export function toMeResponse(account: AccountResult, employee: EmployeeResult | null, role: RoleResult | null, menus: Menu[]): MeResponse {
     return {
         email: account.email,
         is_admin: account.is_admin,
@@ -28,5 +31,6 @@ export function toMeResponse(account: AccountResult, employee: EmployeeResult | 
             team: employee.team,
             part: employee.part,
         },
+        menus,
     }
 }

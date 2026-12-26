@@ -1,12 +1,12 @@
 import AdminPage from '../../admin/view/AdminPage.tsx'
 import logo from '../../images/logo.avif'
 import RecruitPage from '../../recruit/view/RecruitPage.tsx'
-import { MAIN_TABS, useMainPage } from '../viewmodel/useMainPage.ts'
+import { useMainPage } from '../viewmodel/useMainPage.ts'
 import DashboardPage from './DashboardPage.tsx'
 
-/** 로그인하면 보이는 화면. 위쪽 탭으로 내용을 바꾸고, 처음에는 채용 공고가 열린다. */
+/** 로그인하면 보이는 화면. 위쪽 탭으로 내용을 바꾸고, 처음에는 볼 수 있는 첫 메뉴가 열린다. */
 function MainPage() {
-  const { me, logout, page, openPage, goHome, openAdmin } = useMainPage()
+  const { me, logout, tabs, page, openPage, goHome, openAdmin } = useMainPage()
 
   return (
     <>
@@ -50,22 +50,29 @@ function MainPage() {
           </button>
         </div>
       </header>
-      <nav aria-label="화면" className="flex flex-wrap gap-1 border-b border-gray-200 bg-white px-6 py-2">
-        {MAIN_TABS.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => openPage(key)}
-            aria-current={page === key ? 'page' : undefined}
-            className="bg-transparent px-3 text-gray-700 hover:bg-gray-100 aria-[current=page]:bg-blue-50 aria-[current=page]:font-semibold aria-[current=page]:text-blue-700"
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      {tabs.length > 0 && (
+        <nav aria-label="화면" className="flex flex-wrap gap-1 border-b border-gray-200 bg-white px-6 py-2">
+          {tabs.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => openPage(key)}
+              aria-current={page === key ? 'page' : undefined}
+              className="bg-transparent px-3 text-gray-700 hover:bg-gray-100 aria-[current=page]:bg-blue-50 aria-[current=page]:font-semibold aria-[current=page]:text-blue-700"
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       {page === 'recruit' && <RecruitPage />}
       {page === 'dashboard' && <DashboardPage />}
       {page === 'admin' && me?.is_admin && <AdminPage />}
+      {page === null && (
+        <main className="p-6">
+          <p className="text-sm text-gray-500">볼 수 있는 메뉴가 없습니다. 담당자에게 문의해 주세요</p>
+        </main>
+      )}
     </>
   )
 }

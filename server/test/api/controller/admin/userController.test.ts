@@ -5,7 +5,7 @@ import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import { container, type Cradle } from '../../../../src/config/container.ts'
 import { SystemSetting } from '../../../../src/domain/setting/entity/systemSetting.ts'
 import { serverApi } from '../../../../src/main.ts'
-import { beforeNextLock, registerFakes, watchLock, type FakeLock } from '../../../support/fakes.ts'
+import { insertDeletedRole, beforeNextLock, registerFakes, watchLock, type FakeLock } from '../../../support/fakes.ts'
 
 describe('userController', () => {
     let cradle: Cradle
@@ -18,7 +18,7 @@ describe('userController', () => {
         token = login(adminId)
     })
 
-    function createUser(name: string, { employeeNo = '', roleId = 4 } = {}): number {
+    function createUser(name: string, { employeeNo = '', roleId = 3 } = {}): number {
         const { employee_id } = cradle.employeeService.create({
             employee_no: employeeNo, name, corporation: '법인', team: '팀', part: '파트', joined_on: '2026-01-02',
             english_nickname: '닉네임', position: '직책', job: '직무', category: '구분',
@@ -43,17 +43,18 @@ describe('userController', () => {
             const accountId = createUser('프레드', { employeeNo: '05001' })
             const { created_at } = cradle.accountService.saveSub(accountId, 'google-sub-1')
 
+            insertDeletedRole(cradle)
             const { users, roles } = getList()
 
             // sub 등 다른 값이 섞이면 실패한다
             expect(users[1]).toEqual({
                 account_id: accountId, type: 'EMPLOYEE', employee_no: '05001', name: '프레드', corporation: '법인', team: '팀',
-                part: '파트', email: '프레드@example.com', role_id: 4, status: 'ACTIVE', has_logged_in: true, is_me: false, created_at,
+                part: '파트', email: '프레드@example.com', role_id: 3, status: 'ACTIVE', has_logged_in: true, is_me: false, created_at,
                 sync_warning: '',
             })
             expect(users[0]).toMatchObject({ account_id: adminId, type: 'CUSTOM', employee_no: '', has_logged_in: false, is_me: true })
             expect(roles).toEqual([
-                { role_id: 1, name: '관리자' }, { role_id: 2, name: 'C레벨' }, { role_id: 4, name: '일반' },
+                { role_id: 1, name: '관리자' }, { role_id: 2, name: 'C레벨' }, { role_id: 3, name: '일반' },
             ])
         })
 
@@ -322,7 +323,7 @@ describe('userController', () => {
             const { email } = find(accountId)
             remove(String(accountId))
             const { status, data } = serverApi({
-                method: 'POST', url: '/admin/users', token, data: { name: '프레드', email, role_id: 4, corporation: '', team: '', part: '' },
+                method: 'POST', url: '/admin/users', token, data: { name: '프레드', email, role_id: 3, corporation: '', team: '', part: '' },
             })
 
             expect(status).toBe(200)
@@ -396,7 +397,9 @@ describe('userController', () => {
             expect(find(accountId).role_id).toBe(2)
         })
 
-        it.each([99, 3])('없거나 삭제된 권한이면(%i) 400이고 바뀌지 않는다', (roleId) => {
+        it.each([99, 4])('없거나 삭제된 권한이면(%i) 400이고 바뀌지 않는다', (roleId) => {
+            // 4번은 삭제된 행이고 99번은 행이 없다
+            expect(insertDeletedRole(cradle)).toBe(4)
             const accountId = createUser('프레드')
             const before = sheets()
 
@@ -422,15 +425,15 @@ describe('userController', () => {
         afterEach(() => vi.restoreAllMocks())
 
         const send: Record<string, () => ApiResponse> = {
-            등록: () => serverApi({ method: 'POST', url: '/admin/users', data: { ...input, role_id: 4 }, token }),
+            등록: () => serverApi({ method: 'POST', url: '/admin/users', data: { ...input, role_id: 3 }, token }),
             수정: () => put('/admin/users', { ...input, account_id: targetId }),
             '상태 변경': () => put('/admin/users/status', { account_id: otherId, status: 'BLOCKED' }),
-            '권한 변경': () => put('/admin/users/role', { account_id: otherId, role_id: 4 }),
+            '권한 변경': () => put('/admin/users/role', { account_id: otherId, role_id: 3 }),
             삭제: () => serverApi({ method: 'DELETE', url: '/admin/users', params: { account_id: String(otherId) }, token }),
         }
         const lose: Record<string, () => void> = {
             차단: () => cradle.accountService.changeStatus({ account_id: adminId, status: 'BLOCKED', requester_id: otherId }),
-            '권한 내림': () => cradle.accountService.changeRole({ account_id: adminId, role_id: 4, requester_id: otherId }),
+            '권한 내림': () => cradle.accountService.changeRole({ account_id: adminId, role_id: 3, requester_id: otherId }),
             삭제: () => cradle.accountService.softDeleteCustomUser({ account_id: adminId, requester_id: otherId }),
         }
 
@@ -478,7 +481,7 @@ describe('userController', () => {
             expect(getList().users.map((user) => user.account_id)).toEqual([adminId, accountId])
 
             const message = expect.stringContaining(`'직원_계정' 탭에 잘못된 값이 있어 저장할 수 없습니다. 시트에서 고친 뒤 다시 시도해 주세요: 3행의 ${column}`)
-            expect(serverApi({ method: 'POST', url: '/admin/users', data: { ...input, role_id: 4 }, token })).toMatchObject({ status: 400, data: { message } })
+            expect(serverApi({ method: 'POST', url: '/admin/users', data: { ...input, role_id: 3 }, token })).toMatchObject({ status: 400, data: { message } })
             expect(put('/admin/users', { ...input, account_id: accountId })).toMatchObject({ status: 400, data: { message } })
             expect(sheets()).toEqual(before)
 
@@ -496,7 +499,7 @@ describe('userController', () => {
             const before = sheets()
 
             expect(getList().users.map((user) => user.account_id)).toEqual([adminId, accountId])
-            expect(serverApi({ method: 'POST', url: '/admin/users', data: { ...input, role_id: 4 }, token }))
+            expect(serverApi({ method: 'POST', url: '/admin/users', data: { ...input, role_id: 3 }, token }))
                 .toMatchObject({ status: 400, data: { message: expect.stringContaining('3행의 직원_id') } })
             expect(sheets()).toEqual(before)
             expect(put('/admin/users', { ...input, account_id: accountId }).status).toBe(200)
@@ -506,7 +509,7 @@ describe('userController', () => {
             const accountId = createUser('프레드')
             breakCell(cradle.roleSheet, 3, '권한_id', '')
 
-            expect(getList().roles.map((role) => role.role_id)).toEqual([1, 4])
+            expect(getList().roles.map((role) => role.role_id)).toEqual([1, 3])
             expect(put('/admin/users/role', { account_id: accountId, role_id: 2 }).status).toBe(400)
             expect(put('/admin/users/role', { account_id: accountId, role_id: 1 }).status).toBe(200)
         })
@@ -514,7 +517,7 @@ describe('userController', () => {
 
     describe.each([
         ['status', { status: 'BLOCKED' }, { status: 'ACTIVE' }],
-        ['role', { role_id: 2 }, { role_id: 4 }],
+        ['role', { role_id: 2 }, { role_id: 3 }],
     ])('PUT /admin/users/%s 공통 규칙', (path, change, current) => {
         const url = `/admin/users/${path}`
 

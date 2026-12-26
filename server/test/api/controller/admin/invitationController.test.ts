@@ -44,7 +44,7 @@ function person(roleId: number, name: string): Person {
     const { accountService, accountSheet, sessionService } = container.cradle
     const employee_id = insertEmployee(container.cradle, name)
     const { account_id } = accountService.create({
-        employee_id, email: `user${employee_id}@example.com`, role_id: roleId === 99 ? 4 : roleId,
+        employee_id, email: `user${employee_id}@example.com`, role_id: roleId === 99 ? 3 : roleId,
     })
     const token = sessionService.create(account_id).accessToken
     // 권한 탭에 없는 번호는 계정을 만든 뒤 시트에서 바꾼다
@@ -76,7 +76,7 @@ function candidates(postingId = 'P-1'): CandidatesResponse {
 
 describe('초대받은 사람의 화면', () => {
     it('초대받은 일반의 보드에는 연봉, 메모, 메일 값이 없다', () => {
-        const general = person(4, '일반A')
+        const general = person(3, '일반A')
         invite(general.employee_id)
 
         const data = getBoard(general.token).data as BoardResponse
@@ -89,9 +89,9 @@ describe('초대받은 사람의 화면', () => {
         }
     })
 
-    it('초대받지 않은 일반은 403이고, 없앤 권한 3과 모르는 권한은 초대가 있어도 403이다', () => {
-        const general = person(4, '일반A')
-        const removedRole = person(3, '삭제권한A')
+    it('초대받지 않은 일반은 403이고, 없앤 권한 4와 모르는 권한은 초대가 있어도 403이다', () => {
+        const general = person(3, '일반A')
+        const removedRole = person(4, '삭제권한A')
         const unknown = person(99, '모름A')
         insertInvitation(container.cradle, 'P-1', removedRole.employee_id)
         insertInvitation(container.cradle, 'P-1', unknown.employee_id)
@@ -102,7 +102,7 @@ describe('초대받은 사람의 화면', () => {
     })
 
     it('일반의 목록에는 모든 공고가 있고 초대받은 공고에만 인원 수가 있다', () => {
-        const general = person(4, '일반A')
+        const general = person(3, '일반A')
         invite(general.employee_id, 'P-2')
 
         const { postings } = serverApi({ method: 'GET', url: '/postings', token: general.token }).data as PostingListResponse
@@ -114,7 +114,7 @@ describe('초대받은 사람의 화면', () => {
 
 describe('POST /admin/invitations', () => {
     it('한 행을 만들고 초대자는 로그인한 관리자다. 요청에 넣은 초대자는 무시한다', () => {
-        const general = person(4, '일반A')
+        const general = person(3, '일반A')
 
         const response = serverApi({
             method: 'POST', url: '/admin/invitations', token: admin.token,
@@ -132,7 +132,7 @@ describe('POST /admin/invitations', () => {
     })
 
     it('같은 사람을 두 번 초대해도 한 행이고, 취소한 뒤에는 새 행을 만들고 옛 행은 그대로다', () => {
-        const general = person(4, '일반A')
+        const general = person(3, '일반A')
         invite(general.employee_id)
 
         expect(invite(general.employee_id).status).toBe(200)
@@ -148,20 +148,20 @@ describe('POST /admin/invitations', () => {
     })
 
     it('마감 공고에도 초대할 수 있다', () => {
-        expect(invite(person(4, '일반A').employee_id, 'P-2').status).toBe(200)
+        expect(invite(person(3, '일반A').employee_id, 'P-2').status).toBe(200)
         expect(rows()).toHaveLength(1)
     })
 
     it('초대할 수 없는 사람은 후보에 없고 직접 요청해도 400이며 시트가 그대로다', () => {
         const { accountService, employeeService } = container.cradle
-        const blocked = person(4, '차단A')
+        const blocked = person(3, '차단A')
         writeStatus(container.cradle, blocked.account_id, '차단')
-        const deletedAccount = person(4, '삭제계정A')
+        const deletedAccount = person(3, '삭제계정A')
         accountService.softDelete(deletedAccount.account_id)
-        const deletedEmployee = person(4, '삭제직원A')
+        const deletedEmployee = person(3, '삭제직원A')
         employeeService.softDelete(deletedEmployee.employee_id)
         const noAccount = insertEmployee(container.cradle, '계정없음A')
-        const removedRole = person(3, '삭제권한A')
+        const removedRole = person(4, '삭제권한A')
         const unknown = person(99, '모름A')
         const ids = [admin, blocked, deletedAccount, deletedEmployee, removedRole, unknown].map((item) => item.employee_id)
 
@@ -173,7 +173,7 @@ describe('POST /admin/invitations', () => {
     })
 
     it('없거나 삭제된 공고와 잘못된 값은 400이다', () => {
-        const { employee_id } = person(4, '일반A')
+        const { employee_id } = person(3, '일반A')
 
         expect(invite(employee_id, 'P-없음').status).toBe(400)
         expect(invite(employee_id, 'P-9').status).toBe(400)
@@ -187,13 +187,13 @@ describe('POST /admin/invitations', () => {
     })
 
     it('번호 칸이 잘못된 행이 있으면 초대하지 않고 행 번호를 알려 준다. 취소는 된다', () => {
-        const first = person(4, '일반A')
+        const first = person(3, '일반A')
         invite(first.employee_id)
         container.cradle.invitationSheet.append({
             초대_id: '잘못', 공고_id: 'P-1', 참여자_id: '1', 초대자_id: '1', 등록시각: '', 수정시각: '', 삭제시각: '',
         })
 
-        const response = invite(person(4, '일반B').employee_id)
+        const response = invite(person(3, '일반B').employee_id)
 
         expect(response.status).toBe(400)
         expect(JSON.stringify(response.data)).toContain('3')
@@ -202,12 +202,12 @@ describe('POST /admin/invitations', () => {
     })
 
     it('잠금을 기다리는 동안 대상자가 차단되거나 공고가 삭제되면 400이다', () => {
-        const general = person(4, '일반A')
+        const general = person(3, '일반A')
         beforeNextLock(container.cradle.lock, () => writeStatus(container.cradle, general.account_id, '차단'))
 
         expect(invite(general.employee_id).status).toBe(400)
 
-        const other = person(4, '일반B')
+        const other = person(3, '일반B')
         beforeNextLock(container.cradle.lock, () =>
             container.cradle.postingSheet.update('공고_id', { 공고_id: 'P-1', 삭제시각: '2026-12-22T10:00:00+09:00' }))
 
@@ -218,7 +218,7 @@ describe('POST /admin/invitations', () => {
 
 describe('DELETE /admin/invitations', () => {
     it('삭제시각만 적고, 그 사람의 다음 보드 요청은 403이다. 다시 취소하면 아무것도 바뀌지 않는다', () => {
-        const general = person(4, '일반A')
+        const general = person(3, '일반A')
         invite(general.employee_id)
         const before = rows()[0]
         takeLogs(container.cradle)
@@ -237,8 +237,8 @@ describe('DELETE /admin/invitations', () => {
     })
 
     it('같은 공고와 사람의 행이 여러 개면 모두 취소하고 다른 공고와 다른 사람의 초대는 그대로다', () => {
-        const general = person(4, '일반A')
-        const other = person(4, '일반B')
+        const general = person(3, '일반A')
+        const other = person(3, '일반B')
         const { cradle } = container
         insertInvitation(cradle, 'P-1', general.employee_id)
         insertInvitation(cradle, 'P-1', general.employee_id)
@@ -264,8 +264,8 @@ describe('DELETE /admin/invitations', () => {
         ['다른 공고의 같은 사람', 'P-2', true, ''],
         ['삭제된 다른 사람의 행', 'P-1', false, '2026-12-21T00:00:00+09:00'],
     ])('같은 번호가 %s을 가리키면 400이고 아무것도 취소하지 않는다', (_name, postingId, samePerson, deletedAt) => {
-        const general = person(4, '일반A')
-        const other = person(4, '일반B')
+        const general = person(3, '일반A')
+        const other = person(3, '일반B')
         appendInvitation('7', 'P-1', general.employee_id)
         appendInvitation('7', postingId, samePerson ? general.employee_id : other.employee_id, deletedAt)
         const before = rows()
@@ -283,7 +283,7 @@ describe('DELETE /admin/invitations', () => {
     })
 
     it('같은 번호가 모두 같은 공고의 같은 사람이면 모두 취소한다', () => {
-        const general = person(4, '일반A')
+        const general = person(3, '일반A')
         appendInvitation('7', 'P-1', general.employee_id)
         appendInvitation('7', 'P-1', general.employee_id)
 
@@ -301,9 +301,9 @@ describe('DELETE /admin/invitations', () => {
 describe('GET /admin/invitations/candidates', () => {
     it('초대된 사람과 메일, 권한 없이 가나다순으로 준다', () => {
         const c = person(2, '하하')
-        const i = person(4, '가가')
-        const g = person(4, '나나')
-        const invited = person(4, '다다')
+        const i = person(3, '가가')
+        const g = person(3, '나나')
+        const invited = person(3, '다다')
         invite(invited.employee_id)
 
         const data = candidates()
@@ -317,7 +317,7 @@ describe('GET /admin/invitations/candidates', () => {
     })
 
     it('최근 초대는 모든 공고에서 최신순, 중복 없이, 후보인 사람만 최대 5명이다', () => {
-        const people = ['가', '나', '다', '라', '마', '바', '사'].map((name) => person(4, name).employee_id)
+        const people = ['가', '나', '다', '라', '마', '바', '사'].map((name) => person(3, name).employee_id)
         const [first, second, third, fourth, fifth, sixth, seventh] = people
         for (const id of [first, second, third, fourth, fifth, sixth]) {
             invite(id, 'P-2')
@@ -338,8 +338,8 @@ describe('GET /admin/invitations/candidates', () => {
 describe('권한과 로그', () => {
     it.each([
         ['C레벨', 2],
-        ['없앤 권한 3', 3],
-        ['일반', 4],
+        ['없앤 권한 4', 4],
+        ['일반', 3],
     ])('%s은 세 API 모두 403이고 시트가 그대로다', (_name, roleId) => {
         const { token, employee_id } = person(roleId, '사람A')
 
@@ -364,10 +364,10 @@ describe('권한과 로그', () => {
 
     it.each([
         ['차단되면', () => writeStatus(container.cradle, admin.account_id, '차단')],
-        ['권한을 잃으면', () => container.cradle.accountSheet.update('계정_id', { 계정_id: String(admin.account_id), 권한_id: '4' })],
+        ['권한을 잃으면', () => container.cradle.accountSheet.update('계정_id', { 계정_id: String(admin.account_id), 권한_id: '3' })],
     ])('잠금을 기다리는 동안 관리자가 %s 초대와 취소는 403이다', (_name, lose) => {
-        const general = person(4, '일반A')
-        const other = person(4, '일반B')
+        const general = person(3, '일반A')
+        const other = person(3, '일반B')
         invite(general.employee_id)
         const before = rows()
 
@@ -384,7 +384,7 @@ describe('권한과 로그', () => {
 
     it('invitations는 관리자의 보드 응답에만 있고 interviewers와 순서가 같다', () => {
         const c = person(2, '씨A')
-        const i = person(4, '면접관A')
+        const i = person(3, '면접관A')
         invite(i.employee_id)
         invite(c.employee_id)
 
@@ -401,7 +401,7 @@ describe('권한과 로그', () => {
     })
 
     it('로그에는 번호만 남긴다', () => {
-        const general = person(4, '일반A')
+        const general = person(3, '일반A')
         takeLogs(container.cradle)
         const info = vi.spyOn(container.cradle.logger, 'info')
 

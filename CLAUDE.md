@@ -189,6 +189,7 @@ serverApi(request)
 - `context`는 요청 하나 동안만 쓰는 객체다. 인증된 사용자처럼 필터가 만든 값을 controller에 넘길 때 쓴다(GAS는 요청마다 새로 실행되고 세션이 없다).
 - 라우트는 모두 `src/api/route/index.ts`에 등록하고, 기본은 **secure**(인증 필요)다. **anonymous**(인증 없이 허용)로 열 API만 `src/config/securityConfig.ts`의 `anonymousRoutes`에 적는다.
 - 주소가 `/admin/`으로 시작하는 API는 관리자만 쓸 수 있다(`adminFilter`). 관리자용 controller, dto, route는 각 폴더의 `admin/`에 두고, 업무 규칙은 `domain/<도메인>/`에 둔다.
+- `/admin/` 밖의 secure API는 `src/config/securityConfig.ts`의 `menuRoutes`(메뉴에 속함)나 `openRoutes`(메뉴와 상관없음)에 적는다. 적지 않으면 관리자가 아닌 사람에게 403이다(`menuFilter`). 메뉴를 켜고 끄는 규칙은 0009에 있다.
 - 필터 목록과 순서는 한 곳에서 관리하고, 필터를 추가해도 `main.ts`는 고치지 않는다.
 - 라우트를 등록하지 않으면 빌드는 성공하지만 404가 난다.
 - 필터는 `src/api/filter/` 아래 역할별 폴더(`auth/` 등)에, 필터를 실행하는 `filterChain.ts`는 `src/api/filter/` 바로 아래에 둔다. 모든 API에 적용할 필터는 `src/config/filterConfig.ts`에, 로그인이 필요한 API에 적용할 필터는 `src/config/securityConfig.ts`에 둔다.

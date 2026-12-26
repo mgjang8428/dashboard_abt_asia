@@ -3,11 +3,11 @@ import { DomainError } from '../../../../src/common/errors.ts'
 import { Account } from '../../../../src/domain/account/entity/account.ts'
 
 describe('Account의 동기화용 동작', () => {
-    const create = () => Account.create({ employee_id: 1, email: 'a@example.com', role_id: 4, status: 'BLOCKED' }, '처음')
+    const create = () => Account.create({ employee_id: 1, email: 'a@example.com', role_id: 3, status: 'BLOCKED' }, '처음')
 
     it('만들 때 상태를 정할 수 있고, 넘기지 않으면 활성이다', () => {
         expect(create().status).toBe('BLOCKED')
-        expect(Account.create({ employee_id: 1, email: 'a@example.com', role_id: 4 }, '처음').status).toBe('ACTIVE')
+        expect(Account.create({ employee_id: 1, email: 'a@example.com', role_id: 3 }, '처음').status).toBe('ACTIVE')
     })
 
     it('syncEmail은 sub가 있어도 메일만 바꾼다', () => {

@@ -229,8 +229,8 @@ describe('POST /admin/applicants', () => {
 
     it.each([
         ['C레벨', 2],
-        ['없앤 권한 3', 3],
-        ['일반', 4],
+        ['없앤 권한 4', 4],
+        ['일반', 3],
     ])('%s은 403이고 시트가 그대로다', (_name, roleId) => {
         const { token } = login(roleId, ['P-1'])
 
@@ -257,7 +257,7 @@ describe('POST /admin/applicants', () => {
 
     it('잠금을 기다리는 동안 권한을 잃은 관리자도 403이다', () => {
         const { accountSheet, lock } = container.cradle
-        beforeNextLock(lock, () => accountSheet.update('계정_id', { 계정_id: String(adminId), 권한_id: '4' }))
+        beforeNextLock(lock, () => accountSheet.update('계정_id', { 계정_id: String(adminId), 권한_id: '3' }))
 
         expect(create(FULL_VALUES)).toEqual(FORBIDDEN)
         expect(rows()).toEqual({ applicants: [], histories: [] })
@@ -284,7 +284,7 @@ describe('POST /admin/applicants', () => {
 
         expect(board().applicants[0]).toMatchObject({ email: 'applicant@example.com' })
         expect(board().applicants[0]).toHaveProperty('updated_at')
-        for (const roleId of [2, 4]) {
+        for (const roleId of [2, 3]) {
             const [applicant] = board(login(roleId, ['P-1']).token).applicants as ApplicantResponse[]
 
             expect(applicant).not.toHaveProperty('email')
