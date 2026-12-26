@@ -97,15 +97,21 @@ export class AccountService {
      * 요청한 사람이 아직 활성 관리자가 아니면 에러를 낸다. 저장까지 같은 잠금 안에서 부른다.
      */
     findAllForSync(requesterId: number): AccountSnapshotResult {
-        return this.runAsAdmin(requesterId, () => {
-            const { accounts, invalidRows } = this.accountRepository.findAllWithInvalidRows()
-            return {
-                accounts: accounts.map(toAccountResult),
-                invalid_rows: invalidRows.map(({ sheetName, rowNumber, column, account_id, employee_id, email }) => ({
-                    sheet_name: sheetName, row_number: rowNumber, column, account_id, employee_id, email,
-                })),
-            }
-        })
+        return this.runAsAdmin(requesterId, () => this.findAllForPreview())
+    }
+
+    /**
+     * 동기화의 사전 비교가 쓸 계정을 삭제된 계정까지 한 번에 읽는다. 저장하지 않으므로 잠금을 잡지 않는다.
+     * 요청한 사람이 관리자인지는 부르기 전에 확인돼 있어야 한다.
+     */
+    findAllForPreview(): AccountSnapshotResult {
+        const { accounts, invalidRows } = this.accountRepository.findAllWithInvalidRows()
+        return {
+            accounts: accounts.map(toAccountResult),
+            invalid_rows: invalidRows.map(({ sheetName, rowNumber, column, account_id, employee_id, email }) => ({
+                sheet_name: sheetName, row_number: rowNumber, column, account_id, employee_id, email,
+            })),
+        }
     }
 
     /**

@@ -11,7 +11,7 @@ import type {
     SyncEmployeeCommand,
 } from '../../employee/dto/employeeDto.ts'
 import type { EmployeeService } from '../../employee/service/employeeService.ts'
-import type { EmployeeSyncStatusResult, SyncCountResult, SyncRunResult } from '../dto/syncDto.ts'
+import type { EmployeeSyncStatusResult, RosterCountResult, SyncCountResult, SyncRunResult } from '../dto/syncDto.ts'
 import type { RawEmployee, RawRetiredEmployee } from '../entity/rawEmployee.ts'
 import type { RawEmployeeRepository } from '../repository/rawEmployeeRepository.ts'
 import type { SyncRunService } from './syncRunService.ts'
@@ -71,7 +71,13 @@ interface Subject {
     isSelf: boolean
 }
 
-/** 비교한 뒤 저장할 것. */
+/** 로그로 남길 한 줄. */
+interface Note {
+    key: string
+    message: string
+}
+
+/** 비교한 뒤 저장할 것. 실행과 사전 비교가 함께 쓴다. */
 interface Plan {
     employees: SyncEmployeeCommand
     accounts: SyncAccountCommand
@@ -79,7 +85,11 @@ interface Plan {
     newEmails: string[]
     counts: SyncCountResult
     /** 저장한 뒤 남길 INFO. */
-    changes: { key: string, message: string }[]
+    changes: Note[]
+    /** 저장하기 전에 남길 WARN. */
+    warnings: Note[]
+    /** 인사 명부를 센 수. */
+    roster: RosterCountResult
 }
 
 /** 비교에 쓰는 정제 데이터. */
@@ -149,10 +159,14 @@ export class EmployeeSyncService {
         }
     }
 
-    /** 인사 명부와 `직원`의 직원 수, 최근 동기화를 찾는다. 명부를 읽지 못해도 나머지는 반환한다. */
-    findStatus(): EmployeeSyncStatusResult {
-        const cleaned = this.employeeService.findAll().filter((employee) => !employee.is_custom).length
-        return { raw: this.countRoster(), cleaned: { count: cleaned }, ...this.syncRunService.findLast(SYNC) }
+    /**
+     * 요청한 관리자가 지금 동기화하면 어떻게 되는지 저장하지 않고 비교하고, `직원`의 직원 수와 최근 동기화를 함께 찾는다.
+     * 잠금을 잡지 않고 로그를 남기지 않는다. 명부를 읽지 못해도 나머지는 반환한다.
+     */
+    findStatus(requesterId: number): EmployeeSyncStatusResult {
+        const employees = this.employeeService.findAllForSync()
+        const count = employees.employees.filter((employee) => !employee.is_custom && employee.deleted_at === '').length
+        return { ...this.compare(requesterId, employees), cleaned: { count }, ...this.syncRunService.findLast(SYNC) }
     }
 
     /** 명부와 퇴사자명부를 읽는다. 잠금 밖에서 부른다. */
@@ -165,9 +179,12 @@ export class EmployeeSyncService {
         requesterId: number, rows: readonly RawEmployee[], retiredRows: readonly RawRetiredEmployee[], onSave: () => void,
     ): SyncCountResult {
         const accounts = this.accountService.findAllForSync(requesterId)
-        const requester = accounts.accounts.find((account) => account.account_id === requesterId && account.deleted_at === '')!
-        const cleaned = { employees: this.employeeService.findAllForSync(), accounts, requester }
+        const cleaned = this.toCleaned(requesterId, this.employeeService.findAllForSync(), accounts)
         const plan = this.plan(rows, retiredRows, cleaned)
+        // 저장이 실패해도 WARN은 남도록 먼저 남긴다
+        for (const { key, message } of plan.warnings) {
+            this.syncLogger.warn(SYNC, message, key)
+        }
         onSave()
         this.save(plan)
         return plan.counts
@@ -184,19 +201,11 @@ export class EmployeeSyncService {
         }
     }
 
-    /** 인사 명부의 직원 수(사번이 있는 행을 사번 기준으로 중복 없이)와, 행 수가 그보다 많은 이유별 행 수. */
-    private countRoster(): EmployeeSyncStatusResult['raw'] {
+    /** 두 명부를 읽어 실제 동기화와 같은 방법으로 비교한다. 명부를 읽지 못하면 이유만 반환한다. */
+    private compare(requesterId: number, employees: EmployeeSnapshotResult): Pick<EmployeeSyncStatusResult, 'raw' | 'pending'> {
+        let source
         try {
-            const rows = this.rawEmployeeRepository.findAll()
-            const employeeNos = rows.map((row) => row.employee_no).filter((employeeNo) => employeeNo !== '')
-            const count = new Set(employeeNos).size
-            return {
-                count,
-                row_count: rows.length,
-                duplicate_count: employeeNos.length - count,
-                no_employee_no_count: rows.length - employeeNos.length,
-                message: null,
-            }
+            source = this.readRaw()
         } catch (error) {
             if (error instanceof ConfigError) {
                 return this.unreadRoster(error.message)
@@ -204,10 +213,21 @@ export class EmployeeSyncService {
             console.error(error instanceof Error ? (error.stack ?? String(error)) : String(error))
             return this.unreadRoster('RAW 시트를 읽지 못했습니다')
         }
+        const cleaned = this.toCleaned(requesterId, employees, this.accountService.findAllForPreview())
+        const { roster, counts: { inserted, updated, deleted, restored } } = this.plan(source.rows, source.retiredRows, cleaned)
+        return { raw: { ...roster, message: null }, pending: { inserted, updated, deleted, restored } }
     }
 
-    private unreadRoster(message: string): EmployeeSyncStatusResult['raw'] {
-        return { count: null, row_count: null, duplicate_count: null, no_employee_no_count: null, message }
+    private unreadRoster(message: string): Pick<EmployeeSyncStatusResult, 'raw' | 'pending'> {
+        return {
+            raw: { count: null, row_count: null, duplicate_count: null, no_employee_no_count: null, skipped_count: null, message },
+            pending: null,
+        }
+    }
+
+    private toCleaned(requesterId: number, employees: EmployeeSnapshotResult, accounts: AccountSnapshotResult): Cleaned {
+        const requester = accounts.accounts.find((account) => account.account_id === requesterId && account.deleted_at === '')!
+        return { employees, accounts, requester }
     }
 
     /** 시스템 로그에 결과와 건수 한 줄을 남긴다. 사번, 성명, 메일은 적지 않는다. */
@@ -220,6 +240,7 @@ export class EmployeeSyncService {
         }
     }
 
+    /** 명부와 정제 데이터를 비교한다. 시트에 쓰거나 로그를 남기지 않고, 남길 내용은 결과에 담는다. */
     private plan(rows: readonly RawEmployee[], retiredRows: readonly RawRetiredEmployee[], cleaned: Cleaned): Plan {
         const plan: Plan = {
             employees: { creates: [], changes: [] },
@@ -227,13 +248,16 @@ export class EmployeeSyncService {
             newEmails: [],
             counts: { inserted: 0, updated: 0, deleted: 0, restored: 0, skipped: 0, duplicated: 0 },
             changes: [],
+            warnings: [],
+            roster: { count: 0, row_count: 0, duplicate_count: 0, no_employee_no_count: 0, skipped_count: 0 },
         }
-        this.warnInvalidRows(cleaned)
-        const retired = this.toRetiredNos(retiredRows)
-        const { selected, rosterNos } = this.selectRows(rows, plan.counts)
+        this.warnInvalidRows(cleaned, plan)
+        const retired = this.toRetiredNos(retiredRows, plan)
+        const { selected, groups } = this.selectRows(rows, plan)
+        const rosterNos = new Set(groups.keys())
         for (const employeeNo of rosterNos) {
             if (retired.has(employeeNo)) {
-                this.syncLogger.warn(SYNC, BOTH_LISTS_WARNING, employeeNo)
+                plan.warnings.push({ key: employeeNo, message: BOTH_LISTS_WARNING })
             }
         }
 
@@ -243,33 +267,66 @@ export class EmployeeSyncService {
         for (const subject of subjects) {
             const reason = skipped.get(subject)
             if (reason !== undefined) {
-                this.warnSkipped(subject, reason, plan.counts)
+                this.warnSkipped(subject, reason, plan)
             } else if (subject.row) {
                 this.planRow(subject, subject.row, retired.has(subject.employee_no), plan)
             } else {
                 this.planMissing(subject, retired.has(subject.employee_no), plan)
             }
         }
+        plan.roster = this.countRoster(rows, groups, subjects, skipped, cleaned)
         return plan
     }
 
+    /**
+     * 직원 수는 반영할 사람과, 건너뛰지만 이미 `직원`에 삭제되지 않은 채 있는 사람을 센다.
+     * 건너뛴 행 수는 그 밖의 사람의 행이고, 행을 하나로 정했으면 1, 정하지 못했으면 그 사번의 모든 행이다.
+     */
+    private countRoster(
+        rows: readonly RawEmployee[], groups: ReadonlyMap<string, RawEmployee[]>, subjects: readonly Subject[],
+        skipped: ReadonlyMap<Subject, string>, { employees }: Cleaned,
+    ): RosterCountResult {
+        const activeNos = new Set(employees.employees.filter((employee) => !employee.is_custom && employee.deleted_at === '')
+            .map((employee) => employee.employee_no))
+        const selected = new Map(subjects.filter((subject) => subject.row).map((subject) => [subject.employee_no, subject]))
+        let count = 0
+        let skippedCount = 0
+        let numberedCount = 0
+        for (const [employeeNo, group] of groups) {
+            numberedCount += group.length
+            const subject = selected.get(employeeNo)
+            if ((subject && !skipped.has(subject)) || activeNos.has(employeeNo)) {
+                count += 1
+            } else {
+                skippedCount += subject ? 1 : group.length
+            }
+        }
+        return {
+            count,
+            row_count: rows.length,
+            duplicate_count: numberedCount - count - skippedCount,
+            no_employee_no_count: rows.length - numberedCount,
+            skipped_count: skippedCount,
+        }
+    }
+
     /** 퇴사자명부의 사번. */
-    private toRetiredNos(rows: readonly RawRetiredEmployee[]): Set<string> {
+    private toRetiredNos(rows: readonly RawRetiredEmployee[], { warnings }: Plan): Set<string> {
         for (const { row_number, employee_no } of rows) {
             if (employee_no === '') {
-                this.syncLogger.warn(SYNC, `퇴사자명부 ${row_number}행: 사번이 없습니다`)
+                warnings.push({ key: '', message: `퇴사자명부 ${row_number}행: 사번이 없습니다` })
             }
         }
         return new Set(rows.map((row) => row.employee_no).filter((employeeNo) => employeeNo !== ''))
     }
 
-    /** 사번마다 반영할 행을 고른다. rosterNos는 고르지 못한 사번까지 포함한 명부의 모든 사번이다. */
-    private selectRows(rows: readonly RawEmployee[], counts: SyncCountResult) {
+    /** 사번마다 반영할 행을 고른다. groups는 고르지 못한 사번까지 포함한 명부의 모든 사번과 그 행이다. */
+    private selectRows(rows: readonly RawEmployee[], { counts, warnings }: Plan) {
         const groups = new Map<string, RawEmployee[]>()
         for (const row of rows) {
             if (row.employee_no === '') {
                 counts.skipped += 1
-                this.syncLogger.warn(SYNC, `인사 명부 ${row.row_number}행: 사번이 없습니다 (성명: ${row.name}, 법인명: ${row.corporation})`)
+                warnings.push({ key: '', message: `인사 명부 ${row.row_number}행: 사번이 없습니다 (성명: ${row.name}, 법인명: ${row.corporation})` })
                 continue
             }
             const group = groups.get(row.employee_no)
@@ -290,10 +347,10 @@ export class EmployeeSyncService {
             }
             counts.skipped += group.length
             for (const { row_number } of group) {
-                this.syncLogger.warn(SYNC, `인사 명부 ${row_number}행: 같은 사번에서 메일이 있는 행을 하나로 정할 수 없습니다`, employeeNo)
+                warnings.push({ key: employeeNo, message: `인사 명부 ${row_number}행: 같은 사번에서 메일이 있는 행을 하나로 정할 수 없습니다` })
             }
         }
-        return { selected, rosterNos: new Set(groups.keys()) }
+        return { selected, groups }
     }
 
     /** 반영할 명부 행과, 명부에 없지만 삭제할 것이 남은 직원을 사람 단위로 모은다. */
@@ -462,7 +519,7 @@ export class EmployeeSyncService {
         const profile = this.toProfile(row)
         const sync_warning = isRetired ? BOTH_LISTS_WARNING : ''
         if (subject.keepsEmail) {
-            this.syncLogger.warn(SYNC, `인사 명부 ${row.row_number}행: 메일이 없거나 형식이 잘못돼 저장된 메일을 그대로 둡니다`, employee_no)
+            plan.warnings.push({ key: employee_no, message: `인사 명부 ${row.row_number}행: 메일이 없거나 형식이 잘못돼 저장된 메일을 그대로 둡니다` })
         }
         this.planRemovals(subject, plan)
 
@@ -529,7 +586,7 @@ export class EmployeeSyncService {
             if (actives.length === 0) {
                 return
             }
-            this.syncLogger.warn(SYNC, '인사 명부에 없지만 실행한 관리자 본인이라 삭제하거나 차단하지 않습니다', employee_no)
+            plan.warnings.push({ key: employee_no, message: '인사 명부에 없지만 실행한 관리자 본인이라 삭제하거나 차단하지 않습니다' })
             const warned = actives.filter((employee) => employee.sync_warning !== '')
             for (const { employee_id } of warned) {
                 plan.employees.changes.push({ employee_id, action: 'UPDATE', sync_warning: '' })
@@ -576,17 +633,17 @@ export class EmployeeSyncService {
         }
     }
 
-    private warnInvalidRows({ employees, accounts }: Cleaned): void {
+    private warnInvalidRows({ employees, accounts }: Cleaned, { warnings }: Plan): void {
         for (const { sheet_name, row_number, column } of [...employees.invalid_rows, ...accounts.invalid_rows]) {
-            this.syncLogger.warn(SYNC, `'${sheet_name}' 탭 ${row_number}행: ${column} 값이 숫자가 아닙니다`)
+            warnings.push({ key: '', message: `'${sheet_name}' 탭 ${row_number}행: ${column} 값이 숫자가 아닙니다` })
         }
     }
 
-    private warnSkipped({ employee_no, row }: Subject, reason: string, counts: SyncCountResult): void {
+    private warnSkipped({ employee_no, row }: Subject, reason: string, { counts, warnings }: Plan): void {
         if (row) {
             counts.skipped += 1
         }
-        this.syncLogger.warn(SYNC, row ? `인사 명부 ${row.row_number}행: ${reason}` : reason, employee_no)
+        warnings.push({ key: employee_no, message: row ? `인사 명부 ${row.row_number}행: ${reason}` : reason })
     }
 
     private toProfile(row: RawEmployee): CreateEmployeeCommand {

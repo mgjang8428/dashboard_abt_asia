@@ -3,15 +3,16 @@ import { useStore } from 'zustand'
 import type { SyncLog, SyncLogLevel, SyncResult, SyncRun, SyncStatus } from '../model/syncApi.ts'
 import {
   describeExcludedRows,
+  describePending,
   filterSyncLogs,
   formatDuration,
   formatLogTime,
   formatSyncTime,
   hasCounts,
-  isCountMismatch,
   SYNC_COUNTS,
   SYNC_LOG_LEVELS,
   SYNC_RESULT_LABELS,
+  type PendingNotice,
 } from '../model/syncList.ts'
 import { syncStore } from './syncStore.ts'
 
@@ -25,7 +26,8 @@ export interface StatusView {
   cleanedCount: string
   /** 실행한 적이 없으면 null. */
   last: { success: string; run: string } | null
-  mismatch: boolean
+  /** RAW를 읽지 못했으면 null. */
+  pending: PendingNotice | null
 }
 
 export function toStatusView(status: SyncStatus): StatusView {
@@ -39,7 +41,7 @@ export function toStatusView(status: SyncStatus): StatusView {
       success: last_success_at === null ? '없음' : formatSyncTime(last_success_at),
       run: `${formatSyncTime(last_run.started_at)} · ${SYNC_RESULT_LABELS[last_run.result]}`,
     },
-    mismatch: isCountMismatch(status),
+    pending: describePending(status.pending),
   }
 }
 

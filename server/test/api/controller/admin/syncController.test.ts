@@ -44,6 +44,9 @@ describe('syncController', () => {
         raw.tabs.set('RAW_RETIRED_EMPLOYEE_SHEET', { headers: ['사번'], records: retired.map((사번) => ({ 사번 })) })
     }
 
+    const createCustomUser = (email: string) => cradle.accountService.createCustomUser({
+        name: '외부', email, role_id: 4, corporation: '', team: '', part: '', requester_id: adminId,
+    })
     const send = (method: ApiRequest['method'], url: string, extra: Partial<ApiRequest> = {}) => serverApi({ method, url, token, ...extra })
     const start = () => send('POST', '/admin/syncs', { data: { sync: 'employee' } })
     const runOf = (response: ApiResponse) => response.data as SyncRunResult
@@ -416,37 +419,109 @@ describe('syncController', () => {
     })
 
     describe('현황', () => {
-        it('실행한 적이 없으면 last_success_at과 last_run이 null이다', () => {
+        it('실행한 적이 없으면 last_success_at과 last_run이 null이고, 지금 동기화하면 반영될 수를 알린다', () => {
             expect(status()).toEqual({
                 status: 200,
                 data: {
-                    raw: { count: 2, row_count: 2, duplicate_count: 0, no_employee_no_count: 0, message: null }, cleaned: { count: 0 }, last_success_at: null, last_run: null,
+                    raw: {
+                        count: 2, row_count: 2, duplicate_count: 0, no_employee_no_count: 0, skipped_count: 0, message: null,
+                    },
+                    cleaned: { count: 0 }, pending: { inserted: 2, updated: 0, deleted: 0, restored: 0 },
+                    last_success_at: null, last_run: null,
                 },
             })
         })
 
-        it('RAW는 명부의 사번을 중복 없이 세고, 사번 없는 행과 퇴사자명부는 보지 않는다', () => {
-            setRoster([person('1'), person('1'), person('2'), person('')], ['1', '9'])
+        it('RAW는 명부의 사번을 중복 없이 세고, 사번 없는 행과 퇴사자명부에만 있는 사람은 세지 않는다', () => {
+            setRoster([person('1'), person('1', { 메일: '' }), person('2'), person('')], ['1', '9'])
             const read = vi.spyOn(raw, 'read')
 
             expect(status().data).toMatchObject({ raw: { count: 2 } })
-            expect(read.mock.calls.map(([tab]) => tab.sheetNameProperty)).toEqual(['RAW_EMPLOYEE_SHEET'])
+            expect(read.mock.calls.map(([tab]) => tab.sheetNameProperty)).toEqual(['RAW_EMPLOYEE_SHEET', 'RAW_RETIRED_EMPLOYEE_SHEET'])
         })
 
         it.each([
-            ['중복만 있으면', ['1', '1', '1', '2'], { count: 2, row_count: 4, duplicate_count: 2, no_employee_no_count: 0 }],
-            ['사번 없는 행만 있으면', ['1', '2', ''], { count: 2, row_count: 3, duplicate_count: 0, no_employee_no_count: 1 }],
-            ['둘 다 있으면', ['1', '1', '2', '', ''], { count: 2, row_count: 5, duplicate_count: 1, no_employee_no_count: 2 }],
-            ['명부가 비었으면', [], { count: 0, row_count: 0, duplicate_count: 0, no_employee_no_count: 0 }],
+            ['중복만 있으면', ['1', '1', '1', '2'], { count: 2, row_count: 4, duplicate_count: 2, no_employee_no_count: 0, skipped_count: 0 }],
+            ['사번 없는 행만 있으면', ['1', '2', ''], { count: 2, row_count: 3, duplicate_count: 0, no_employee_no_count: 1, skipped_count: 0 }],
+            ['둘 다 있으면', ['1', '1', '2', '', ''], { count: 2, row_count: 5, duplicate_count: 1, no_employee_no_count: 2, skipped_count: 0 }],
+            ['명부가 비었으면', [], { count: 0, row_count: 0, duplicate_count: 0, no_employee_no_count: 0, skipped_count: 0 }],
         ])('RAW의 행 수가 직원 수와 다른 이유를 %s 나눠 센다', (_name, employeeNos, expected) => {
-            setRoster(employeeNos.map((employeeNo) => person(employeeNo)))
+            // 같은 사번의 두 번째 행부터는 겸직 행처럼 메일이 없다
+            setRoster(employeeNos.map((employeeNo, index) => person(employeeNo, employeeNos.indexOf(employeeNo) === index ? {} : { 메일: '' })))
             const read = vi.spyOn(raw, 'read')
 
             const counts = (status().data as SyncStatusResponse).raw
 
             expect(counts).toEqual({ ...expected, message: null })
-            expect(counts.row_count).toBe(counts.count! + counts.duplicate_count! + counts.no_employee_no_count!)
-            expect(read).toHaveBeenCalledTimes(1)
+            expect(counts.row_count).toBe(counts.count! + counts.duplicate_count! + counts.no_employee_no_count! + counts.skipped_count!)
+            expect(read).toHaveBeenCalledTimes(2)
+        })
+
+        it('아무 시트에도 쓰지 않고, 잠금을 잡지 않고, 동기화 로그를 남기지 않는다', () => {
+            start()
+            setRoster([person('1', { 팀: '새 팀' }), person('3'), person('4', { 성명: '' }), person('')], ['1', ''])
+            const sheets = ['employeeSheet', 'accountSheet', 'syncRunSheet', 'syncLogSheet'] as const
+            const writes = sheets.flatMap((name) => (['insert', 'insertAll', 'append', 'appendAll', 'update', 'updateAll', 'deleteRows'] as const)
+                .map((method) => vi.spyOn(cradle[name], method)))
+            const reads = (['employeeSheet', 'accountSheet'] as const).map((name) => vi.spyOn(cradle[name], 'read'))
+            const warn = vi.spyOn(cradle.syncLogger, 'warn')
+            const info = vi.spyOn(cradle.syncLogger, 'info')
+            const lockCount = (cradle.lock as FakeLock).count
+            vi.mocked(console.warn).mockClear()
+            // 필터의 인증이 읽는 것은 빼고 센다
+            const service = cradle.employeeSyncService
+
+            const result = service.findStatus(adminId)
+
+            expect(result.pending).toEqual({ inserted: 1, updated: 1, deleted: 1, restored: 0 })
+            expect(reads.map((spy) => spy.mock.calls.length)).toEqual([1, 1])
+            writes.forEach((spy) => expect(spy).not.toHaveBeenCalled())
+            expect(warn).not.toHaveBeenCalled()
+            expect(info).not.toHaveBeenCalled()
+            expect(console.warn).not.toHaveBeenCalled()
+            expect(cradle.syncLogger.take()).toEqual([])
+            expect((cradle.lock as FakeLock).count).toBe(lockCount)
+        })
+
+        it('pending은 바로 실행한 결과와 같고, 실행 뒤에는 모두 0이며 두 직원 수가 같다', () => {
+            setRoster([person('1'), person('2'), person('3'), person('4')])
+            start()
+            // 사번 4를 지워 두었다가 되돌리면 복구다
+            setRoster([person('1'), person('2'), person('3')])
+            start()
+            createCustomUser('guest@example.com')
+            setRoster([
+                person('1', { 팀: '새 팀' }), person('2', { 메일: 'guest@example.com' }), person('4'), person('5'),
+                person('6', { 메일: 'guest@example.com' }), person('7'), person('7'), person(''),
+            ])
+
+            const before = status().data as SyncStatusResponse
+            const { inserted, updated, deleted, restored } = runOf(start())
+            const after = status().data as SyncStatusResponse
+
+            expect(before.pending).toEqual({ inserted: 1, updated: 1, deleted: 1, restored: 1 })
+            expect({ inserted, updated, deleted, restored }).toEqual(before.pending)
+            expect(before.raw).toEqual({
+                count: 4, row_count: 8, duplicate_count: 0, no_employee_no_count: 1, skipped_count: 3, message: null,
+            })
+            expect(after.pending).toEqual({ inserted: 0, updated: 0, deleted: 0, restored: 0 })
+            expect(after.raw).toEqual(before.raw)
+            expect(after.cleaned.count).toBe(after.raw.count)
+        })
+
+        it.each([
+            ['성명이 없으면', [person('1'), person('2', { 성명: '' })], { count: 2, skipped_count: 0, duplicate_count: 0 }],
+            ['행을 하나로 정하지 못해도', [person('1'), person('2'), person('2')], { count: 2, skipped_count: 0, duplicate_count: 1 }],
+            ['정제에 없고 성명이 없으면', [person('1'), person('3', { 성명: '' }), person('3', { 메일: '' })], { count: 1, skipped_count: 1, duplicate_count: 1 }],
+            ['정제에 없고 행을 하나로 정하지 못하면', [person('1'), person('3'), person('3')], { count: 1, skipped_count: 2, duplicate_count: 0 }],
+        ])('건너뛰는 사람은 %s 정제에 있으면 직원 수로, 없으면 건너뛴 행으로 센다', (_name, people, expected) => {
+            start()
+            setRoster(people)
+
+            const { raw: counts } = status().data as SyncStatusResponse
+
+            expect(counts).toMatchObject(expected)
+            expect(counts.row_count).toBe(counts.count! + counts.duplicate_count! + counts.no_employee_no_count! + counts.skipped_count!)
         })
 
         it('정제 직원 수에는 임의 사용자와 삭제된 직원이 없고, 따로 나오지도 않는다', () => {
@@ -478,7 +553,8 @@ describe('syncController', () => {
         })
 
         it.each([
-            ['탭이 없으면 그 이유를', () => raw.tabs.delete('RAW_EMPLOYEE_SHEET'), "RAW 스프레드시트에 '인사_명부' 탭이 없습니다"],
+            ['명부 탭이 없으면 그 이유를', () => raw.tabs.delete('RAW_EMPLOYEE_SHEET'), "RAW 스프레드시트에 '인사_명부' 탭이 없습니다"],
+            ['퇴사자명부 탭만 없어도 그 이유를', () => raw.tabs.delete('RAW_RETIRED_EMPLOYEE_SHEET'), "RAW 스프레드시트에 '인사_퇴사자명부' 탭이 없습니다"],
             ['그 외 에러는 정해진 안내를', () => vi.spyOn(raw, 'read').mockImplementation(() => {
                 throw new Error('시트 ID abc를 열 수 없습니다')
             }), 'RAW 시트를 읽지 못했습니다'],
@@ -489,7 +565,13 @@ describe('syncController', () => {
 
             expect(status()).toEqual({
                 status: 200,
-                data: { ...before, raw: { count: null, row_count: null, duplicate_count: null, no_employee_no_count: null, message } },
+                data: {
+                    ...before,
+                    raw: {
+                        count: null, row_count: null, duplicate_count: null, no_employee_no_count: null, skipped_count: null, message,
+                    },
+                    pending: null,
+                },
             })
         })
     })

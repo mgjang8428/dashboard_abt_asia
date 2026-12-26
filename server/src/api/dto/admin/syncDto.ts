@@ -14,9 +14,11 @@ export interface SyncStatusResponse {
         row_count: number | null
         duplicate_count: number | null
         no_employee_no_count: number | null
+        skipped_count: number | null
         message: string | null
     }
     cleaned: { count: number }
+    pending: EmployeeSyncStatusResult['pending']
     last_success_at: string | null
     last_run: SyncRunResponse | null
 }
@@ -51,11 +53,14 @@ export function toSyncResetResponse({ employees, accounts }: EmployeeResetResult
     return { employees, accounts }
 }
 
-export function toSyncStatusResponse({ raw, cleaned, last_success_at, last_run }: EmployeeSyncStatusResult): SyncStatusResponse {
-    const { count, row_count, duplicate_count, no_employee_no_count, message } = raw
+export function toSyncStatusResponse({ raw, cleaned, pending, last_success_at, last_run }: EmployeeSyncStatusResult): SyncStatusResponse {
+    const { count, row_count, duplicate_count, no_employee_no_count, skipped_count, message } = raw
     return {
-        raw: { count, row_count, duplicate_count, no_employee_no_count, message },
+        raw: { count, row_count, duplicate_count, no_employee_no_count, skipped_count, message },
         cleaned: { count: cleaned.count },
+        pending: pending && {
+            inserted: pending.inserted, updated: pending.updated, deleted: pending.deleted, restored: pending.restored,
+        },
         last_success_at,
         last_run: last_run && toSyncRunResponse(last_run),
     }

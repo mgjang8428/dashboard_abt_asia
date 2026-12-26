@@ -36,5 +36,8 @@ export const getLogs: Handler = (request) => {
     return { status: 200, data: container.cradle.syncRunService.findLogs(runId).map(toSyncLogResponse) }
 }
 
-/** 직원 수와 최근 동기화를 돌려준다. */
-export const getStatus: Handler = () => ({ status: 200, data: toSyncStatusResponse(container.cradle.employeeSyncService.findStatus()) })
+/** 직원 수, 지금 동기화하면 반영될 수, 최근 동기화를 돌려준다. */
+export const getStatus: Handler = (_request, context) => {
+    const status = container.cradle.employeeSyncService.findStatus(context.account!.account_id)
+    return { status: 200, data: toSyncStatusResponse(status) }
+}

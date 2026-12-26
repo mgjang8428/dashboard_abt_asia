@@ -12,7 +12,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 
 /** 두 시트의 직원 수와 최근 동기화. */
 function SyncStatusPanel({ status }: { status: StatusView }) {
-  const { rawCount, rawNotes, rawMessage, cleanedCount, last, mismatch } = status
+  const { rawCount, rawNotes, rawMessage, cleanedCount, last, pending } = status
 
   return (
     <div className="flex flex-col gap-2">
@@ -39,11 +39,7 @@ function SyncStatusPanel({ status }: { status: StatusView }) {
         )}
       </dl>
       {!last && <p className="text-sm text-gray-500">아직 동기화한 적이 없습니다</p>}
-      {mismatch && (
-        <p className="text-sm text-yellow-800">
-          최근 실행의 건너뜀 건수와 로그를 확인해 주세요. 초기화했다면 다시 동기화해 주세요
-        </p>
-      )}
+      {pending && <p className={`text-sm ${pending.differs ? 'text-yellow-800' : 'text-gray-500'}`}>{pending.message}</p>}
     </div>
   )
 }

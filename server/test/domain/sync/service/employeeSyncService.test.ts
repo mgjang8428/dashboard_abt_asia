@@ -889,6 +889,30 @@ describe('employeeSyncService', () => {
             expect(snapshot()).toEqual(before)
         })
 
+        it('WARN은 비교한 순서대로 남고, 저장이 실패해도 남는다', () => {
+            syncWith([person('1')])
+            employeeSheet.append({ ...employeeOf('1'), 직원_id: 'x', 사번: '9' })
+            setRoster([person(''), person('2', { 메일: 'a@example.com' }), person('2', { 메일: 'b@example.com' }), person('3', { 성명: '' }),
+                person('1', { 메일: '' }), person('4')], ['', '1'])
+            vi.spyOn(container.cradle.employeeSheet, 'insertAll').mockImplementation(() => { throw new Error('저장 실패') })
+
+            const run = container.cradle.employeeSyncService.run(adminId)
+            logs = container.cradle.syncRunService.findLogs(run.run_id)
+
+            expect(run.result).toBe('FAILED')
+            expect(logs.map((log) => log.level)).toEqual([...Array(8).fill('WARN'), 'ERROR'])
+            expect(messages('WARN')).toEqual([
+                expect.stringContaining("'직원' 탭 4행"),
+                '퇴사자명부 2행: 사번이 없습니다',
+                expect.stringContaining('인사 명부 3행: 사번이 없습니다'),
+                '인사 명부 4행: 같은 사번에서 메일이 있는 행을 하나로 정할 수 없습니다',
+                '인사 명부 5행: 같은 사번에서 메일이 있는 행을 하나로 정할 수 없습니다',
+                WARNING,
+                '인사 명부 6행: 성명이 없습니다',
+                '인사 명부 7행: 메일이 없거나 형식이 잘못돼 저장된 메일을 그대로 둡니다',
+            ])
+        })
+
         it('잠금을 얻지 못하면 아무것도 쓰지 않는다', () => {
             const before = snapshot()
             setRoster([person('1')])

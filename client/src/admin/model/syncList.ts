@@ -50,16 +50,33 @@ export function isResetConfirmed(input: string): boolean {
   return input === RESET_CONFIRM_WORD
 }
 
-/** 두 시트의 직원 수가 다른지. RAW를 읽지 못했거나 실행한 적이 없으면(확인할 기록이 없음) 비교하지 않는다. */
-export function isCountMismatch({ raw, cleaned, last_run }: SyncStatus): boolean {
-  return last_run !== null && raw.count !== null && raw.count !== cleaned.count
+/** 지금 동기화하면 반영될 내용. differs는 두 시트의 내용이 다른지다. */
+export interface PendingNotice {
+  differs: boolean
+  message: string
+}
+
+/** 동기화하면 바뀔 직원 수의 안내. RAW를 읽지 못해 비교하지 못했으면 null. */
+export function describePending(pending: SyncStatus['pending']): PendingNotice | null {
+  if (pending === null) return null
+  const counts: Partial<Record<(typeof SYNC_COUNTS)[number]['key'], number>> = pending
+  const changes = SYNC_COUNTS.flatMap(({ key, label }) => (counts[key] ? [`${label} ${counts[key]}명`] : []))
+  return changes.length === 0
+    ? { differs: false, message: '동기화할 내용이 없습니다' }
+    : { differs: true, message: `두 시트의 내용이 다릅니다. 동기화하면 ${changes.join(', ')}이 반영됩니다` }
 }
 
 /** 명부의 행 수와 직원 수가 다른 이유를 한 줄씩. 제외한 행이 없거나 RAW를 읽지 못했으면 빈 배열. */
-export function describeExcludedRows({ row_count, duplicate_count, no_employee_no_count }: SyncStatus['raw']): string[] {
+export function describeExcludedRows({
+  row_count,
+  duplicate_count,
+  no_employee_no_count,
+  skipped_count,
+}: SyncStatus['raw']): string[] {
   const reasons = [
     ...(duplicate_count ? [`중복 제외: ${duplicate_count}건`] : []),
     ...(no_employee_no_count ? [`사번 없음: ${no_employee_no_count}건`] : []),
+    ...(skipped_count ? [`건너뜀: ${skipped_count}건`] : []),
   ]
   return reasons.length === 0 ? [] : [`전체: ${row_count}행`, ...reasons]
 }

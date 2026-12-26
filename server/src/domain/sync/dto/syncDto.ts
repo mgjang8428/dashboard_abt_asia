@@ -51,22 +51,29 @@ export interface EmployeeResetResult {
     accounts: number
 }
 
-/** 인사 명부를 센 수. row_count는 count, duplicate_count, no_employee_no_count의 합이다. */
+/** 인사 명부를 센 수. row_count는 나머지 네 수의 합이다. */
 export interface RosterCountResult {
-    /** 직원 수. 사번이 있는 행을 사번 기준으로 중복 없이 센다. */
+    /** 지금 동기화하면 `직원`에 있게 될 명부의 직원 수. */
     count: number
     /** 명부의 데이터 행 수. */
     row_count: number
-    /** 사번이 있는 행 수에서 직원 수를 뺀 값. */
+    /** 사번이 있는 행 수에서 count와 skipped_count를 뺀 값. */
     duplicate_count: number
     /** 사번이 빈 행 수. */
     no_employee_no_count: number
+    /** 건너뛰어 `직원`에 없게 될 직원의 행 수. */
+    skipped_count: number
 }
+
+/** 지금 동기화하면 바뀔 직원 수. */
+export type PendingSyncResult = Pick<SyncCountResult, 'inserted' | 'updated' | 'deleted' | 'restored'>
 
 /** 직원 동기화의 현황. */
 export interface EmployeeSyncStatusResult {
-    /** 인사 명부를 읽지 못하면 네 수는 모두 null이고 message에 이유를 담는다. 읽었으면 message는 null이다. */
+    /** 두 명부 중 하나라도 읽지 못하면 다섯 수는 모두 null이고 message에 이유를 담는다. 읽었으면 message는 null이다. */
     raw: (RosterCountResult & { message: null }) | (Record<keyof RosterCountResult, null> & { message: string })
+    /** 명부를 읽지 못하면 null. */
+    pending: PendingSyncResult | null
     cleaned: { count: number }
     /** 성공한 적이 없으면 null. */
     last_success_at: string | null

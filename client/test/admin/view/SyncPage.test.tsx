@@ -73,7 +73,6 @@ describe('직원 데이터 수동 동기화 화면', () => {
 
     expect(shown).toContain('2026-12-25 10:01:05')
     expect(shown).toContain('2026-12-26 09:00:00 · 실패')
-    expect(shown).not.toContain('건너뜀 건수와 로그를 확인해 주세요')
   })
 
   it('실행한 적이 없으면 안내하고, 성공한 적이 없으면 없음으로 보여준다', () => {
@@ -86,37 +85,45 @@ describe('직원 데이터 수동 동기화 화면', () => {
   })
 
   it('RAW를 읽지 못하면 이유를 보여주고 나머지는 그대로 보여준다', () => {
-    const shown = text(<SyncStatusPanel status={toStatusView(syncStatus({ raw: unreadableRaw('탭이 없습니다') }))} />)
+    const shown = text(<SyncStatusPanel status={toStatusView(syncStatus({ raw: unreadableRaw('탭이 없습니다'), pending: null }))} />)
 
     expect(shown).toContain('확인할 수 없음 탭이 없습니다')
     expect(shown).toContain('정제 시트 직원 수 10명')
     expect(shown).toContain('2026-12-25 10:01:05')
     expect(shown).not.toContain('전체:')
+    expect(shown).not.toMatch(/두 시트의 내용이 다릅니다|동기화할 내용이 없습니다/)
   })
 
   it('RAW 직원 수 아래에 명부의 행 수와 다른 이유를 회색 글씨로 보여주고, 제외한 행이 없으면 보여주지 않는다', () => {
-    const raw = { count: 113, row_count: 116, duplicate_count: 2, no_employee_no_count: 1, message: null }
+    const raw = { count: 113, row_count: 117, duplicate_count: 2, no_employee_no_count: 1, skipped_count: 1, message: null }
     const html = renderToStaticMarkup(<SyncStatusPanel status={toStatusView(syncStatus({ raw }))} />)
 
     expect(html).toContain(
-      '113명<span class="block text-sm text-gray-500">전체: 116행</span>'
+      '113명<span class="block text-sm text-gray-500">전체: 117행</span>'
         + '<span class="block text-sm text-gray-500">중복 제외: 2건</span>'
-        + '<span class="block text-sm text-gray-500">사번 없음: 1건</span>',
+        + '<span class="block text-sm text-gray-500">사번 없음: 1건</span>'
+        + '<span class="block text-sm text-gray-500">건너뜀: 1건</span>',
     )
     expect(text(<SyncStatusPanel status={toStatusView(syncStatus())} />)).not.toContain('전체:')
   })
 
-  it('두 직원 수가 다르면 안내하고, 임의 사용자와 삭제된 직원 수는 보여주지 않는다', () => {
-    const shown = text(<SyncStatusPanel status={toStatusView(syncStatus({ cleaned: { count: 8 } }))} />)
+  it('바뀔 직원이 있으면 실행한 적이 없어도 노란 글씨로 알린다', () => {
+    const status = syncStatus({
+      pending: { inserted: 1, updated: 2, deleted: 0, restored: 0 },
+      last_run: null,
+      last_success_at: null,
+    })
 
-    expect(shown).toContain('최근 실행의 건너뜀 건수와 로그를 확인해 주세요. 초기화했다면 다시 동기화해 주세요')
-    expect(shown).not.toMatch(/임의 사용자|삭제된 직원/)
+    expect(renderToStaticMarkup(<SyncStatusPanel status={toStatusView(status)} />)).toContain(
+      '<p class="text-sm text-yellow-800">두 시트의 내용이 다릅니다. 동기화하면 추가 1명, 수정 2명이 반영됩니다</p>',
+    )
   })
 
-  it('실행한 적이 없으면 두 직원 수가 달라도 건너뜀 확인을 안내하지 않는다', () => {
-    const status = syncStatus({ cleaned: { count: 8 }, last_run: null, last_success_at: null })
+  it('바뀔 직원이 없으면 직원 수가 달라도 회색 글씨로 알리고, 임의 사용자와 삭제된 직원 수는 보여주지 않는다', () => {
+    const element = <SyncStatusPanel status={toStatusView(syncStatus({ cleaned: { count: 8 } }))} />
 
-    expect(text(<SyncStatusPanel status={toStatusView(status)} />)).not.toContain('건너뜀 건수와 로그를 확인해 주세요')
+    expect(renderToStaticMarkup(element)).toContain('<p class="text-sm text-gray-500">동기화할 내용이 없습니다</p>')
+    expect(text(element)).not.toMatch(/두 시트의 내용이 다릅니다|임의 사용자|삭제된 직원/)
   })
 
   it('실행 중에는 버튼을 막고 진행 중임을 표시한다', () => {
