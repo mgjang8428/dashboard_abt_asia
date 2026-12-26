@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LockTimeoutError } from '../../../src/common/errors.ts'
 import { ScriptLock } from '../../../src/common/lock/scriptLock.ts'
 
 describe('ScriptLock', () => {
@@ -29,6 +30,22 @@ describe('ScriptLock', () => {
         })
 
         expect(calls).toEqual(['잠금', '안쪽1', '안쪽2', '바깥', '반영', '풀기'])
+    })
+
+    it('기다려도 얻지 못하면 LockTimeoutError를 내고 작업하지 않으며, 다음에 다시 잠근다', () => {
+        const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const releaseLock = vi.fn()
+        vi.stubGlobal('LockService', {
+            getScriptLock: () => ({ waitLock: () => { throw new Error('Lock timeout') }, releaseLock }),
+        })
+        const task = vi.fn()
+
+        expect(() => lock.run(task)).toThrow(LockTimeoutError)
+        expect(() => lock.run(task)).toThrow('다른 작업이 진행 중입니다. 잠시 뒤 다시 시도해 주세요')
+        expect(task).not.toHaveBeenCalled()
+        expect(releaseLock).not.toHaveBeenCalled()
+        expect(log).toHaveBeenCalledWith('잠금 대기 실패: Error: Lock timeout')
+        log.mockRestore()
     })
 
     it('에러가 난 뒤 반영까지 실패해도 원래 에러를 내고 잠금을 푼다', () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
-import type { LogLevel } from '../model/logApi.ts'
+import { LOG_LEVELS, type LogLevel } from '../model/logApi.ts'
 import { deleteAllMessage, sumCounts } from '../model/logList.ts'
 import { createLogViewStore } from './logViewStore.ts'
 import type { Confirmation } from './useUserManage.ts'
@@ -60,6 +60,7 @@ export function useSystemLog() {
     datesState,
     date,
     level,
+    levels: LOG_LEVELS,
     logsState,
     page,
     counts,

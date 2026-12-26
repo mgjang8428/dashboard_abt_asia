@@ -1,5 +1,6 @@
 import type { AccountStatus, Role, User, UserType } from '../model/userApi.ts'
 import StatusBadge from './StatusBadge.tsx'
+import SyncWarning from './SyncWarning.tsx'
 
 interface Props {
   type: UserType
@@ -40,7 +41,7 @@ function UserTable({
   ]
 
   return (
-    <div className="overflow-x-auto rounded-xs border border-gray-200 bg-white">
+    <div data-scroll-box className="overflow-x-auto rounded-xs border border-gray-200 bg-white">
       <table className="whitespace-nowrap">
         <thead>
           <tr>
@@ -70,6 +71,7 @@ function UserTable({
                 <tr key={user.account_id}>
                   <td className="font-medium text-gray-900">
                     {user.name}
+                    {isEmployee && user.sync_warning && <SyncWarning reason={user.sync_warning} />}
                     {user.is_me && (
                       <span className="ml-1.5 rounded-xs bg-gray-100 px-1.5 py-0.5 text-xs font-semibold text-gray-700">
                         나

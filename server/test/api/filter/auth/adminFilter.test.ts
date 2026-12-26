@@ -25,6 +25,7 @@ describe('adminFilter', () => {
         const { accountService, employeeService, sessionService } = container.cradle
         const { employee_id } = employeeService.create({
             employee_no: '', name: '프레드', corporation: '', team: '', part: '', joined_on: '',
+            english_nickname: '', position: '', job: '', category: '',
         })
         const account = accountService.create({ employee_id, email: 'fred@example.com', role_id: roleId })
         return sessionService.create(account.account_id).accessToken

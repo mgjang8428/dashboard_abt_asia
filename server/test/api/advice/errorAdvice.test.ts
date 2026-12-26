@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { handleError } from '../../../src/api/advice/errorAdvice.ts'
-import { ConfigError, DomainError, ForbiddenError, NotFoundError, UnauthenticatedError } from '../../../src/common/errors.ts'
+import { ConfigError, DomainError, ForbiddenError, LockTimeoutError, NotFoundError, UnauthenticatedError } from '../../../src/common/errors.ts'
 import { InvalidCellError } from '../../../src/common/sheet/sheetFormat.ts'
 import { container } from '../../../src/config/container.ts'
 import { takeLogs } from '../../support/fakes.ts'
@@ -15,6 +15,15 @@ describe('handleError', () => {
         [new NotFoundError('없는 API입니다'), 404, 'NOT_FOUND', '없는 API입니다'],
     ])('%s → %i', (error, status, code, message) => {
         expect(handleError(error)).toEqual({ status, data: { code, message } })
+    })
+
+    it('잠금을 얻지 못한 에러는 다른 예상하지 못한 에러처럼 500이고 안내를 보내지 않는다', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        expect(handleError(new LockTimeoutError())).toEqual({
+            status: 500,
+            data: { code: 'INTERNAL', message: '서버 오류가 발생했습니다' },
+        })
     })
 
     it.each([new Error('시트 ID abc를 열 수 없습니다'), '문자열 에러 abc'])(

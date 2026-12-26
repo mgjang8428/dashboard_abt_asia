@@ -2,6 +2,7 @@ import { asClass, asFunction, asValue, createContainer, type AwilixContainer } f
 import { AccountRepository } from '../domain/account/repository/accountRepository.ts'
 import { ACCOUNT_HEADERS, AccountMapper } from '../domain/account/repository/mapper/accountMapper.ts'
 import { AccountService } from '../domain/account/service/accountService.ts'
+import { GoogleRawSheetClient, type RawSheetClient } from '../common/sheet/rawSheetClient.ts'
 import { RowReader } from '../common/sheet/rowReader.ts'
 import { GoogleSheetClient, type SheetClient } from '../common/sheet/sheetClient.ts'
 import { ScriptLock, type Lock } from '../common/lock/scriptLock.ts'
@@ -25,6 +26,15 @@ import { RoleRepository } from '../domain/role/repository/roleRepository.ts'
 import { RoleService } from '../domain/role/service/roleService.ts'
 import { PropertySettingRepository, type SettingRepository } from '../domain/setting/repository/settingRepository.ts'
 import { SettingService } from '../domain/setting/service/settingService.ts'
+import { RawEmployeeMapper } from '../domain/sync/repository/mapper/rawEmployeeMapper.ts'
+import { RawEmployeeRepository } from '../domain/sync/repository/rawEmployeeRepository.ts'
+import { EmployeeResetService } from '../domain/sync/service/employeeResetService.ts'
+import { EmployeeSyncService } from '../domain/sync/service/employeeSyncService.ts'
+import { SYNC_LOG_HEADERS, SyncLogMapper } from '../domain/sync/repository/mapper/syncLogMapper.ts'
+import { SYNC_RUN_HEADERS, SyncRunMapper } from '../domain/sync/repository/mapper/syncRunMapper.ts'
+import { SyncLogRepository } from '../domain/sync/repository/syncLogRepository.ts'
+import { SyncRunRepository } from '../domain/sync/repository/syncRunRepository.ts'
+import { SyncRunService } from '../domain/sync/service/syncRunService.ts'
 import { PostingRepository } from '../domain/posting/repository/postingRepository.ts'
 import { POSTING_HEADERS, PostingMapper } from '../domain/posting/repository/mapper/postingMapper.ts'
 import { PostingService } from '../domain/posting/service/postingService.ts'
@@ -45,6 +55,7 @@ export interface Cradle {
     logger: Logger
     syncLogger: SyncLogger
     rowReader: RowReader
+    rawSheetClient: RawSheetClient
     accountSheet: SheetClient
     accountMapper: AccountMapper
     accountRepository: AccountRepository
@@ -71,6 +82,17 @@ export interface Cradle {
     dailyLogMapper: DailyLogMapper
     dailyLogRepository: DailyLogRepository
     systemLogService: SystemLogService
+    rawEmployeeMapper: RawEmployeeMapper
+    rawEmployeeRepository: RawEmployeeRepository
+    employeeSyncService: EmployeeSyncService
+    employeeResetService: EmployeeResetService
+    syncRunSheet: SheetClient
+    syncRunMapper: SyncRunMapper
+    syncRunRepository: SyncRunRepository
+    syncLogSheet: SheetClient
+    syncLogMapper: SyncLogMapper
+    syncLogRepository: SyncLogRepository
+    syncRunService: SyncRunService
     postingSheet: SheetClient
     postingMapper: PostingMapper
     postingRepository: PostingRepository
@@ -97,6 +119,7 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         logger: asClass(Logger).singleton(),
         syncLogger: asClass(SyncLogger).singleton(),
         rowReader: asClass(RowReader).singleton(),
+        rawSheetClient: asClass(GoogleRawSheetClient).singleton(),
         accountSheet: asFunction(() => new GoogleSheetClient('직원_계정', ACCOUNT_HEADERS)).singleton(),
         accountMapper: asClass(AccountMapper).singleton(),
         accountRepository: asClass(AccountRepository).singleton(),
@@ -123,6 +146,17 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         dailyLogMapper: asClass(DailyLogMapper).singleton(),
         dailyLogRepository: asClass(DailyLogRepository).singleton(),
         systemLogService: asClass(SystemLogService).singleton(),
+        rawEmployeeMapper: asClass(RawEmployeeMapper).singleton(),
+        rawEmployeeRepository: asClass(RawEmployeeRepository).singleton(),
+        employeeSyncService: asClass(EmployeeSyncService).singleton(),
+        employeeResetService: asClass(EmployeeResetService).singleton(),
+        syncRunSheet: asFunction(() => new GoogleSheetClient('동기화_실행', SYNC_RUN_HEADERS)).singleton(),
+        syncRunMapper: asClass(SyncRunMapper).singleton(),
+        syncRunRepository: asClass(SyncRunRepository).singleton(),
+        syncLogSheet: asFunction(() => new GoogleSheetClient('동기화_로그', SYNC_LOG_HEADERS)).singleton(),
+        syncLogMapper: asClass(SyncLogMapper).singleton(),
+        syncLogRepository: asClass(SyncLogRepository).singleton(),
+        syncRunService: asClass(SyncRunService).singleton(),
         postingSheet: asFunction(() => new GoogleSheetClient('공고', POSTING_HEADERS)).singleton(),
         postingMapper: asClass(PostingMapper).singleton(),
         postingRepository: asClass(PostingRepository).singleton(),

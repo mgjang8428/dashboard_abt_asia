@@ -8,12 +8,16 @@ import type { EmployeeService } from '../../employee/service/employeeService.ts'
 import type { RoleService } from '../../role/service/roleService.ts'
 import {
     toAccountResult,
+    type AccountResetSnapshotResult,
     type AccountResult,
+    type AccountSnapshotResult,
     type ChangeRoleCommand,
     type ChangeStatusCommand,
     type CreateAccountCommand,
     type CreateCustomUserCommand,
     type DeleteCustomUserCommand,
+    type SyncAccountChange,
+    type SyncAccountCommand,
     type UpdateCustomUserCommand,
     type UserResult,
 } from '../dto/accountDto.ts'
@@ -69,7 +73,9 @@ export class AccountService {
             const normalizedEmail = Account.normalizeEmail(email)
             this.assertEmailUnique(normalizedEmail)
             this.assertRoleExists(role_id)
-            const employee = this.employeeService.create({ ...profile, employee_no: '', joined_on: '' })
+            const employee = this.employeeService.create({
+                ...profile, employee_no: '', joined_on: '', english_nickname: '', position: '', job: '', category: '',
+            })
             const account = Account.create({ employee_id: employee.employee_id, email: normalizedEmail, role_id }, this.timestamp())
             return { account: toAccountResult(this.accountRepository.insert(account)), employee }
         })
@@ -84,6 +90,64 @@ export class AccountService {
             const employee = employees.get(account.employee_id)
             return employee ? [{ account: toAccountResult(account), employee }] : []
         })
+    }
+
+    /**
+     * 동기화가 비교할 계정을 삭제된 계정까지 한 번에 읽는다.
+     * 요청한 사람이 아직 활성 관리자가 아니면 에러를 낸다. 저장까지 같은 잠금 안에서 부른다.
+     */
+    findAllForSync(requesterId: number): AccountSnapshotResult {
+        return this.runAsAdmin(requesterId, () => this.findAllForPreview())
+    }
+
+    /**
+     * 동기화의 사전 비교가 쓸 계정을 삭제된 계정까지 한 번에 읽는다. 저장하지 않으므로 잠금을 잡지 않는다.
+     * 요청한 사람이 관리자인지는 부르기 전에 확인돼 있어야 한다.
+     */
+    findAllForPreview(): AccountSnapshotResult {
+        const { accounts, invalidRows } = this.accountRepository.findAllWithInvalidRows()
+        return {
+            accounts: accounts.map(toAccountResult),
+            invalid_rows: invalidRows.map(({ sheetName, rowNumber, column, account_id, employee_id, email }) => ({
+                sheet_name: sheetName, row_number: rowNumber, column, account_id, employee_id, email,
+            })),
+        }
+    }
+
+    /**
+     * 초기화가 지울 계정을 고를 수 있게 삭제된 계정까지 한 번에 읽는다.
+     * 요청한 사람이 아직 활성 관리자가 아니면 에러를 낸다. 지우기까지 같은 잠금 안에서 부른다.
+     */
+    findAllForReset(requesterId: number): AccountResetSnapshotResult {
+        return this.runAsAdmin(requesterId, () => {
+            const { sheetName, numColumn, rows, invalidRows } = this.accountRepository.findAllWithRowNumbers()
+            const counts = new Map<number, number>()
+            for (const { account } of rows) {
+                counts.set(account.account_id!, (counts.get(account.account_id!) ?? 0) + 1)
+            }
+            const duplicated = rows.filter(({ account }) => counts.get(account.account_id!)! > 1)
+            return {
+                accounts: rows.map(({ rowNumber, account }) => ({
+                    row_number: rowNumber, account_id: account.account_id!, employee_id: account.employee_id,
+                })),
+                invalid_places: [
+                    ...invalidRows.map(({ rowNumber, column }) => ({ sheet_name: sheetName, row_number: rowNumber, column })),
+                    ...duplicated.map(({ rowNumber }) => ({ sheet_name: sheetName, row_number: rowNumber, column: numColumn })),
+                ],
+            }
+        })
+    }
+
+    /** 저장할 수 있는 형식의 메일(소문자)로 바꾼다. 비어 있거나 메일 형식이 아니면 null. */
+    toValidEmail(email: string): string | null {
+        try {
+            return Account.normalizeEmail(email)
+        } catch (error) {
+            if (error instanceof DomainError) {
+                return null
+            }
+            throw error
+        }
     }
 
     /** 번호로 찾는다. 없거나 삭제됐으면 null. */
@@ -109,6 +173,24 @@ export class AccountService {
             this.assertSubUnique(account.sub)
             this.accountRepository.update(account)
             return toAccountResult(account)
+        })
+    }
+
+    /**
+     * 동기화 결과를 한 번에 저장한다. 바꿀 것이 없으면 시트를 건드리지 않는다.
+     * 메일 중복처럼 다른 행과 비교하는 규칙은 부르는 동기화가 확인한 뒤 넘긴다.
+     */
+    syncAll({ creates, changes }: SyncAccountCommand): void {
+        if (creates.length === 0 && changes.length === 0) {
+            return
+        }
+        this.lock.run(() => {
+            const at = this.timestamp()
+            const created = creates.map((command) => Account.create(command, at))
+            const changed = this.applyChanges(changes, at)
+            // 새 계정이 넘겨받는 메일을 기존 계정에서 먼저 비운다. 반대 순서로 끊기면 그 메일의 로그인이 기존 계정에 연결된다
+            this.accountRepository.updateAll(changed)
+            this.accountRepository.insertAll(created)
         })
     }
 
@@ -196,6 +278,49 @@ export class AccountService {
             this.assertSubUnique(account.sub)
             this.accountRepository.update(account)
             return toAccountResult(account)
+        })
+    }
+
+    /** 초기화에서만 쓴다. 지우기 전에 마지막 계정 번호를 읽을 수 있는지 확인한다. 읽을 수 없으면 에러를 낸다. */
+    checkLastNum(): void {
+        this.lock.run(() => this.accountRepository.checkLastNum())
+    }
+
+    /**
+     * 초기화에서만 쓴다. findAllForReset과 같은 잠금 안에서 읽은 행 번호의 계정을 시트에서 실제로 지운다.
+     * 지운 수는 지울 때마다 onDeleted에 넘긴다.
+     * 로그인 토큰이 계정 번호로 사람을 찾으므로, 지운 번호를 다시 쓰지 않게 마지막 번호를 먼저 맞춘다.
+     */
+    deleteForReset(rowNumbers: readonly number[], onDeleted: (count: number) => void): void {
+        this.lock.run(() => {
+            this.accountRepository.raiseLastNum()
+            this.accountRepository.deleteRows(rowNumbers, onDeleted)
+        })
+    }
+
+    /** 저장된 계정을 읽어 바꿀 값을 적용한다. 저장은 하지 않는다. */
+    private applyChanges(changes: readonly SyncAccountChange[], at: string): Account[] {
+        if (changes.length === 0) {
+            return []
+        }
+        const accounts = new Map(this.accountRepository.findAllWithInvalidRows().accounts.map((account) => [account.account_id, account]))
+        return changes.map(({ account_id, action, block, email }) => {
+            const account = accounts.get(account_id)
+            if (!account) {
+                throw new DomainError(`계정이 없습니다: ${account_id}`)
+            }
+            if (email !== undefined) {
+                account.syncEmail(email, at)
+            }
+            if (block) {
+                account.changeStatus('BLOCKED', at)
+            }
+            if (action === 'RESTORE') {
+                account.restore(at)
+            } else if (action === 'DELETE') {
+                account.softDelete(at)
+            }
+            return account
         })
     }
 

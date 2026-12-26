@@ -271,6 +271,28 @@ describe('accountService', () => {
         })
     })
 
+    describe('임의 사용자의 직원 값', () => {
+        const added = ['영어닉네임', '직책', '직무', '구분', '동기화_경고']
+        const profile = { name: '새사람', email: 'new@example.com', corporation: '', team: '', part: '' }
+
+        it('등록하면 새 열은 빈 값이고, 수정해도 시트에 있던 값은 그대로다', () => {
+            const cradle = createTestContainer().cradle
+            const { accountService, employeeSheet } = cradle
+            const admin = createAccount(cradle, 'admin@example.com', 1).account_id
+            const user = accountService.createCustomUser({ ...profile, role_id: 4, requester_id: admin })
+            const record = () => employeeSheet.read().rows
+                .find((row) => row.record.직원_id === String(user.employee.employee_id))!.record
+
+            expect(added.map((column) => record()[column])).toEqual(['', '', '', '', ''])
+
+            const values = Object.fromEntries(added.map((column) => [column, `${column} 값`]))
+            employeeSheet.update('직원_id', { ...record(), ...values })
+            accountService.updateCustomUser({ ...profile, name: '다른이름', account_id: user.account.account_id, requester_id: admin })
+
+            expect(record()).toMatchObject({ ...values, 성명: '다른이름' })
+        })
+    })
+
     describe('로그', () => {
         let cradle: Cradle
         let users: AccountService

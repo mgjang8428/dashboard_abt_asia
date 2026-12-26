@@ -30,6 +30,7 @@ const user: User = {
   has_logged_in: false,
   is_me: false,
   created_at: '2026-12-24T10:00:00+09:00',
+  sync_warning: '',
 }
 
 describe('emptyUserForm', () => {

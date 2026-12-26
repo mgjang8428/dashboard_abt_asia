@@ -1,14 +1,21 @@
 import type { UserType } from '../model/userApi.ts'
 import type { UserFilter } from '../model/userList.ts'
-import { useUserManage } from '../viewmodel/useUserManage.ts'
+import { useUserManage, type UserTab } from '../viewmodel/useUserManage.ts'
 import ConfirmDialog from './ConfirmDialog.tsx'
+import DeletedUserList from './DeletedUserList.tsx'
 import UserFormDialog from './UserFormDialog.tsx'
 import UserTable from './UserTable.tsx'
 
-const tabs: { type: UserType; label: string; emptyMessage: string }[] = [
-  { type: 'EMPLOYEE', label: '직원', emptyMessage: '등록된 직원이 없습니다' },
-  { type: 'CUSTOM', label: '임의 사용자', emptyMessage: '등록된 임의 사용자가 없습니다' },
+const tabs: { type: UserTab; label: string }[] = [
+  { type: 'EMPLOYEE', label: '직원' },
+  { type: 'CUSTOM', label: '임의 사용자' },
+  { type: 'DELETED', label: '삭제된 직원' },
 ]
+
+const emptyMessages: Record<UserType, string> = {
+  EMPLOYEE: '등록된 직원이 없습니다',
+  CUSTOM: '등록된 임의 사용자가 없습니다',
+}
 
 function UserManagePage() {
   const {
@@ -17,6 +24,7 @@ function UserManagePage() {
     roles,
     tab,
     setTab,
+    deleted,
     search,
     setSearch,
     statusFilter,
@@ -36,6 +44,8 @@ function UserManagePage() {
     confirm,
     cancelConfirm,
   } = useUserManage()
+  /** 탭에 보여줄 인원. 삭제된 직원은 불러온 뒤에만 있다. */
+  const tabCounts = { ...counts, DELETED: deleted.count }
 
   return (
     <main className="flex flex-col gap-4 p-6">
@@ -70,33 +80,35 @@ function UserManagePage() {
                       : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'
                   }`}
                 >
-                  {label} {counts[type]}
+                  {label} {tabCounts[type]}
                 </button>
               ))}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="search"
-                aria-label="이름, 메일 검색"
-                placeholder="이름, 메일 검색"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-              <select
-                aria-label="상태"
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value as UserFilter['status'])}
-              >
-                <option value="ALL">전체</option>
-                <option value="ACTIVE">활성</option>
-                <option value="BLOCKED">차단</option>
-              </select>
-              {tab === 'CUSTOM' && (
-                <button type="button" onClick={() => openForm(null)}>
-                  임의 사용자 등록
-                </button>
-              )}
-            </div>
+            {tab !== 'DELETED' && (
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="search"
+                  aria-label="이름, 메일 검색"
+                  placeholder="이름, 메일 검색"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+                <select
+                  aria-label="상태"
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value as UserFilter['status'])}
+                >
+                  <option value="ALL">전체</option>
+                  <option value="ACTIVE">활성</option>
+                  <option value="BLOCKED">차단</option>
+                </select>
+                {tab === 'CUSTOM' && (
+                  <button type="button" onClick={() => openForm(null)}>
+                    임의 사용자 등록
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {saveError && (
@@ -105,17 +117,21 @@ function UserManagePage() {
             </p>
           )}
 
-          <UserTable
-            type={tab}
-            users={shownUsers}
-            roles={roles}
-            savingIds={savingIds}
-            emptyMessage={counts[tab] === 0 ? tabs.find(({ type }) => type === tab)!.emptyMessage : '검색 결과가 없습니다'}
-            onChangeRole={setRole}
-            onChangeStatus={setStatus}
-            onEdit={openForm}
-            onDelete={remove}
-          />
+          {tab === 'DELETED' ? (
+            <DeletedUserList loadState={deleted.loadState} rows={deleted.rows} onRetry={deleted.load} />
+          ) : (
+            <UserTable
+              type={tab}
+              users={shownUsers}
+              roles={roles}
+              savingIds={savingIds}
+              emptyMessage={counts[tab] === 0 ? emptyMessages[tab] : '검색 결과가 없습니다'}
+              onChangeRole={setRole}
+              onChangeStatus={setStatus}
+              onEdit={openForm}
+              onDelete={remove}
+            />
+          )}
         </>
       )}
 

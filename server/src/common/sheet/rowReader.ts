@@ -7,6 +7,8 @@ export interface InvalidRow {
     /** 시트의 실제 행 번호. */
     rowNumber: number
     column: string
+    /** 읽은 그대로의 값. 관련된 사람을 찾는 데만 쓰고 로그에는 남기지 않는다. */
+    record: SheetRecord
 }
 
 export interface RowReaderDeps {
@@ -33,7 +35,7 @@ export class RowReader {
                 if (!(error instanceof InvalidCellError)) {
                     throw error
                 }
-                invalidRows.push({ sheetName, rowNumber, column: error.column })
+                invalidRows.push({ sheetName, rowNumber, column: error.column, record })
             }
         }
         invalidRows.forEach((row) => this.report(row))

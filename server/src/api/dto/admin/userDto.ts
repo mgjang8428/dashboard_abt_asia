@@ -1,6 +1,7 @@
 import { DomainError } from '../../../common/errors.ts'
 import type { UserResult } from '../../../domain/account/dto/accountDto.ts'
 import type { AccountStatus } from '../../../domain/account/entity/account.ts'
+import type { EmployeeResult } from '../../../domain/employee/dto/employeeDto.ts'
 import type { RoleResult } from '../../../domain/role/dto/roleDto.ts'
 import type { ApiRequest } from '../../types.ts'
 
@@ -48,6 +49,17 @@ export interface UserResponse {
     /** 요청한 관리자 자신인지. */
     is_me: boolean
     created_at: string
+    /** 동기화 경고 사유. 없으면 빈 문자열. */
+    sync_warning: string
+}
+
+export interface DeletedUserResponse {
+    employee_id: number
+    employee_no: string
+    name: string
+    corporation: string
+    team: string
+    deleted_at: string
 }
 
 export interface UserListResponse {
@@ -101,7 +113,15 @@ export function toUserResponse({ account, employee }: UserResult, myAccountId: n
         has_logged_in: account.sub !== '',
         is_me: account.account_id === myAccountId,
         created_at: account.created_at,
+        sync_warning: employee.sync_warning,
     }
+}
+
+/** 삭제된 직원 목록. 메일 등 계정의 값은 담지 않는다. */
+export function toDeletedUserListResponse(employees: EmployeeResult[]): DeletedUserResponse[] {
+    return employees.map(({ employee_id, employee_no, name, corporation, team, deleted_at }) => ({
+        employee_id, employee_no, name, corporation, team, deleted_at,
+    }))
 }
 
 export function toUserListResponse(users: UserResult[], roles: RoleResult[], myAccountId: number): UserListResponse {
