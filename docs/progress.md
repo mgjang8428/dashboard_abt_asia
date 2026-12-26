@@ -9,7 +9,7 @@
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
 | [`jmg`](progress/jmg.md) | | | 팀 작업 규칙을 `develop`에 합침 (2026-12-24). 다음 작업 정하는 중 |
-| [`kjw`](progress/kjw.md) | `feature/kjw/interviewer-invite` | 0008 면접관 초대 (채용 화면 3단계) | 명세 승인, 구현함. feature 웹앱에서 확인 필요. 0007 지원자 관리는 등록과 카드 옮기기까지 구현·배포(`feature/kjw/applicant-manage`). 0008 뒤에 새 디자인 → 메모·정보 수정 → 삭제. 앞 단계인 0006(공고별 채용 보드 보기)은 kjw 웹앱에 배포했고 `feature-fin/kjw/job-posting`에 있음. **아직 `develop`에 합치지 않음.** 공고 원문 편집은 승인 대기 (2026-12-25) |
+| [`kjw`](progress/kjw.md) | `feature/kjw/interviewer-invite` | 0008 면접관 초대 (채용 화면 3단계) | `develop`으로 PR 올림(0006~0008, 2026-12-26). 합치기 전에 공용 develop 시트 준비 필요. 초대는 웹앱에서 확인함, 권한별 화면은 확인 필요. 0007 지원자 관리는 등록과 카드 옮기기까지 구현·배포(`feature/kjw/applicant-manage`). 0008 뒤에 새 디자인 → 메모·정보 수정 → 삭제. 앞 단계인 0006(공고별 채용 보드 보기)은 kjw 웹앱에 배포했고 `feature-fin/kjw/job-posting`에 있음. **아직 `develop`에 합치지 않음.** 공고 원문 편집은 승인 대기 (2026-12-25) |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
 
