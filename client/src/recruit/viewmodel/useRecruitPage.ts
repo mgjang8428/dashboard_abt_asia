@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
-import type { NewApplicant } from '../model/applicantApi.ts'
+import type { ApplicantProfile, NewApplicant } from '../model/applicantApi.ts'
 import type { ApplicantStage } from '../model/postingApi.ts'
 import { applyMoves, closedApplicants, isClosedPosting } from '../model/board.ts'
 import { toSrcDoc } from '../model/postingBody.ts'
@@ -25,6 +25,9 @@ export function useRecruitPage() {
 
   const pendingMoves = useRecruitStore((s) => s.pendingMoves)
   const moveError = useRecruitStore((s) => s.moveError)
+  const savingIds = useRecruitStore((s) => s.savingIds)
+  const memoDrafts = useRecruitStore((s) => s.memoDrafts)
+  const memoErrors = useRecruitStore((s) => s.memoErrors)
 
   useEffect(() => {
     void useRecruitStore.getState().open()
@@ -59,16 +62,31 @@ export function useRecruitPage() {
     interviewerChips: board ? toInterviewerChips(board) : [],
     /** 관리자는 마감 공고에도 면접관을 초대한다. */
     canInvite: isAdmin,
-    columns: board ? toCardColumns(applicants, board.interviewers, pendingMoves) : [],
-    closed: closedApplicants(applicants).map((applicant) => toClosedCard(applicant, pendingMoves)),
+    columns: board ? toCardColumns(applicants, board.interviewers, pendingMoves, savingIds) : [],
+    closed: closedApplicants(applicants).map((applicant) => toClosedCard(applicant, pendingMoves, savingIds)),
     names: applicants.map(({ name }) => name),
     selectedId,
-    detail: selected ? toDetail(selected, selected.applicant_id in pendingMoves) : null,
+    detail: selected
+      ? toDetail(
+          selected,
+          selected.applicant_id in pendingMoves,
+          selected.applicant_id in pendingMoves || savingIds.includes(selected.applicant_id),
+          memoDrafts[selected.applicant_id],
+          memoErrors[selected.applicant_id],
+        )
+      : null,
     /** 관리자는 마감 공고의 카드도 옮긴다. */
     canMove: isAdmin,
     moveError,
     moveApplicant: (applicantId: number, stage: ApplicantStage) =>
       void useRecruitStore.getState().moveApplicant(applicantId, stage),
+    /** 관리자가 상세 패널에서 정보와 메모를 고치는 동작. */
+    editing: {
+      onSave: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) =>
+        useRecruitStore.getState().editApplicant(applicantId, updatedAt, changes),
+      onMemoChange: (applicantId: number, value: string) => useRecruitStore.getState().changeMemo(applicantId, value),
+      onMemoSave: (applicantId: number) => void useRecruitStore.getState().saveMemo(applicantId),
+    },
     refresh: () => void useRecruitStore.getState().open(),
     retryBoard: () => void useRecruitStore.getState().loadBoard(),
     retryBody: () => void useRecruitStore.getState().loadBody(),

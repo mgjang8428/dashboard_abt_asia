@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Applicant } from '../../../src/recruit/model/postingApi.ts'
 import ApplicantDetail from '../../../src/recruit/view/ApplicantDetail.tsx'
+import ApplicantEditDialog from '../../../src/recruit/view/ApplicantEditDialog.tsx'
 import { toDetail } from '../../../src/recruit/viewmodel/boardDisplay.ts'
 
 const applicant: Applicant = {
@@ -14,6 +15,8 @@ const applicant: Applicant = {
   portfolio_link: null,
   resume_link: 'https://example.com/resume',
 }
+
+const editing = { onSave: async () => {}, onMemoChange: () => {}, onMemoSave: () => {} }
 
 describe('ApplicantDetail', () => {
   it('응답에 없는 값은 이름표도 만들지 않는다', () => {
@@ -58,7 +61,7 @@ describe('ApplicantDetail', () => {
       <ApplicantDetail detail={toDetail({ ...applicant, days_in_stage: null, desired_salary: '', memo: '' })} />,
     )
 
-    for (const label of ['며칠째', '희망 연봉', '메모']) {
+    for (const label of ['며칠째', '희망 연봉']) {
       expect(html).toMatch(new RegExp(`${label}</dt><dd[^>]*>없음</dd>`))
     }
     expect(html).toContain('&lt;b&gt;경력&lt;/b&gt;')
@@ -81,5 +84,51 @@ describe('ApplicantDetail', () => {
       /이력서<\/dt><dd[^>]*>없음<\/dd>/,
     )
     expect(renderToStaticMarkup(<ApplicantDetail detail={toDetail(hidden)} />)).not.toContain('이력서')
+  })
+
+  it('고칠 수 있는 사람에게만 정보 수정과 메모 입력 칸을 보여준다', () => {
+    const detail = toDetail({ ...applicant, memo: '한 줄 메모' })
+    const viewer = renderToStaticMarkup(<ApplicantDetail detail={detail} />)
+
+    for (const text of ['정보 수정', '메모', '<input']) {
+      expect(viewer).not.toContain(text)
+    }
+
+    const html = renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)
+
+    expect(html).toContain('정보 수정</button>')
+    expect(html).toMatch(/<input[^>]*maxLength="200"[^>]*value="한 줄 메모"/)
+    expect(html).toMatch(/<button type="submit" disabled="">저장<\/button>/)
+  })
+
+  it('저장하는 동안에는 옮기기, 정보 수정, 메모 저장을 모두 막는다', () => {
+    const detail = toDetail({ ...applicant, memo: '' }, false, true, '새 메모')
+    const html = renderToStaticMarkup(<ApplicantDetail detail={detail} onMove={() => {}} editing={editing} />)
+
+    expect(html).toMatch(/<select disabled=""/)
+    expect(html).toMatch(/<input[^>]*disabled=""/)
+    expect(html.match(/<button[^>]*>/g)!.every((button) => button.includes('disabled=""'))).toBe(true)
+  })
+
+  it('메모를 저장하지 못하면 적은 값과 이유를 보여준다', () => {
+    const detail = toDetail({ ...applicant, memo: '' }, false, false, '새 메모', '다른 사람이 먼저 바꿨습니다')
+    const html = renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)
+
+    expect(html).toContain('value="새 메모"')
+    expect(html).toContain('다른 사람이 먼저 바꿨습니다')
+    expect(html).toMatch(/<button type="submit">저장<\/button>/)
+  })
+
+  it('정보 수정 창은 지금 값을 채우고, 메모 칸이 없으며, 읽을 수 없는 칸을 알린다', () => {
+    const source = { ...applicant, applied_on: '12월 1일', resume_link: null, portfolio_link: 'https://example.com/p' }
+    const html = renderToStaticMarkup(
+      <ApplicantEditDialog applicant={source} onSave={editing.onSave} onClose={() => {}} />,
+    )
+
+    expect(html).toContain('value="지원자A"')
+    expect(html).toContain('value="https://example.com/p"')
+    expect(html).not.toContain('한 줄 메모')
+    expect(html).toContain('noValidate=""')
+    expect(html.match(/시트의 값을 읽을 수 없습니다. 비워 두면 그대로 둡니다/g)).toHaveLength(2)
   })
 })

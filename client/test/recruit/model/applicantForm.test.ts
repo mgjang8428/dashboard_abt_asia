@@ -4,10 +4,27 @@ import {
   hasSameName,
   isChanged,
   koreanDate,
+  toChanges,
+  toEditForm,
   toNewApplicant,
+  unreadableFields,
 } from '../../../src/recruit/model/applicantForm.ts'
 
 const empty = emptyApplicantForm('2026-12-25')
+
+const applicant = {
+  applicant_id: 1,
+  name: '지원자A',
+  stage: 'DOCUMENT' as const,
+  interview_round: 0,
+  applied_on: '2026-12-01',
+  career_summary: '경력',
+  portfolio_link: 'https://example.com/p',
+  resume_link: null,
+  email: 'a@example.com',
+  desired_salary: '협의',
+  memo: '메모',
+}
 
 describe('applicantForm', () => {
   it('한국 날짜를 쓴다', () => {
@@ -42,5 +59,47 @@ describe('applicantForm', () => {
   it('처음 값에서 고친 것이 있는지 알 수 있다', () => {
     expect(isChanged(empty, empty)).toBe(false)
     expect(isChanged({ ...empty, memo: 'a' }, empty)).toBe(true)
+  })
+
+  it('수정 창에는 지금 값을 채우고 메모는 담지 않는다', () => {
+    expect(toEditForm(applicant)).toStrictEqual({
+      name: '지원자A',
+      applied_on: '2026-12-01',
+      email: 'a@example.com',
+      career_summary: '경력',
+      resume_link: '',
+      portfolio_link: 'https://example.com/p',
+      desired_salary: '협의',
+      memo: '',
+    })
+    expect(toEditForm({ ...applicant, applied_on: '2026-02-30' }).applied_on).toBe('')
+  })
+
+  it('시트에 값이 있지만 읽을 수 없는 링크와 지원일 칸을 알려준다', () => {
+    expect(unreadableFields(applicant)).toEqual(['resume_link'])
+    expect(unreadableFields({ ...applicant, applied_on: '어제', resume_link: '', portfolio_link: null })).toEqual([
+      'applied_on',
+      'portfolio_link',
+    ])
+    expect(unreadableFields({ ...applicant, applied_on: '', resume_link: '' })).toEqual([])
+  })
+
+  it('바뀐 항목만 앞뒤 공백을 지워 담고, 지운 값은 빈 문자열이다', () => {
+    const initial = toEditForm(applicant)
+
+    expect(toChanges({ ...initial, name: ' 지원자A ' }, initial)).toStrictEqual({})
+    expect(toChanges({ ...initial, desired_salary: ' 4500 ', email: '' }, initial)).toStrictEqual({
+      email: '',
+      desired_salary: '4500',
+    })
+  })
+
+  it('이름과 지원일은 지울 수 없지만, 처음부터 비어 보인 지원일은 막지 않는다', () => {
+    const initial = toEditForm(applicant)
+
+    expect(toChanges({ ...initial, name: ' ' }, initial)).toBe('이름을 입력해 주세요')
+    expect(toChanges({ ...initial, applied_on: '' }, initial)).toBe('지원일을 입력해 주세요')
+    const unreadable = toEditForm({ ...applicant, applied_on: '어제' })
+    expect(toChanges({ ...unreadable, name: '지원자B' }, unreadable)).toStrictEqual({ name: '지원자B' })
   })
 })

@@ -1,4 +1,5 @@
-import type { NewApplicant } from './applicantApi.ts'
+import type { ApplicantProfile, NewApplicant } from './applicantApi.ts'
+import type { Applicant } from './postingApi.ts'
 
 /** 등록 창에 입력한 값. */
 export type ApplicantForm = Omit<NewApplicant, 'posting_id'>
@@ -52,6 +53,66 @@ export function toNewApplicant(form: ApplicantForm, postingId: string): NewAppli
   if (!applicant.name) return '이름을 입력해 주세요'
   if (!applicant.applied_on) return '지원일을 입력해 주세요'
   return applicant
+}
+
+/** `YYYY-MM-DD` 형식의 실제 날짜인지. 날짜 칸은 그 밖의 값을 비워 보인다. */
+function isDate(value: string): boolean {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(`${value}T00:00:00Z`) : NaN
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value
+}
+
+/** 수정 창에 채우는 지금 값. 창에 보일 수 없는 값은 비운다. 메모 칸은 없다. */
+export function toEditForm(applicant: Applicant): ApplicantForm {
+  return {
+    name: applicant.name,
+    applied_on: isDate(applicant.applied_on) ? applicant.applied_on : '',
+    email: applicant.email ?? '',
+    career_summary: applicant.career_summary,
+    resume_link: applicant.resume_link ?? '',
+    portfolio_link: applicant.portfolio_link ?? '',
+    desired_salary: applicant.desired_salary ?? '',
+    memo: '',
+  }
+}
+
+/** 시트에 값이 있지만 읽을 수 없어 수정 창에 비어 보이는 칸. 서버는 웹 주소가 아닌 링크를 null로 보낸다. */
+export function unreadableFields({ applied_on, resume_link, portfolio_link }: Applicant): (keyof ApplicantForm)[] {
+  const fields: (keyof ApplicantForm)[] = []
+  if (applied_on !== '' && !isDate(applied_on)) fields.push('applied_on')
+  if (resume_link === null) fields.push('resume_link')
+  if (portfolio_link === null) fields.push('portfolio_link')
+  return fields
+}
+
+const PROFILE_FIELDS: (keyof ApplicantProfile)[] = [
+  'name',
+  'applied_on',
+  'email',
+  'career_summary',
+  'resume_link',
+  'portfolio_link',
+  'desired_salary',
+]
+
+/**
+ * 고친 항목만 앞뒤 공백을 지워 담는다. 필수 값을 지웠으면 안내 문구를 돌려준다.
+ * 고치지 않은 칸은 확인하지 않는다.
+ */
+export function toChanges(form: ApplicantForm, initial: ApplicantForm): Partial<ApplicantProfile> | string {
+  const changes: Partial<ApplicantProfile> = Object.fromEntries(
+    PROFILE_FIELDS.filter((field) => form[field].trim() !== initial[field].trim()).map((field) => [
+      field,
+      form[field].trim(),
+    ]),
+  )
+  if (changes.name === '') return '이름을 입력해 주세요'
+  if (changes.applied_on === '') return '지원일을 입력해 주세요'
+  return changes
+}
+
+/** 저장한 메모와 다른지. 앞뒤 공백은 보지 않는다. */
+export function isMemoChanged(draft: string, saved: string): boolean {
+  return draft.trim() !== saved.trim()
 }
 
 /** 같은 이름이 있는지. 앞뒤 공백은 보지 않는다. */

@@ -76,6 +76,20 @@ describe('boardDisplay', () => {
     expect(toDetail(applicant, true)).toMatchObject({ saving: true, stageText: '면접완료' })
   })
 
+  it('메모는 읽기 항목이 아니라 입력 칸으로 만든다', () => {
+    expect(toDetail(applicant).memo).toBeNull()
+    expect(toDetail({ ...applicant, memo: '메모' }).memo).toMatchObject({ value: '메모', unchanged: true })
+    expect(toDetail({ ...applicant, memo: '메모' }, false, false, ' 메모 ').memo).toMatchObject({ unchanged: true })
+    expect(toDetail({ ...applicant, memo: '메모' }, false, false, '').memo).toMatchObject({
+      value: '',
+      unchanged: false,
+    })
+  })
+
+  it('정보나 메모를 저장 중인 카드는 막되 차수는 그대로 보여준다', () => {
+    expect(toCardColumns([applicant], [], {}, [1])[2].cards[0]).toMatchObject({ saving: true, round: '2차' })
+  })
+
   it('단계를 고르는 항목은 보류와 불합격까지 8개다', () => {
     expect(STAGE_OPTIONS.map(({ label }) => label)).toEqual([
       '서류접수',
@@ -115,7 +129,6 @@ describe('boardDisplay', () => {
       '이력서',
       '포트폴리오',
       '희망 연봉',
-      '메모',
     ])
   })
 

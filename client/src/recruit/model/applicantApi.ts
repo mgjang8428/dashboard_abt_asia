@@ -15,6 +15,23 @@ export interface NewApplicant {
   memo: string
 }
 
+/** 수정 창에서 고치는 값. 메모는 따로 저장한다. */
+export type ApplicantProfile = Omit<NewApplicant, 'posting_id' | 'memo'>
+
+/** 정보를 고칠 때 보내는 값. 바뀐 항목만 담고, 빈 문자열은 값을 지운다. */
+export interface ApplicantUpdate extends Partial<ApplicantProfile> {
+  applicant_id: number
+  /** 화면이 받은 수정시각. */
+  updated_at: string
+}
+
+/** 메모를 고칠 때 보내는 값. */
+export interface MemoUpdate {
+  applicant_id: number
+  updated_at: string
+  memo: string
+}
+
 /** 지원자를 옮길 때 보내는 값. */
 export interface StageMove {
   applicant_id: number
@@ -26,6 +43,16 @@ export interface StageMove {
 /** 관리자만 쓸 수 있다. */
 export async function createApplicant(applicant: NewApplicant): Promise<Applicant> {
   return (await api.post<Applicant>('/admin/applicants', applicant)).data
+}
+
+/** 관리자만 쓸 수 있다. */
+export async function updateApplicant(update: ApplicantUpdate): Promise<Applicant> {
+  return (await api.put<Applicant>('/admin/applicants', update)).data
+}
+
+/** 관리자만 쓸 수 있다. */
+export async function updateMemo(update: MemoUpdate): Promise<Applicant> {
+  return (await api.put<Applicant>('/admin/applicants/memo', update)).data
 }
 
 /** 관리자만 쓸 수 있다. */

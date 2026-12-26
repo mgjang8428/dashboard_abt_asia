@@ -2,7 +2,7 @@ import type { NewApplicant } from '../model/applicantApi.ts'
 import type { ApplicantStage } from '../model/postingApi.ts'
 import type { Card, Column, Detail, InterviewerChip, PostingRow } from '../viewmodel/boardDisplay.ts'
 import type { RecruitState } from '../viewmodel/recruitStore.ts'
-import ApplicantDetail from './ApplicantDetail.tsx'
+import ApplicantDetail, { type ApplicantEditing } from './ApplicantDetail.tsx'
 import BoardCards from './BoardCards.tsx'
 import InterviewerChips from './InterviewerChips.tsx'
 import InviteInterviewer from './InviteInterviewer.tsx'
@@ -39,6 +39,8 @@ interface Props {
   canMove: boolean
   moveError: string | null
   onMove: (applicantId: number, stage: ApplicantStage) => void
+  /** 관리자만 쓴다. */
+  editing: ApplicantEditing
   onRetry: () => void
   onToggle: (applicantId: number) => void
 }
@@ -68,6 +70,7 @@ function PostingBoard({
   canMove,
   moveError,
   onMove,
+  editing,
   onRetry,
   onToggle,
 }: Props) {
@@ -144,7 +147,14 @@ function PostingBoard({
             onMove={onMove}
             onToggle={onToggle}
           />
-          {detail && <ApplicantDetail key={detail.applicant_id} detail={detail} onMove={canMove ? onMove : undefined} />}
+          {detail && (
+            <ApplicantDetail
+              key={detail.applicant_id}
+              detail={detail}
+              onMove={canMove ? onMove : undefined}
+              editing={canMove ? editing : undefined}
+            />
+          )}
         </>
       )}
     </>

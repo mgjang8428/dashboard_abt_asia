@@ -1,7 +1,15 @@
 import { create } from 'zustand'
 import { ApiError } from '../../api/apiError.ts'
 import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
-import { createApplicant, moveStage, type NewApplicant } from '../model/applicantApi.ts'
+import {
+  createApplicant,
+  moveStage,
+  updateApplicant,
+  updateMemo,
+  type ApplicantProfile,
+  type NewApplicant,
+} from '../model/applicantApi.ts'
+import { isMemoChanged } from '../model/applicantForm.ts'
 import {
   applyMoves,
   countApplicants,
@@ -15,6 +23,7 @@ import {
   getBoard,
   getPostingBody,
   getPostings,
+  type Applicant,
   type ApplicantStage,
   type Board,
   type PostingListItem,
@@ -60,6 +69,17 @@ export interface RecruitState {
   moveError: string | null
   /** 지원자를 옮긴다. 바로 옮겨 보이고, 실패하면 되돌린다. 저장 중인 지원자는 옮기지 않는다. */
   moveApplicant: (applicantId: number, stage: ApplicantStage) => Promise<void>
+  /** 정보나 메모를 저장 중인 지원자 번호. 저장 중인 지원자는 옮기기를 포함해 다시 저장할 수 없다. */
+  savingIds: number[]
+  /** 지원자 번호마다 저장하지 않은 메모. 보드를 다시 불러오면 지운다. */
+  memoDrafts: Record<number, string>
+  /** 지원자 번호마다 메모를 저장하지 못한 이유. */
+  memoErrors: Record<number, string>
+  /** 지원자 정보를 고친다. 실패하면 에러를 던진다. */
+  editApplicant: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) => Promise<void>
+  changeMemo: (applicantId: number, value: string) => void
+  /** 적은 메모를 저장한다. 실패하면 적은 값을 두고 이유를 보여준다. */
+  saveMemo: (applicantId: number) => Promise<void>
   /** 초대나 취소를 저장하는 중. 그동안 다시 초대하거나 취소할 수 없다. */
   savingInvitation: boolean
   /** 초대를 취소하지 못한 이유. 보드를 다시 불러오면 지운다. */
@@ -116,8 +136,8 @@ function shiftRow(
   })
 }
 
-function without(moves: Moves, applicantId: number): Moves {
-  const { [applicantId]: _done, ...rest } = moves
+function without<T>(record: Record<number, T>, applicantId: number): Record<number, T> {
+  const { [applicantId]: _done, ...rest } = record
   return rest
 }
 
@@ -128,6 +148,8 @@ const emptyBoard = {
   selectedId: null,
   moveError: null,
   cancelError: null,
+  memoDrafts: {} as Record<number, string>,
+  memoErrors: {} as Record<number, string>,
 } as const
 const emptyBody = { bodyState: 'idle', bodyError: null, bodyHtml: null } as const
 
@@ -147,6 +169,43 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     else if (boardState === 'loading') void get().loadBoard()
   }
 
+  /** 그 지원자를 저장하는 중인지. */
+  function isSaving(applicantId: number): boolean {
+    return applicantId in get().pendingMoves || get().savingIds.includes(applicantId)
+  }
+
+  /** 저장하는 동안 그 지원자의 다른 저장을 막는다. */
+  async function whileSaving(applicantId: number, save: () => Promise<void>) {
+    set({ savingIds: [...get().savingIds, applicantId] })
+    try {
+      await save()
+    } finally {
+      set({ savingIds: get().savingIds.filter((id) => id !== applicantId) })
+    }
+  }
+
+  /**
+   * 서버가 돌려준 지원자를 저장을 시작한 보드에 넣고 공고 줄의 수를 다시 센다.
+   * shown은 저장을 시작할 때의 보드 요청 번호이고, done은 보드와 함께 한 번에 바꿀 상태다.
+   */
+  async function showSaved(postingId: string, shown: number, saved: Applicant, done: Partial<RecruitState> = {}) {
+    const { board, postings } = get()
+    const pendingMoves = done.pendingMoves ?? get().pendingMoves
+    if (shown === boardRequest && board) {
+      const updated = { ...board, applicants: replaceApplicant(board.applicants, saved) }
+      set({ ...done, board: updated, postings: recount(postings, postingId, updated, pendingMoves) })
+      return
+    }
+    set(done)
+    // 그 사이 같은 공고의 보드를 다시 불러왔으면 늦은 결과를 넣지 않고 한 번 더 받아 맞춘다
+    if (get().expandedId !== postingId) return
+    await get().loadBoard()
+    const reloaded = get()
+    if (reloaded.expandedId === postingId && reloaded.board) {
+      set({ postings: recount(reloaded.postings, postingId, reloaded.board, reloaded.pendingMoves) })
+    }
+  }
+
   return {
     listState: 'loading',
     listError: null,
@@ -155,6 +214,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     collapsedAll: false,
     bodyOpen: false,
     pendingMoves: {},
+    savingIds: [],
     savingInvitation: false,
     ...emptyBoard,
     ...emptyBody,
@@ -257,7 +317,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     async moveApplicant(applicantId, stage) {
       const { board, postings, expandedId: postingId, pendingMoves } = get()
       const applicant = board?.applicants.find((item) => item.applicant_id === applicantId)
-      if (!applicant || !postingId || applicantId in pendingMoves || applicant.stage === stage) return
+      if (!applicant || !postingId || isSaving(applicantId) || applicant.stage === stage) return
 
       const list = listRequest
       const shown = boardRequest
@@ -271,21 +331,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
 
       try {
         const saved = await moveStage({ applicant_id: applicantId, updated_at: applicant.updated_at ?? '', stage })
-        const current = get()
-        const moves = without(current.pendingMoves, applicantId)
-        if (shown === boardRequest && current.board) {
-          const updated = { ...current.board, applicants: replaceApplicant(current.board.applicants, saved) }
-          set({ pendingMoves: moves, board: updated, postings: recount(current.postings, postingId, updated, moves) })
-          return
-        }
-        set({ pendingMoves: moves })
-        // 그 사이 같은 공고의 보드를 다시 불러왔으면 늦은 결과를 넣지 않고 한 번 더 받아 맞춘다
-        if (current.expandedId !== postingId) return
-        await get().loadBoard()
-        const reloaded = get()
-        if (reloaded.expandedId === postingId && reloaded.board) {
-          set({ postings: recount(reloaded.postings, postingId, reloaded.board, reloaded.pendingMoves) })
-        }
+        await showSaved(postingId, shown, saved, { pendingMoves: without(get().pendingMoves, applicantId) })
       } catch (error) {
         console.error(error)
         const current = get()
@@ -304,6 +350,55 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
             }),
         })
       }
+    },
+
+    async editApplicant(applicantId, updatedAt, changes) {
+      const postingId = get().expandedId
+      if (!postingId || isSaving(applicantId)) throw new Error('저장 중인 지원자입니다')
+      const shown = boardRequest
+      await whileSaving(applicantId, async () => {
+        const saved = await updateApplicant({ ...changes, applicant_id: applicantId, updated_at: updatedAt })
+        await showSaved(postingId, shown, saved)
+      })
+    },
+
+    changeMemo(applicantId, value) {
+      set({
+        memoDrafts: { ...get().memoDrafts, [applicantId]: value },
+        memoErrors: without(get().memoErrors, applicantId),
+      })
+    },
+
+    async saveMemo(applicantId) {
+      const { board, expandedId: postingId, memoDrafts } = get()
+      const applicant = board?.applicants.find((item) => item.applicant_id === applicantId)
+      const draft = memoDrafts[applicantId]
+      if (!applicant || !postingId || draft === undefined || isSaving(applicantId)) return
+      if (!isMemoChanged(draft, applicant.memo ?? '')) return
+
+      const list = listRequest
+      const shown = boardRequest
+      set({ memoErrors: without(get().memoErrors, applicantId) })
+      await whileSaving(applicantId, async () => {
+        try {
+          const saved = await updateMemo({
+            applicant_id: applicantId,
+            updated_at: applicant.updated_at ?? '',
+            memo: draft.trim(),
+          })
+          await showSaved(postingId, shown, saved, { memoDrafts: without(get().memoDrafts, applicantId) })
+        } catch (error) {
+          console.error(error)
+          // 다른 공고를 보고 있으면 이유를 보여주지 않는다
+          if (list !== listRequest || get().expandedId !== postingId) return
+          set({
+            memoErrors: {
+              ...get().memoErrors,
+              [applicantId]: reason(error, '저장하지 못했습니다. 다시 시도해 주세요'),
+            },
+          })
+        }
+      })
     },
 
     async inviteInterviewer(postingId, employeeId) {
@@ -343,7 +438,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
 
     reset() {
       get().leave()
-      set({ expandedId: null, collapsedAll: false, pendingMoves: {}, savingInvitation: false })
+      set({ expandedId: null, collapsedAll: false, pendingMoves: {}, savingIds: [], savingInvitation: false })
     },
   }
 })

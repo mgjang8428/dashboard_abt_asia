@@ -1,10 +1,11 @@
 import { createStore } from 'zustand/vanilla'
 import { toErrorMessage } from '../../admin/viewmodel/errorMessage.ts'
-import type { NewApplicant } from '../model/applicantApi.ts'
+import type { ApplicantProfile, NewApplicant } from '../model/applicantApi.ts'
 import {
   emptyApplicantForm,
   hasSameName,
   isChanged,
+  toChanges,
   toNewApplicant,
   type ApplicantForm,
 } from '../model/applicantForm.ts'
@@ -35,16 +36,24 @@ interface Options {
   save: (applicant: NewApplicant) => Promise<void>
 }
 
-/** 지원자 등록 창의 상태와 동작. 창마다 하나씩 만든다. */
-export function createApplicantFormStore({ postingId, names, today, save }: Options) {
-  const initial = emptyApplicantForm(today)
+interface FormOptions<T> {
+  initial: ApplicantForm
+  /** 보낼 값. 문자열은 안내 문구이고, null은 보낼 것이 없어 바로 닫는다. */
+  toPayload: (form: ApplicantForm) => T | string | null
+  isDirty: (form: ApplicantForm) => boolean
+  /** 보내기 전에 같은 이름인지 물어야 하는지. */
+  isDuplicate?: (payload: T) => boolean
+  save: (payload: T) => Promise<void>
+}
 
+/** 지원자 입력 창의 상태와 동작. 창마다 하나씩 만든다. */
+function createFormStore<T extends object>({ initial, toPayload, isDirty, isDuplicate, save }: FormOptions<T>) {
   return createStore<ApplicantFormState>()((set, get) => {
     /** 한 번에 하나만 보낸다. 실패하면 입력한 값은 두고 이유를 보여준다. */
-    async function send(applicant: NewApplicant) {
+    async function send(payload: T) {
       set({ saving: true, error: null })
       try {
-        await save(applicant)
+        await save(payload)
         set({ saving: false, done: true })
       } catch (error) {
         console.error(error)
@@ -65,22 +74,23 @@ export function createApplicantFormStore({ postingId, names, today, save }: Opti
 
       async submit() {
         if (get().saving || get().done) return
-        const applicant = toNewApplicant(get().form, postingId)
-        if (typeof applicant === 'string') return set({ error: applicant })
-        if (hasSameName(names, applicant.name)) return set({ confirming: 'duplicate', error: null })
-        await send(applicant)
+        const payload = toPayload(get().form)
+        if (payload === null) return set({ done: true })
+        if (typeof payload === 'string') return set({ error: payload })
+        if (isDuplicate?.(payload)) return set({ confirming: 'duplicate', error: null })
+        await send(payload)
       },
 
       async confirmDuplicate() {
         if (get().confirming !== 'duplicate') return
         set({ confirming: null })
-        const applicant = toNewApplicant(get().form, postingId)
-        if (typeof applicant !== 'string') await send(applicant)
+        const payload = toPayload(get().form)
+        if (payload !== null && typeof payload !== 'string') await send(payload)
       },
 
       requestClose() {
         if (get().saving) return
-        if (isChanged(get().form, initial)) set({ confirming: 'discard' })
+        if (isDirty(get().form)) set({ confirming: 'discard' })
         else set({ done: true })
       },
 
@@ -92,5 +102,37 @@ export function createApplicantFormStore({ postingId, names, today, save }: Opti
         set({ confirming: null })
       },
     }
+  })
+}
+
+/** 지원자 등록 창. */
+export function createApplicantFormStore({ postingId, names, today, save }: Options) {
+  const initial = emptyApplicantForm(today)
+
+  return createFormStore<NewApplicant>({
+    initial,
+    toPayload: (form) => toNewApplicant(form, postingId),
+    isDirty: (form) => isChanged(form, initial),
+    isDuplicate: (applicant) => hasSameName(names, applicant.name),
+    save,
+  })
+}
+
+/** 정보 수정 창. 고친 항목만 보내고, 같은 이름은 묻지 않는다. */
+export function createApplicantEditStore(
+  initial: ApplicantForm,
+  save: (changes: Partial<ApplicantProfile>) => Promise<void>,
+) {
+  return createFormStore<Partial<ApplicantProfile>>({
+    initial,
+    toPayload: (form) => {
+      const changes = toChanges(form, initial)
+      return typeof changes !== 'string' && Object.keys(changes).length === 0 ? null : changes
+    },
+    isDirty: (form) => {
+      const changes = toChanges(form, initial)
+      return typeof changes === 'string' || Object.keys(changes).length > 0
+    },
+    save,
   })
 }
