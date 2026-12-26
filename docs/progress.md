@@ -9,7 +9,7 @@
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
 | [`jmg`](progress/jmg.md) | `feature-fin/jmg/menu-access` | [0009](specs/0009_menu-access.md) 권한별 메뉴 접근 제한, [fix 0002](fixes/0002_renumber-general-role.md) 일반 권한 번호를 3으로 변경 | 0009 `구현 완료`, fix 0002 완료(2026-12-26, 웹앱에서 확인). 앞 작업인 fix 0001 면접관 권한 삭제는 완료(2026-12-26, develop 웹앱에서 확인), 0003 직원 데이터 수동 동기화는 `develop`에 합침(2026-12-26, 사번 앞자리 0은 보류) |
-| [`kjw`](progress/kjw.md) | `feature-fin/kjw/interviewer-invite` | 0008 면접관 초대 (채용 화면 3단계) | 0006~0008을 `develop`에 합침(#5, 2026-12-26). 동기화 초기화의 초대 정리도 함께 합침. 초대와 권한별 화면은 kjw 웹앱에서 확인함. 0007 지원자 관리는 등록과 카드 옮기기까지 구현·배포(`feature-fin/kjw/applicant-manage`). 0008 뒤에 새 디자인 → 메모·정보 수정 → 삭제. 앞 단계인 0006(공고별 채용 보드 보기)은 kjw 웹앱에 배포했고 `feature-fin/kjw/job-posting`에 있음. 공고 원문 편집은 승인 대기 (2026-12-25) |
+| [`kjw`](progress/kjw.md) | `feature/kjw/applicant-edit` | [fix 0003](fixes/0003_resume-pdf-access.md) 이력서 PDF 열람 권한, [0007](specs/0007_applicant-manage.md) 지원자 수정·삭제 | 명세 승인 (2026-12-26), 구현 중. 이력서 권한 → 수정·메모 → 삭제 순서. 0006~0008은 `develop`에 합침(#5, 2026-12-26). 다음은 채용 화면 새 디자인. 0006의 공고 원문 편집은 승인 대기 |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
 
