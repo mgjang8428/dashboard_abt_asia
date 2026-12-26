@@ -207,12 +207,12 @@ export class Applicant {
         this.deleted_at = at
     }
 
-    /** 화면에 보낼 포트폴리오 주소. 웹 주소가 아니면 null. */
+    /** 화면에 보낼 포트폴리오 주소. 빈 칸이면 빈 문자열, 웹 주소가 아니면 null. */
     portfolioWebLink(): string | null {
         return toWebLink(this.portfolio_link)
     }
 
-    /** 화면에 보낼 이력서 주소. 웹 주소가 아니면 null. */
+    /** 화면에 보낼 이력서 주소. 빈 칸이면 빈 문자열, 웹 주소가 아니면 null. */
     resumeWebLink(): string | null {
         return toWebLink(this.resume_link)
     }
@@ -311,5 +311,8 @@ function toKoreanDate(value: string): string | null {
 }
 
 function toWebLink(link: string): string | null {
+    if (link.trim() === '') {
+        return ''
+    }
     return WEB_LINK_PATTERN.test(link) ? link : null
 }

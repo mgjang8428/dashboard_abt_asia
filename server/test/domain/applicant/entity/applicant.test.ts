@@ -124,4 +124,11 @@ describe('Applicant', () => {
         expect(applicant.portfolioWebLink()).toBeNull()
         expect(applicant.resumeWebLink()).toBe('https://example.com/r')
     })
+
+    it('빈 링크는 읽을 수 없는 링크와 구분해 빈 문자열이다', () => {
+        const applicant = createApplicant({ portfolio_link: '', resume_link: ' ' })
+
+        expect(applicant.portfolioWebLink()).toBe('')
+        expect(applicant.resumeWebLink()).toBe('')
+    })
 })

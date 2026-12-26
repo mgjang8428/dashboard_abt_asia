@@ -124,7 +124,7 @@ describe('postingController', () => {
                     interview_round: 1,
                     applied_on: '2026-12-10',
                     career_summary: '경력',
-                    portfolio_link: null,
+                    portfolio_link: '',
                     resume_link: 'https://example.com/resume',
                     days_in_stage: 3,
                     is_overdue: true,
