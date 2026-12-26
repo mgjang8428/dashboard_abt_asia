@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MenuAccess } from '../../../../src/domain/setting/entity/menuAccess.ts'
 import { SystemSetting } from '../../../../src/domain/setting/entity/systemSetting.ts'
 import { PropertySettingRepository } from '../../../../src/domain/setting/repository/settingRepository.ts'
 
@@ -11,6 +12,9 @@ describe('PropertySettingRepository', () => {
         vi.stubGlobal('PropertiesService', {
             getScriptProperties: () => ({
                 getProperty: (name: string) => properties[name] ?? null,
+                setProperty: (name: string, value: string) => {
+                    properties[name] = value
+                },
                 setProperties: (values: Record<string, string>, deleteAllOthers = false) => {
                     properties = deleteAllOthers ? values : { ...properties, ...values }
                 },
@@ -33,5 +37,23 @@ describe('PropertySettingRepository', () => {
         repository.update(new SystemSetting({ log_debug: true, log_info: false }))
         expect(repository.find()).toEqual({ log_debug: true, log_info: false })
         expect(properties).toEqual({ CLEANED_DATA_SHEETS: 'id', SYS_SET_LOG_DEBUG: 'on', SYS_SET_LOG_INFO: 'off' })
+    })
+
+    it.each([
+        [2, 'recruit', true],
+        [3, 'recruit', true],
+        [2, 'dashboard', false],
+        [3, 'dashboard', false],
+    ] as const)('저장한 적이 없으면 권한 %i의 %s은 처음 값이다', (roleId, menu, enabled) => {
+        expect(repository.findMenuAccess(roleId, menu)).toEqual({ role_id: roleId, menu, enabled })
+    })
+
+    it('메뉴는 값마다 속성 하나에 저장한다', () => {
+        repository.updateMenuAccess(new MenuAccess({ role_id: 2, menu: 'dashboard', enabled: true }))
+        repository.updateMenuAccess(new MenuAccess({ role_id: 3, menu: 'recruit', enabled: false }))
+
+        expect(properties).toEqual({ CLEANED_DATA_SHEETS: 'id', SYS_SET_MENU_DASHBOARD_2: 'on', SYS_SET_MENU_RECRUIT_3: 'off' })
+        expect(repository.findMenuAccess(2, 'dashboard').enabled).toBe(true)
+        expect(repository.findMenuAccess(3, 'recruit').enabled).toBe(false)
     })
 })

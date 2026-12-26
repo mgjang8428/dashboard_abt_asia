@@ -11,7 +11,7 @@ const user = (account_id: number, values: Partial<User> = {}): User => ({
   team: '',
   part: '',
   email: `user${account_id}@example.com`,
-  role_id: 4,
+  role_id: 3,
   status: 'ACTIVE',
   has_logged_in: false,
   is_me: false,
@@ -78,10 +78,10 @@ describe('replaceUser', () => {
     const second = replaceUser(first, { ...users[2], role_id: 1 })
 
     expect(second.map(({ status, role_id }) => [status, role_id])).toEqual([
-      ['BLOCKED', 4],
-      ['BLOCKED', 4],
+      ['BLOCKED', 3],
+      ['BLOCKED', 3],
       ['ACTIVE', 1],
-      ['ACTIVE', 4],
+      ['ACTIVE', 3],
     ])
     expect(users[0].status).toBe('ACTIVE')
   })

@@ -108,7 +108,7 @@ describe('employeeSyncService', () => {
             })
             for (const employeeNo of ['00123', '2']) {
                 expect(accountsOf(employeeNo)).toHaveLength(1)
-                expect(accountOf(employeeNo)).toMatchObject({ 상태: '차단', 권한_id: '4', sub: '', 삭제시각: '' })
+                expect(accountOf(employeeNo)).toMatchObject({ 상태: '차단', 권한_id: '3', sub: '', 삭제시각: '' })
             }
             expect(accountOf('00123').이메일).toBe('new@example.com')
             expect(messages('INFO')).toEqual(['추가', '추가'])
@@ -165,7 +165,7 @@ describe('employeeSyncService', () => {
 
         it('돌아오면 같은 행이 복구되고 차단되며, 권한과 sub는 그대로다', () => {
             syncWith([person('1')])
-            patchAccount('1', { 상태: '활성', 권한_id: '3', sub: 'sub-1' })
+            patchAccount('1', { 상태: '활성', 권한_id: '4', sub: 'sub-1' })
             const [employee, account] = [employeeOf('1'), accountOf('1')]
             syncWith([])
 
@@ -176,7 +176,7 @@ describe('employeeSyncService', () => {
             expect(employeeOf('1')).toMatchObject({ 직원_id: employee.직원_id, 팀: '새 팀', 삭제시각: '' })
             expect(accountsOf('1')).toHaveLength(1)
             expect(accountOf('1')).toMatchObject({
-                계정_id: account.계정_id, 상태: '차단', 권한_id: '3', sub: 'sub-1', 이메일: 'changed@example.com', 삭제시각: '',
+                계정_id: account.계정_id, 상태: '차단', 권한_id: '4', sub: 'sub-1', 이메일: 'changed@example.com', 삭제시각: '',
             })
             expect(messages('INFO', '1')).toEqual(['복구'])
         })
@@ -714,7 +714,7 @@ describe('employeeSyncService', () => {
         it('다른 직원의 예전 메일을 받고 그 직원이 새 메일로 바뀌어도 sub·상태·권한은 각자 그대로다', () => {
             syncWith([person('1'), person('2')])
             patchAccount('1', { sub: 'sub-1', 상태: '활성', 권한_id: '2' })
-            patchAccount('2', { sub: 'sub-2', 권한_id: '3' })
+            patchAccount('2', { sub: 'sub-2', 권한_id: '4' })
             const before = ['1', '2'].map(loginValues)
 
             expect(syncWith([withMail('1', 'u2'), withMail('2', 'new')])).toEqual({ ...NONE, updated: 2 })
@@ -935,7 +935,7 @@ describe('employeeSyncService', () => {
 
         it.each([
             ['상태', '차단'],
-            ['권한_id', '4'],
+            ['권한_id', '3'],
             ['삭제시각', '2026-01-01'],
         ])('요청한 사람이 활성 관리자가 아니면(%s) 아무것도 쓰지 않는다', (column, value) => {
             patchAccount('A', { [column]: value })

@@ -1,6 +1,6 @@
 /** 권한 탭에서 C레벨, 일반의 번호. 면접관은 권한이 아니라 공고마다의 초대로 정한다. */
 const C_LEVEL_ROLE_ID = 2
-const GENERAL_ROLE_ID = 4
+const GENERAL_ROLE_ID = 3
 
 /**
  * 공고 하나의 지원자를 어디까지 볼 수 있는지.

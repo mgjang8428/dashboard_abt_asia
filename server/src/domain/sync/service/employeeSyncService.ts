@@ -28,7 +28,7 @@ const PARTIAL_SAVE_NOTICE = '일부만 저장됐을 수 있습니다. 다시 실
 const NO_COUNTS: SyncCountResult = { inserted: 0, updated: 0, deleted: 0, restored: 0, skipped: 0, duplicated: 0 }
 
 /** 새 계정의 권한(일반). */
-const DEFAULT_ROLE_ID = 4
+const DEFAULT_ROLE_ID = 3
 
 /** 같은 사번이 두 명부에 모두 있을 때 직원에 적는 경고. */
 const BOTH_LISTS_WARNING = '인사 명부와 퇴사자명부에 모두 있습니다'

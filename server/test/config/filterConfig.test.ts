@@ -61,7 +61,7 @@ describe('filterConfig', () => {
             send('POST', '/auth/login', undefined, { code: 'nobody' })
             const { accessToken } = send('POST', '/auth/login', undefined, { code: 'admin' }) as TokenResult
             const profile = { name: '비밀이름', email: 'jane@example.com', corporation: '비밀법인', team: '비밀팀', part: '비밀파트' }
-            const { account_id } = send('POST', '/admin/users', accessToken, { ...profile, role_id: 4 }) as { account_id: number }
+            const { account_id } = send('POST', '/admin/users', accessToken, { ...profile, role_id: 3 }) as { account_id: number }
             send('PUT', '/admin/users', accessToken, { ...profile, account_id, name: '바뀐이름', email: 'john@example.com' })
             send('PUT', '/admin/users/status', accessToken, { account_id, status: 'BLOCKED' })
             send('PUT', '/admin/users/role', accessToken, { account_id, role_id: 2 })

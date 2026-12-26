@@ -25,6 +25,7 @@ import { ROLE_HEADERS, RoleMapper } from '../domain/role/repository/mapper/roleM
 import { RoleRepository } from '../domain/role/repository/roleRepository.ts'
 import { RoleService } from '../domain/role/service/roleService.ts'
 import { PropertySettingRepository, type SettingRepository } from '../domain/setting/repository/settingRepository.ts'
+import { MenuAccessService } from '../domain/setting/service/menuAccessService.ts'
 import { SettingService } from '../domain/setting/service/settingService.ts'
 import { RawEmployeeMapper } from '../domain/sync/repository/mapper/rawEmployeeMapper.ts'
 import { RawEmployeeRepository } from '../domain/sync/repository/rawEmployeeRepository.ts'
@@ -78,6 +79,7 @@ export interface Cradle {
     authService: AuthService
     settingRepository: SettingRepository
     settingService: SettingService
+    menuAccessService: MenuAccessService
     logSheet: SheetClient
     dailyLogMapper: DailyLogMapper
     dailyLogRepository: DailyLogRepository
@@ -142,6 +144,7 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         authService: asClass(AuthService).singleton(),
         settingRepository: asClass(PropertySettingRepository).singleton(),
         settingService: asClass(SettingService).singleton(),
+        menuAccessService: asClass(MenuAccessService).singleton(),
         logSheet: asFunction(() => new GoogleSheetClient('시스템_로그', DAILY_LOG_HEADERS)).singleton(),
         dailyLogMapper: asClass(DailyLogMapper).singleton(),
         dailyLogRepository: asClass(DailyLogRepository).singleton(),

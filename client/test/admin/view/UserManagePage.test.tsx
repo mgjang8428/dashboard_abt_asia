@@ -22,7 +22,7 @@ const user = (values: Partial<User> = {}): User => ({
   team: '',
   part: '',
   email: 'hong@example.com',
-  role_id: 4,
+  role_id: 3,
   status: 'ACTIVE',
   has_logged_in: false,
   is_me: false,

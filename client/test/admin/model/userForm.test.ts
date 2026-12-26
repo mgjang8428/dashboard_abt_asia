@@ -4,13 +4,13 @@ import { emptyUserForm, toNewUser, toUserForm, toUserUpdate, type UserForm } fro
 
 const roles: Role[] = [
   { role_id: 1, name: '관리자' },
-  { role_id: 4, name: '일반' },
+  { role_id: 3, name: '일반' },
 ]
 
 const form: UserForm = {
   name: ' 김외부 ',
   email: ' guest@example.com ',
-  role_id: 4,
+  role_id: 3,
   corporation: ' 법인 ',
   team: '  ',
   part: '',
@@ -35,7 +35,7 @@ const user: User = {
 
 describe('emptyUserForm', () => {
   it('일반 권한을 골라 둔다', () => {
-    expect(emptyUserForm(roles).role_id).toBe(4)
+    expect(emptyUserForm(roles).role_id).toBe(3)
   })
 
   it('일반 권한이 없으면 고르지 않은 상태로 둔다', () => {
@@ -61,7 +61,7 @@ describe('toNewUser', () => {
     expect(toNewUser(form)).toEqual({
       name: '김외부',
       email: 'guest@example.com',
-      role_id: 4,
+      role_id: 3,
       corporation: '법인',
       team: '',
       part: '',

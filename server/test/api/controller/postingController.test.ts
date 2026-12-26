@@ -16,6 +16,9 @@ describe('postingController', () => {
 
         const FORBIDDEN = { status: 403, data: { code: 'FORBIDDEN', message: '지원자를 볼 권한이 없습니다' } }
 
+        /** 모르는 권한 번호는 controller보다 앞의 메뉴 필터에서 거부한다. */
+        const NO_MENU = { status: 403, data: { code: 'FORBIDDEN', message: '이 메뉴를 볼 권한이 없습니다' } }
+
         beforeEach(() => {
             const { cradle } = registerFakes(container)
             insertPosting(cradle, {
@@ -69,13 +72,12 @@ describe('postingController', () => {
         const applicant = (data: BoardResponse, id: number) => data.applicants.find((item) => item.applicant_id === id)!
 
         describe('GET /postings', () => {
-            it('누구나 200이고 삭제되지 않은 공고를 모두 본다. 초대받은 공고만 지원자를 볼 수 있고, 없앤 권한 3은 초대가 있어도 볼 수 없다', () => {
+            it('누구나 200이고 삭제되지 않은 공고를 모두 본다. 초대받은 공고만 지원자를 볼 수 있고, 없앤 권한 4는 목록도 볼 수 없다', () => {
                 const cases: [number, string[], [string, boolean][]][] = [
                     [1, [], [['P-1', true], ['P-2', true]]],
                     [2, ['P-1'], [['P-1', true], ['P-2', false]]],
-                    [3, ['P-1'], [['P-1', false], ['P-2', false]]],
-                    [4, ['P-1'], [['P-1', true], ['P-2', false]]],
-                    [4, [], [['P-1', false], ['P-2', false]]],
+                    [3, ['P-1'], [['P-1', true], ['P-2', false]]],
+                    [3, [], [['P-1', false], ['P-2', false]]],
                 ]
                 for (const [roleId, invitedTo, expected] of cases) {
                     const response = getPostings(login(roleId, invitedTo))
@@ -84,6 +86,7 @@ describe('postingController', () => {
                     const { postings } = response.data as PostingListResponse
                     expect(postings.map((posting) => [posting.posting_id, posting.can_view_applicants])).toEqual(expected)
                 }
+                expect(getPostings(login(4, ['P-1']))).toEqual(NO_MENU)
             })
 
             it('공고 값만 담고 지원자 정보와 면접관 이름은 없다. 웹 주소가 아닌 링크는 null이다', () => {
@@ -153,9 +156,9 @@ describe('postingController', () => {
             })
 
             it('초대받은 일반의 응답에는 연봉·메모의 값도 필드도 없다', () => {
-                const data = board(login(4, ['P-1']))
+                const data = board(login(3, ['P-1']))
 
-                expect(data.interviewers).toEqual(['사람4'])
+                expect(data.interviewers).toEqual(['사람3'])
                 expect(applicant(data, 1).resume_link).toBe('https://example.com/resume')
                 expect(data).not.toHaveProperty('excluded_count')
                 for (const item of data.applicants) {
@@ -169,7 +172,7 @@ describe('postingController', () => {
             })
 
             it('초대받은 일반에게는 오퍼레터 단계의 며칠째·주황이 없고, 그 카드는 순서에서도 뒤에 둔다', () => {
-                const data = board(login(4, ['P-1']))
+                const data = board(login(3, ['P-1']))
 
                 expect(applicant(data, 2)).not.toHaveProperty('days_in_stage')
                 expect(applicant(data, 2)).not.toHaveProperty('is_overdue')
@@ -181,7 +184,7 @@ describe('postingController', () => {
 
             it.each([
                 ['C레벨', 2],
-                ['일반', 4],
+                ['일반', 3],
             ])('%s은 초대가 없거나, 삭제됐거나, 다른 공고의 것이면 403이고 지원자 정보가 없다', (_name, roleId) => {
                 const notInvited = login(roleId)
                 const otherPosting = login(roleId, ['P-2'])
@@ -194,15 +197,15 @@ describe('postingController', () => {
                 }
             })
 
-            it('없앤 권한 3은 초대가 있어도, 공고가 없어도 403이다', () => {
-                const token = login(3, ['P-1'])
+            it('없앤 권한 4는 초대가 있어도, 공고가 없어도 403이다', () => {
+                const token = login(4, ['P-1'])
 
-                expect(getBoard(token, 'P-1')).toEqual(FORBIDDEN)
-                expect(getBoard(token, 'P-없음')).toEqual(FORBIDDEN)
+                expect(getBoard(token, 'P-1')).toEqual(NO_MENU)
+                expect(getBoard(token, 'P-없음')).toEqual(NO_MENU)
             })
 
             it('초대를 삭제하면 다음 요청부터 보드는 403이다', () => {
-                const token = login(4, ['P-1'])
+                const token = login(3, ['P-1'])
                 expect(getBoard(token, 'P-1').status).toBe(200)
                 const { invitationSheet } = container.cradle
                 const { record } = invitationSheet.read().rows[0]
@@ -213,17 +216,17 @@ describe('postingController', () => {
 
             it('모르는 권한은 초대가 있어도, 공고가 없어도 403이다', () => {
                 // 권한 탭에 없는 번호는 계정을 만든 뒤 시트에서 바꾼다
-                const token = login(4, ['P-1'])
+                const token = login(3, ['P-1'])
                 const { accountSheet } = container.cradle
                 const { record } = accountSheet.read().rows.at(-1)!
                 accountSheet.update('계정_id', { ...record, 권한_id: '99' })
 
-                expect(getBoard(token, 'P-1')).toEqual(FORBIDDEN)
-                expect(getBoard(token, 'P-없음')).toEqual(FORBIDDEN)
+                expect(getBoard(token, 'P-1')).toEqual(NO_MENU)
+                expect(getBoard(token, 'P-없음')).toEqual(NO_MENU)
             })
 
             it('거부하면 메일, 성명, 계정 번호 없이 WARN을 남긴다', () => {
-                const token = login(4)
+                const token = login(3)
                 const warn = vi.spyOn(container.cradle.logger, 'warn')
 
                 getBoard(token, 'P-1')
@@ -233,7 +236,7 @@ describe('postingController', () => {
             })
 
             it('posting_id가 없으면 400이다. 일반 권한이어도 403보다 먼저다', () => {
-                for (const token of [login(1), login(4)]) {
+                for (const token of [login(1), login(3)]) {
                     expect(getBoard(token)).toMatchObject({ status: 400 })
                     expect(getBoard(token, '')).toMatchObject({ status: 400 })
                     expect(serverApi({ method: 'GET', url: '/postings/board', token })).toMatchObject({ status: 400 })
@@ -241,7 +244,7 @@ describe('postingController', () => {
             })
 
             it.each(['P-없음', 'P-9'])('없거나 삭제된 공고(%s)는 400 "공고가 없습니다"다', (postingId) => {
-                for (const token of [login(1), login(2, [postingId]), login(4)]) {
+                for (const token of [login(1), login(2, [postingId]), login(3)]) {
                     expect(getBoard(token, postingId)).toEqual({ status: 400, data: { code: 'INVALID', message: '공고가 없습니다' } })
                 }
             })
@@ -258,7 +261,7 @@ describe('postingController', () => {
             })
 
             it('로그에 이름, 연봉, 메모, 링크, 메일을 남기지 않는다', () => {
-                const tokens = [login(1), login(2, ['P-1']), login(4, ['P-1']), login(4)]
+                const tokens = [login(1), login(2, ['P-1']), login(3, ['P-1']), login(3)]
                 takeLogs(container.cradle)
                 const messages: string[] = []
                 for (const method of ['debug', 'info', 'warn', 'warnOnce', 'error'] as const) {
@@ -291,7 +294,7 @@ describe('postingController', () => {
         })
 
         it('두 API를 불러도 시트의 쓰기 메서드를 한 번도 실행하지 않는다', () => {
-            const tokens = [login(1), login(2, ['P-1']), login(4, ['P-1']), login(4)]
+            const tokens = [login(1), login(2, ['P-1']), login(3, ['P-1']), login(3)]
             const { cradle } = container
             const sheets: SheetClient[] = [
                 cradle.postingSheet,
@@ -370,10 +373,11 @@ describe('postingController', () => {
             addPosting('P-2', '마감')
             insertPosting(container.cradle, { posting_id: 'P-9', deleted_at: daysAgo(1) })
 
-            for (const roleId of [1, 2, 3, 4]) {
+            for (const roleId of [1, 2, 3]) {
                 expect(ids(login(roleId))).toEqual(['P-1', 'P-2'])
             }
-            expect(ids(login(4, ['P-2', 'P-9']))).toEqual(['P-1', 'P-2'])
+            expect(serverApi({ method: 'GET', url: '/postings', token: login(4) }).status).toBe(403)
+            expect(ids(login(3, ['P-2', 'P-9']))).toEqual(['P-1', 'P-2'])
         })
 
         it('인원 수와 주황 개수는 보드의 칸별 인원 수, 주황 지원자 수와 같다', () => {
@@ -391,7 +395,7 @@ describe('postingController', () => {
             addApplicant('P-1', '모름', 30)
             addApplicant('P-1', '서류접수', 30, { deleted_at: daysAgo(1) })
 
-            for (const token of [login(1), login(2, ['P-1', 'P-2']), login(4, ['P-1', 'P-2'])]) {
+            for (const token of [login(1), login(2, ['P-1', 'P-2']), login(3, ['P-1', 'P-2'])]) {
                 const [first, second] = list(token)
                 const response = serverApi({ method: 'GET', url: '/postings/board', token, params: { posting_id: 'P-1' } })
                 const { applicants } = response.data as BoardResponse
@@ -413,15 +417,15 @@ describe('postingController', () => {
             addApplicant('P-2', '서류접수', 3)
             const base = ['posting_id', 'title', 'status', 'link', 'can_view_applicants']
 
-            for (const posting of list(login(4))) {
+            for (const posting of list(login(3))) {
                 expect(Object.keys(posting)).toEqual(base)
             }
-            for (const roleId of [2, 4]) {
+            for (const roleId of [2, 3]) {
                 const [invited, notInvited] = list(login(roleId, ['P-1']))
                 expect(Object.keys(invited)).toEqual([...base, 'stage_counts', 'overdue_count'])
                 expect(Object.keys(notInvited)).toEqual(base)
             }
-            for (const token of [login(1), login(4, ['P-1', 'P-2'])]) {
+            for (const token of [login(1), login(3, ['P-1', 'P-2'])]) {
                 for (const posting of list(token)) {
                     expect(Object.keys(posting)).toEqual([...base, 'stage_counts', 'overdue_count'])
                 }
@@ -468,7 +472,7 @@ describe('postingController', () => {
             addPosting('P-2', '진행', 2)
             addPosting('P-3', '진행', 3)
             const hidden = addApplicant('P-1', '서류접수', 0)
-            const tokens = [login(2, ['P-3']), login(4, ['P-3'])]
+            const tokens = [login(2, ['P-3']), login(3, ['P-3'])]
             const before = tokens.map(list)
 
             changeStageChangedAt(hidden, 30)
@@ -486,7 +490,7 @@ describe('postingController', () => {
             const offer = addApplicant('P-1', '오퍼레터', 0)
             addApplicant('P-1', '서류접수', 5)
             addApplicant('P-2', '서류접수', 5)
-            const token = login(4, ['P-1', 'P-2'])
+            const token = login(3, ['P-1', 'P-2'])
             const before = list(token)
 
             changeStageChangedAt(offer, 90)
@@ -503,15 +507,16 @@ describe('postingController', () => {
             const readColumns = vi.spyOn(applicantSheet, 'readColumns')
             const readRows = vi.spyOn(applicantSheet, 'readRows')
 
-            for (const token of [login(1), login(2, ['P-1', 'P-2']), login(4, ['P-1', 'P-2'])]) {
+            for (const token of [login(1), login(2, ['P-1', 'P-2']), login(3, ['P-1', 'P-2'])]) {
                 read.mockClear()
                 list(token)
                 expect(read).toHaveBeenCalledTimes(1)
             }
             read.mockClear()
-            for (const token of [login(2), login(3), login(4)]) {
+            for (const token of [login(2), login(3)]) {
                 list(token)
             }
+            expect(serverApi({ method: 'GET', url: '/postings', token: login(4) }).status).toBe(403)
             expect(read).not.toHaveBeenCalled()
             expect(readColumns).not.toHaveBeenCalled()
             expect(readRows).not.toHaveBeenCalled()
@@ -562,8 +567,7 @@ describe('postingController', () => {
         it.each([
             ['관리자', 1],
             ['C레벨', 2],
-            ['일반', 4],
-            ['없앤 권한 3', 3],
+            ['일반', 3],
         ])('%s은 초대가 없어도 삭제되지 않은 공고의 본문을 읽는다', (_name, roleId) => {
             const token = login(roleId)
 
@@ -571,12 +575,16 @@ describe('postingController', () => {
             expect(getBody(token, 'P-2')).toEqual({ status: 200, data: { body_html: OTHER_BODY } })
         })
 
+        it('없앤 권한 4는 초대가 있어도 본문을 읽지 못한다', () => {
+            expect(getBody(login(4, ['P-1']), 'P-1')).toEqual({ status: 403, data: { code: 'FORBIDDEN', message: '이 메뉴를 볼 권한이 없습니다' } })
+        })
+
         it('본문이 비어 있으면 빈 문자열이다', () => {
             expect(getBody(login(1), 'P-3')).toEqual({ status: 200, data: { body_html: '' } })
         })
 
         it('초대받지 않은 일반은 목록과 본문은 보고 지원자 보드는 403이다', () => {
-            const token = login(4)
+            const token = login(3)
 
             const list = serverApi({ method: 'GET', url: '/postings', token })
             const board = serverApi({ method: 'GET', url: '/postings/board', token, params: { posting_id: 'P-1' } })
@@ -594,13 +602,13 @@ describe('postingController', () => {
         })
 
         it.each(['P-없음', 'P-9'])('없거나 삭제된 공고(%s)는 400 "공고가 없습니다"다', (postingId) => {
-            for (const token of [login(1), login(2), login(3, [postingId]), login(4)]) {
+            for (const token of [login(1), login(2), login(3, [postingId])]) {
                 expect(getBody(token, postingId)).toEqual(NO_POSTING)
             }
         })
 
         it('필요한 그 행만 읽고 시트 전체를 읽지 않는다', () => {
-            const token = login(4)
+            const token = login(3)
             const { postingSheet } = container.cradle
             const read = vi.spyOn(postingSheet, 'read')
             const readColumns = vi.spyOn(postingSheet, 'readColumns')
@@ -615,7 +623,7 @@ describe('postingController', () => {
         })
 
         it('행을 찾은 뒤 시트의 행이 밀리면 다른 공고의 본문을 주지 않는다', () => {
-            const token = login(4)
+            const token = login(3)
             const { postingSheet } = container.cradle
             const readRows = postingSheet.readRows
             vi.spyOn(postingSheet, 'readRows').mockImplementation(() => readRows([5]))
@@ -643,7 +651,7 @@ describe('postingController', () => {
         })
 
         it('로그에 본문을 남기지 않는다', () => {
-            const tokens = [login(1), login(4)]
+            const tokens = [login(1), login(3)]
             const messages: string[] = []
             for (const method of ['debug', 'info', 'warn', 'warnOnce', 'error'] as const) {
                 vi.spyOn(container.cradle.logger, method).mockImplementation((message: string) => { messages.push(message) })

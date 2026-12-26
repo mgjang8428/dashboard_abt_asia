@@ -2,7 +2,7 @@ import { container } from '../../config/container.ts'
 import { parsePostingIdRequest, toBoardResponse, toPostingListResponse } from '../dto/postingDto.ts'
 import type { Handler, RequestContext } from '../types.ts'
 
-/** 공고 목록을 돌려준다. 로그인한 사람은 모두 부를 수 있고, 지원자를 볼 수 있는지는 권한과 초대에 따라 다르다. */
+/** 공고 목록을 돌려준다. 채용 공고 메뉴를 볼 수 있는 사람이 부를 수 있고(메뉴 확인은 필터가 한다), 지원자를 볼 수 있는지는 권한과 초대에 따라 다르다. */
 export const getAll: Handler = (_request, context) => {
     const data = toPostingListResponse(container.cradle.applicantService.findPostings(toViewer(context)))
     return { status: 200, data }

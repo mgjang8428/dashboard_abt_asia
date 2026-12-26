@@ -1,3 +1,4 @@
+import { MenuAccess, type Menu, type MenuRoleId } from '../entity/menuAccess.ts'
 import { SystemSetting } from '../entity/systemSetting.ts'
 
 /** 시스템 설정을 읽고 저장한다. */
@@ -5,6 +6,10 @@ export interface SettingRepository {
     /** 저장한 적이 없거나 값이 잘못됐으면 처음 값(DEBUG 끔, INFO 켬)을 쓴다. */
     find(): SystemSetting
     update(setting: SystemSetting): void
+    /** 저장한 적이 없으면 처음 값, 값이 잘못됐으면 꺼짐이다. */
+    findMenuAccess(roleId: MenuRoleId, menu: Menu): MenuAccess
+    /** 그 권한의 그 메뉴만 저장한다. */
+    updateMenuAccess(access: MenuAccess): void
 }
 
 /** 엔티티의 값 이름 → 스크립트 속성 이름. 시스템 설정은 모두 SYS_SET_으로 시작한다. */
@@ -26,6 +31,23 @@ export class PropertySettingRepository implements SettingRepository {
             [PROPERTY_NAMES.log_debug]: this.toValue(log_debug),
             [PROPERTY_NAMES.log_info]: this.toValue(log_info),
         })
+    }
+
+    findMenuAccess(roleId: MenuRoleId, menu: Menu): MenuAccess {
+        const value = PropertiesService.getScriptProperties().getProperty(this.menuPropertyName(roleId, menu))
+        if (value === null) {
+            return MenuAccess.createDefault(roleId, menu)
+        }
+        // 깨진 값을 처음 값으로 보면 관리자가 끈 메뉴가 다시 켜질 수 있다
+        return new MenuAccess({ role_id: roleId, menu, enabled: value === 'on' })
+    }
+
+    updateMenuAccess({ role_id, menu, enabled }: MenuAccess): void {
+        PropertiesService.getScriptProperties().setProperty(this.menuPropertyName(role_id, menu), this.toValue(enabled))
+    }
+
+    private menuPropertyName(roleId: MenuRoleId, menu: Menu): string {
+        return `SYS_SET_MENU_${menu.toUpperCase()}_${roleId}`
     }
 
     private toBoolean(value: string | null, defaultValue: boolean): boolean {

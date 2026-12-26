@@ -15,6 +15,7 @@ import type { AccessTokenOwner, AccessTokenRepository } from '../../src/domain/a
 import { SESSION_HEADERS } from '../../src/domain/auth/repository/mapper/sessionMapper.ts'
 import type { TokenGenerator } from '../../src/domain/auth/repository/tokenGenerator.ts'
 import { DAILY_LOG_HEADERS } from '../../src/domain/log/repository/mapper/dailyLogMapper.ts'
+import { MenuAccess } from '../../src/domain/setting/entity/menuAccess.ts'
 import { SystemSetting } from '../../src/domain/setting/entity/systemSetting.ts'
 import type { SettingRepository } from '../../src/domain/setting/repository/settingRepository.ts'
 import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/mapper/roleMapper.ts'
@@ -255,10 +256,19 @@ export function fakeAccessTokenRepository(): AccessTokenRepository & { owners: M
 /** 메모리에 두는 가짜 설정 저장소. 처음에는 DEBUG를 끄고 INFO를 켠다. */
 export function fakeSettingRepository(): SettingRepository {
     let saved = { log_debug: false, log_info: true }
+    const menus = new Map<string, boolean>()
     return {
         find: () => new SystemSetting(saved),
         update({ log_debug, log_info }) {
             saved = { log_debug, log_info }
+        },
+        findMenuAccess(roleId, menu) {
+            const access = MenuAccess.createDefault(roleId, menu)
+            access.update(menus.get(`${menu}_${roleId}`) ?? access.enabled)
+            return access
+        },
+        updateMenuAccess({ role_id, menu, enabled }) {
+            menus.set(`${menu}_${role_id}`, enabled)
         },
     }
 }
@@ -272,11 +282,11 @@ export function fakeTokenGenerator(): TokenGenerator {
     }
 }
 
-/** 권한 3개(1 관리자, 2 C레벨, 4 일반)가 들어 있는 가짜 권한 시트. 3번은 실제 시트처럼 삭제된 행이다. */
+/** 권한 3개(1 관리자, 2 C레벨, 3 일반)가 들어 있는 가짜 권한 시트. */
 export function fakeRoleSheet(): SheetClient {
     const sheet = fakeSheetClient(ROLE_HEADERS, '권한')
-    for (const name of ['관리자', 'C레벨', '면접관', '일반']) {
-        sheet.insert(ROLE_COLUMNS.role_id, { [ROLE_COLUMNS.name]: name, [ROLE_COLUMNS.created_at]: '', [ROLE_COLUMNS.updated_at]: '', [ROLE_COLUMNS.deleted_at]: name === '면접관' ? '2026-12-01T00:00:00+09:00' : '' })
+    for (const name of ['관리자', 'C레벨', '일반']) {
+        sheet.insert(ROLE_COLUMNS.role_id, { [ROLE_COLUMNS.name]: name, [ROLE_COLUMNS.created_at]: '', [ROLE_COLUMNS.updated_at]: '', [ROLE_COLUMNS.deleted_at]: '' })
     }
     return sheet
 }
@@ -289,7 +299,7 @@ export function insertEmployee({ employeeSheet, employeeMapper }: Cradle, name =
 }
 
 /** 새 직원과 그 직원의 계정을 만든다. */
-export function createAccount(cradle: Cradle, email: string, roleId = 4): AccountResult {
+export function createAccount(cradle: Cradle, email: string, roleId = 3): AccountResult {
     return cradle.accountService.create({ employee_id: insertEmployee(cradle), email, role_id: roleId })
 }
 
@@ -338,6 +348,14 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         stageHistorySheet: asValue(fakeSheetClient(STAGE_HISTORY_HEADERS, '단계_이력')),
         invitationSheet: asValue(fakeSheetClient(INVITATION_HEADERS, '면접관_초대')),
     })
+}
+
+/** 소프트 삭제된 권한 행을 시트에 넣고 그 번호를 반환한다. */
+export function insertDeletedRole({ roleSheet }: Cradle): number {
+    const record = roleSheet.insert(ROLE_COLUMNS.role_id, {
+        [ROLE_COLUMNS.name]: '삭제된 권한', [ROLE_COLUMNS.created_at]: '', [ROLE_COLUMNS.updated_at]: '', [ROLE_COLUMNS.deleted_at]: '2026-12-01T00:00:00+09:00',
+    })
+    return Number(record[ROLE_COLUMNS.role_id])
 }
 
 /** 시트에서 권한을 소프트 삭제한다. */

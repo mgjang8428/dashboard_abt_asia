@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../../../src/api/route/index.ts'
 import { DomainError } from '../../../../src/common/errors.ts'
 import { container, type Cradle } from '../../../../src/config/container.ts'
+import { openRoutes } from '../../../../src/config/securityConfig.ts'
 import { SystemSetting } from '../../../../src/domain/setting/entity/systemSetting.ts'
 import { serverApi } from '../../../../src/main.ts'
 import { createAccount, registerFakes, savedLogs } from '../../../support/fakes.ts'
+
+/** 메뉴에 연결하지 않은 API는 일반이 부를 수 없으므로 테스트하는 동안 openRoutes에 넣는다. */
+const TEST_ROUTES = ['GET /test', 'GET /test/invalid', 'GET /test/broken']
 
 describe('requestLogFilter', () => {
     let cradle: Cradle
@@ -24,12 +28,14 @@ describe('requestLogFilter', () => {
         }
         routes['GET /test/invalid'] = () => { throw new DomainError('잘못된 값') }
         routes['GET /test/broken'] = () => { throw new TypeError('버그') }
+        openRoutes.push(...TEST_ROUTES)
         vi.useFakeTimers()
     })
     afterEach(() => {
         delete routes['GET /test']
         delete routes['GET /test/invalid']
         delete routes['GET /test/broken']
+        openRoutes.splice(-TEST_ROUTES.length)
         vi.useRealTimers()
         vi.restoreAllMocks()
     })

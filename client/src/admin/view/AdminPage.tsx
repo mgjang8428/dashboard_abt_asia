@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { useAdminPage, type AdminMenu } from '../viewmodel/useAdminPage.ts'
+import MenuAccessPage from './MenuAccessPage.tsx'
 import SyncPage from './SyncPage.tsx'
 import SystemLogPage from './SystemLogPage.tsx'
 import SystemSettingPage from './SystemSettingPage.tsx'
@@ -7,6 +8,7 @@ import UserManagePage from './UserManagePage.tsx'
 
 const menus: { key: AdminMenu; label: string; Page: ComponentType }[] = [
   { key: 'users', label: '사용자 관리', Page: UserManagePage },
+  { key: 'menuAccess', label: '권한별 메뉴', Page: MenuAccessPage },
   { key: 'syncs', label: '직원 데이터 수동 동기화', Page: SyncPage },
   { key: 'logs', label: '시스템 로그', Page: SystemLogPage },
   { key: 'settings', label: '시스템 설정', Page: SystemSettingPage },

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ForbiddenError } from '../../../../src/common/errors.ts'
 import type { ApplicantStage } from '../../../../src/domain/applicant/entity/applicant.ts'
-import { createAccount, createTestContainer, insertApplicant, insertPosting, takeLogs } from '../../../support/fakes.ts'
+import { createAccount, createTestContainer, insertApplicant, insertInvitation, insertPosting, takeLogs } from '../../../support/fakes.ts'
 
 /** 관리자와 공고 하나, 서류접수 지원자 한 명을 둔다. */
 function setUp(values: Parameters<typeof insertApplicant>[1] = {}) {
@@ -22,6 +23,20 @@ function setUp(values: Parameters<typeof insertApplicant>[1] = {}) {
 
     return { cradle, applicant, histories, move, insertHistory }
 }
+
+describe('applicantService.findBoard', () => {
+    // 메뉴 필터를 거치지 않고 service를 직접 불러, service도 막는지 확인한다
+    it.each([4, 99])('모르는 권한 %i은 초대가 있어도, 공고가 없어도 ForbiddenError다', (roleId) => {
+        const { cradle } = setUp()
+        insertInvitation(cradle, 'P-1', 7)
+        insertInvitation(cradle, 'P-없음', 7)
+        const find = (posting_id: string) =>
+            () => cradle.applicantService.findBoard({ posting_id, is_admin: false, role_id: roleId, employee_id: 7 })
+
+        expect(find('P-1')).toThrow(ForbiddenError)
+        expect(find('P-없음')).toThrow(ForbiddenError)
+    })
+})
 
 describe('applicantService.move', () => {
     it('면접요청 → 면접완료 → 평가 → 면접요청이면 2차이고, 평가에 있는 동안 시트의 차수는 비어 있다', () => {
