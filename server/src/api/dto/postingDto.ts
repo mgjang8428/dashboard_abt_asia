@@ -41,6 +41,8 @@ export interface ApplicantResponse {
     desired_salary?: string
     /** 관리자에게만 있다. */
     memo?: string
+    /** 관리자에게만 있다. 비어 있으면 빈 문자열. */
+    memo_updated_at?: string
     /** 관리자에게만 있다. */
     email?: string
     /** 관리자에게만 있다. */
@@ -105,7 +107,7 @@ function toPostingResponse({ posting_id, title, status, link }: PostingResult): 
 }
 
 export function toApplicantResponse(applicant: ApplicantResult): ApplicantResponse {
-    const { resume_link, days_in_stage, is_overdue, desired_salary, memo, email, updated_at } = applicant
+    const { resume_link, days_in_stage, is_overdue, desired_salary, memo, memo_updated_at, email, updated_at } = applicant
     return {
         applicant_id: applicant.applicant_id,
         name: applicant.name,
@@ -119,6 +121,7 @@ export function toApplicantResponse(applicant: ApplicantResult): ApplicantRespon
         ...(is_overdue !== undefined && { is_overdue }),
         ...(desired_salary !== undefined && { desired_salary }),
         ...(memo !== undefined && { memo }),
+        ...(memo_updated_at !== undefined && { memo_updated_at }),
         ...(email !== undefined && { email }),
         ...(updated_at !== undefined && { updated_at }),
     }

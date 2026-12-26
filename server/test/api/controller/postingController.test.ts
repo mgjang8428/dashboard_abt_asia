@@ -13,6 +13,7 @@ describe('postingController', () => {
         /** 시트에만 있는 값. 응답과 로그에서 찾는다. */
         const SALARY = '연봉-9999만원'
         const MEMO = '메모-비공개내용'
+        const MEMO_AT = '2026-12-18T09:00:00+09:00'
 
         const FORBIDDEN = { status: 403, data: { code: 'FORBIDDEN', message: '지원자를 볼 권한이 없습니다' } }
 
@@ -46,6 +47,7 @@ describe('postingController', () => {
                 resume_link: 'https://example.com/resume',
                 desired_salary: SALARY,
                 memo: MEMO,
+                memo_updated_at: MEMO_AT,
                 ...values,
             })
         }
@@ -130,6 +132,7 @@ describe('postingController', () => {
                     is_overdue: true,
                     desired_salary: SALARY,
                     memo: MEMO,
+                    memo_updated_at: MEMO_AT,
                     email: '',
                     updated_at: '',
                 })
@@ -150,10 +153,12 @@ describe('postingController', () => {
                     expect(item.desired_salary).toBe(SALARY)
                     expect(item.resume_link).toBe('https://example.com/resume')
                     expect(item).not.toHaveProperty('memo')
+                    expect(item).not.toHaveProperty('memo_updated_at')
                     expect(item).toHaveProperty('days_in_stage')
                     expect(item).toHaveProperty('is_overdue')
                 }
                 expect(JSON.stringify(data)).not.toContain(MEMO)
+                expect(JSON.stringify(data)).not.toContain(MEMO_AT)
             })
 
             it('초대받은 일반의 응답에는 연봉·메모·이력서의 값도 필드도 없고, 경력 요약과 포트폴리오는 있다', () => {
@@ -167,12 +172,13 @@ describe('postingController', () => {
                 for (const item of data.applicants) {
                     expect(item).not.toHaveProperty('desired_salary')
                     expect(item).not.toHaveProperty('memo')
+                    expect(item).not.toHaveProperty('memo_updated_at')
                     expect(item).not.toHaveProperty('resume_link')
                     expect(item).toHaveProperty('career_summary')
                     expect(item).toHaveProperty('portfolio_link')
                 }
                 const json = JSON.stringify(data)
-                for (const secret of [SALARY, MEMO, 'https://example.com/resume', 'resume_link', 'desired_salary', 'memo', 'excluded_count']) {
+                for (const secret of [SALARY, MEMO, MEMO_AT, 'https://example.com/resume', 'resume_link', 'desired_salary', 'memo', 'excluded_count']) {
                     expect(json, secret).not.toContain(secret)
                 }
             })

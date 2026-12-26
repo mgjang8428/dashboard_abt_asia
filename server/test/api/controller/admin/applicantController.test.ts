@@ -106,13 +106,15 @@ describe('POST /admin/applicants', () => {
         ])
         expect(response.data).toEqual(board().applicants[0])
         expect(response.data).toMatchObject({
-            stage: 'DOCUMENT', days_in_stage: 0, is_overdue: false, interview_round: 1, updated_at: at,
+            stage: 'DOCUMENT', days_in_stage: 0, is_overdue: false, interview_round: 1, updated_at: at, memo_updated_at: at,
         })
     })
 
     it('이름과 지원일만 있어도 되고, 앞뒤 공백은 지운다. 같은 이름도 등록한다', () => {
         expect(create({ ...EMPTY_VALUES, name: '  지원자  ', applied_on: ' 2026-12-22 ' }).status).toBe(200)
-        expect(create(EMPTY_VALUES).status).toBe(200)
+        const second = create(EMPTY_VALUES)
+        expect(second.status).toBe(200)
+        expect(second.data).toHaveProperty('memo_updated_at', '')
 
         const { applicants, histories } = rows()
         expect(applicants.map((row) => [row.지원자_id, row.이름, row.지원일, row.메모_수정시각]))
@@ -569,12 +571,26 @@ describe('PUT /admin/applicants, PUT /admin/applicants/memo', () => {
         const saved = saveMemo()
         const at = updatedAt(saved)
         expect(applicants()[1]).toEqual({ ...before, 메모: '비밀메모', 메모_수정시각: at, 수정시각: at })
+        expect(saved.data).toHaveProperty('memo_updated_at', at)
 
         const cleared = saveMemo({ memo: '', updated_at: at })
         const clearedAt = updatedAt(cleared)
         expect(applicants()[1]).toEqual({ ...before, 메모_수정시각: clearedAt, 수정시각: clearedAt })
+        expect(cleared.data).toHaveProperty('memo_updated_at', clearedAt)
         expect(info.mock.calls).toEqual([['지원자 수정: 지원자 1번, 메모'], ['지원자 수정: 지원자 1번, 메모']])
         vi.restoreAllMocks()
+    })
+
+    it('정보를 고치거나 옮긴 응답의 memo_updated_at은 시트의 메모_수정시각 그대로다', () => {
+        const memoAt = '2026-11-30T09:00:00+09:00'
+        container.cradle.applicantSheet.updateRow(3, { 메모_수정시각: memoAt })
+
+        const updated = update({ name: '새이름' })
+        const moved = put('/admin/applicants/stage', { applicant_id: 1, updated_at: updatedAt(updated), stage: 'OFFER' })
+
+        expect(updated.data).toHaveProperty('memo_updated_at', memoAt)
+        expect(moved.data).toHaveProperty('memo_updated_at', memoAt)
+        expect(applicants()[1].메모_수정시각).toBe(memoAt)
     })
 
     it('빈 문자열이면 값을 지우고, 연봉을 바꾸면 그 항목만 로그에 적는다', () => {

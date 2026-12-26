@@ -67,6 +67,8 @@ export interface ApplicantResult {
     is_overdue?: boolean
     desired_salary?: string
     memo?: string
+    /** 시트의 메모_수정시각. 비어 있으면 빈 문자열. */
+    memo_updated_at?: string
     email?: string
     /** 시트의 수정시각. 먼저 바뀐 지원자를 덮어쓰지 않는 데 쓴다. */
     updated_at?: string
@@ -111,6 +113,11 @@ export function toApplicantResult(
         ...(!hidesPeriod && { days_in_stage: applicant.daysInStage(today), is_overdue: applicant.isOverdue(today) }),
         // 이력서 PDF에는 연봉이 적혀 있을 수 있어 연봉과 같이 막는다
         ...(scope !== 'WITHOUT_SALARY' && { resume_link: applicant.resumeWebLink(), desired_salary: applicant.desired_salary }),
-        ...(scope === 'FULL' && { memo: applicant.memo, email: applicant.email, updated_at: applicant.updated_at }),
+        ...(scope === 'FULL' && {
+            memo: applicant.memo,
+            memo_updated_at: applicant.memo_updated_at,
+            email: applicant.email,
+            updated_at: applicant.updated_at,
+        }),
     }
 }
