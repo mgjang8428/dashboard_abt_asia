@@ -15,7 +15,7 @@ import {
 import SyncLogTable from '../../../src/admin/view/SyncLogTable.tsx'
 import SyncRunTable from '../../../src/admin/view/SyncRunTable.tsx'
 import SyncStatusPanel from '../../../src/admin/view/SyncStatusPanel.tsx'
-import { syncRun, syncStatus } from '../syncFixtures.ts'
+import { syncRun, syncStatus, unreadableRaw } from '../syncFixtures.ts'
 import { isResetConfirmed } from '../../../src/admin/model/syncList.ts'
 
 // 화면 전체는 상태만 바꿔 그린다. 화면에 보여줄 값을 만드는 함수는 그대로 쓴다
@@ -86,11 +86,24 @@ describe('직원 데이터 수동 동기화 화면', () => {
   })
 
   it('RAW를 읽지 못하면 이유를 보여주고 나머지는 그대로 보여준다', () => {
-    const shown = text(<SyncStatusPanel status={toStatusView(syncStatus({ raw: { count: null, message: '탭이 없습니다' } }))} />)
+    const shown = text(<SyncStatusPanel status={toStatusView(syncStatus({ raw: unreadableRaw('탭이 없습니다') }))} />)
 
     expect(shown).toContain('확인할 수 없음 탭이 없습니다')
     expect(shown).toContain('정제 시트 직원 수 10명')
     expect(shown).toContain('2026-12-25 10:01:05')
+    expect(shown).not.toContain('전체:')
+  })
+
+  it('RAW 직원 수 아래에 명부의 행 수와 다른 이유를 회색 글씨로 보여주고, 제외한 행이 없으면 보여주지 않는다', () => {
+    const raw = { count: 113, row_count: 116, duplicate_count: 2, no_employee_no_count: 1, message: null }
+    const html = renderToStaticMarkup(<SyncStatusPanel status={toStatusView(syncStatus({ raw }))} />)
+
+    expect(html).toContain(
+      '113명<span class="block text-sm text-gray-500">전체: 116행</span>'
+        + '<span class="block text-sm text-gray-500">중복 제외: 2건</span>'
+        + '<span class="block text-sm text-gray-500">사번 없음: 1건</span>',
+    )
+    expect(text(<SyncStatusPanel status={toStatusView(syncStatus())} />)).not.toContain('전체:')
   })
 
   it('두 직원 수가 다르면 안내하고, 임의 사용자와 삭제된 직원 수는 보여주지 않는다', () => {

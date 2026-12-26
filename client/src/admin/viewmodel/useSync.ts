@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useStore } from 'zustand'
 import type { SyncLog, SyncLogLevel, SyncResult, SyncRun, SyncStatus } from '../model/syncApi.ts'
 import {
+  describeExcludedRows,
   filterSyncLogs,
   formatDuration,
   formatLogTime,
@@ -18,6 +19,8 @@ import { syncStore } from './syncStore.ts'
 export interface StatusView {
   /** RAW를 읽지 못했으면 null. */
   rawCount: string | null
+  /** 명부의 행 수와 직원 수가 다른 이유를 한 줄씩. 보여줄 것이 없으면 빈 배열. */
+  rawNotes: string[]
   rawMessage: string | null
   cleanedCount: string
   /** 실행한 적이 없으면 null. */
@@ -29,6 +32,7 @@ export function toStatusView(status: SyncStatus): StatusView {
   const { raw, cleaned, last_success_at, last_run } = status
   return {
     rawCount: raw.count === null ? null : `${raw.count}명`,
+    rawNotes: describeExcludedRows(raw),
     rawMessage: raw.message,
     cleanedCount: `${cleaned.count}명`,
     last: last_run && {

@@ -9,7 +9,13 @@ export type SyncLogResponse = SyncLogResult
 export type SyncResetResponse = EmployeeResetResult
 
 export interface SyncStatusResponse {
-    raw: { count: number | null, message: string | null }
+    raw: {
+        count: number | null
+        row_count: number | null
+        duplicate_count: number | null
+        no_employee_no_count: number | null
+        message: string | null
+    }
     cleaned: { count: number }
     last_success_at: string | null
     last_run: SyncRunResponse | null
@@ -46,8 +52,9 @@ export function toSyncResetResponse({ employees, accounts }: EmployeeResetResult
 }
 
 export function toSyncStatusResponse({ raw, cleaned, last_success_at, last_run }: EmployeeSyncStatusResult): SyncStatusResponse {
+    const { count, row_count, duplicate_count, no_employee_no_count, message } = raw
     return {
-        raw: { count: raw.count, message: raw.message },
+        raw: { count, row_count, duplicate_count, no_employee_no_count, message },
         cleaned: { count: cleaned.count },
         last_success_at,
         last_run: last_run && toSyncRunResponse(last_run),

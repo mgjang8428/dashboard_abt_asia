@@ -12,7 +12,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 
 /** 두 시트의 직원 수와 최근 동기화. */
 function SyncStatusPanel({ status }: { status: StatusView }) {
-  const { rawCount, rawMessage, cleanedCount, last, mismatch } = status
+  const { rawCount, rawNotes, rawMessage, cleanedCount, last, mismatch } = status
 
   return (
     <div className="flex flex-col gap-2">
@@ -24,6 +24,11 @@ function SyncStatusPanel({ status }: { status: StatusView }) {
               <span className="block text-sm text-red-700">{rawMessage}</span>
             </>
           )}
+          {rawNotes.map((note) => (
+            <span key={note} className="block text-sm text-gray-500">
+              {note}
+            </span>
+          ))}
         </Item>
         <Item label="정제 시트 직원 수">{cleanedCount}</Item>
         {last && (

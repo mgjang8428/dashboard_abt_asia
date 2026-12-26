@@ -32,8 +32,17 @@ export interface SyncLog {
 }
 
 export interface SyncStatus {
-  /** 명부를 읽지 못하면 count는 null이고 message에 이유가 온다. */
-  raw: { count: number | null; message: string | null }
+  /** 명부를 읽지 못하면 네 수는 모두 null이고 message에 이유가 온다. */
+  raw: {
+    count: number | null
+    /** 명부의 전체 행 수. count + duplicate_count + no_employee_no_count와 같다. */
+    row_count: number | null
+    /** 같은 사번이라 세지 않은 행 수. */
+    duplicate_count: number | null
+    /** 사번이 없어 세지 않은 행 수. */
+    no_employee_no_count: number | null
+    message: string | null
+  }
   cleaned: { count: number }
   /** 성공한 적이 없으면 null. */
   last_success_at: string | null

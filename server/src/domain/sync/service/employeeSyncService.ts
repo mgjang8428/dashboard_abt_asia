@@ -184,18 +184,30 @@ export class EmployeeSyncService {
         }
     }
 
-    /** 인사 명부의 직원 수. 사번이 있는 행을 사번 기준으로 중복 없이 센다. */
+    /** 인사 명부의 직원 수(사번이 있는 행을 사번 기준으로 중복 없이)와, 행 수가 그보다 많은 이유별 행 수. */
     private countRoster(): EmployeeSyncStatusResult['raw'] {
         try {
-            const employeeNos = this.rawEmployeeRepository.findAll().map((row) => row.employee_no).filter((employeeNo) => employeeNo !== '')
-            return { count: new Set(employeeNos).size, message: null }
+            const rows = this.rawEmployeeRepository.findAll()
+            const employeeNos = rows.map((row) => row.employee_no).filter((employeeNo) => employeeNo !== '')
+            const count = new Set(employeeNos).size
+            return {
+                count,
+                row_count: rows.length,
+                duplicate_count: employeeNos.length - count,
+                no_employee_no_count: rows.length - employeeNos.length,
+                message: null,
+            }
         } catch (error) {
             if (error instanceof ConfigError) {
-                return { count: null, message: error.message }
+                return this.unreadRoster(error.message)
             }
             console.error(error instanceof Error ? (error.stack ?? String(error)) : String(error))
-            return { count: null, message: 'RAW 시트를 읽지 못했습니다' }
+            return this.unreadRoster('RAW 시트를 읽지 못했습니다')
         }
+    }
+
+    private unreadRoster(message: string): EmployeeSyncStatusResult['raw'] {
+        return { count: null, row_count: null, duplicate_count: null, no_employee_no_count: null, message }
     }
 
     /** 시스템 로그에 결과와 건수 한 줄을 남긴다. 사번, 성명, 메일은 적지 않는다. */

@@ -1,5 +1,6 @@
 import { asValue } from 'awilix/browser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SyncStatusResponse } from '../../../../src/api/dto/admin/syncDto.ts'
 import type { ApiRequest, ApiResponse } from '../../../../src/api/types.ts'
 import { ConfigError, DomainError, LockTimeoutError } from '../../../../src/common/errors.ts'
 import { GoogleSheetClient } from '../../../../src/common/sheet/sheetClient.ts'
@@ -418,7 +419,9 @@ describe('syncController', () => {
         it('실행한 적이 없으면 last_success_at과 last_run이 null이다', () => {
             expect(status()).toEqual({
                 status: 200,
-                data: { raw: { count: 2, message: null }, cleaned: { count: 0 }, last_success_at: null, last_run: null },
+                data: {
+                    raw: { count: 2, row_count: 2, duplicate_count: 0, no_employee_no_count: 0, message: null }, cleaned: { count: 0 }, last_success_at: null, last_run: null,
+                },
             })
         })
 
@@ -428,6 +431,22 @@ describe('syncController', () => {
 
             expect(status().data).toMatchObject({ raw: { count: 2 } })
             expect(read.mock.calls.map(([tab]) => tab.sheetNameProperty)).toEqual(['RAW_EMPLOYEE_SHEET'])
+        })
+
+        it.each([
+            ['중복만 있으면', ['1', '1', '1', '2'], { count: 2, row_count: 4, duplicate_count: 2, no_employee_no_count: 0 }],
+            ['사번 없는 행만 있으면', ['1', '2', ''], { count: 2, row_count: 3, duplicate_count: 0, no_employee_no_count: 1 }],
+            ['둘 다 있으면', ['1', '1', '2', '', ''], { count: 2, row_count: 5, duplicate_count: 1, no_employee_no_count: 2 }],
+            ['명부가 비었으면', [], { count: 0, row_count: 0, duplicate_count: 0, no_employee_no_count: 0 }],
+        ])('RAW의 행 수가 직원 수와 다른 이유를 %s 나눠 센다', (_name, employeeNos, expected) => {
+            setRoster(employeeNos.map((employeeNo) => person(employeeNo)))
+            const read = vi.spyOn(raw, 'read')
+
+            const counts = (status().data as SyncStatusResponse).raw
+
+            expect(counts).toEqual({ ...expected, message: null })
+            expect(counts.row_count).toBe(counts.count! + counts.duplicate_count! + counts.no_employee_no_count!)
+            expect(read).toHaveBeenCalledTimes(1)
         })
 
         it('정제 직원 수에는 임의 사용자와 삭제된 직원이 없고, 따로 나오지도 않는다', () => {
@@ -468,7 +487,10 @@ describe('syncController', () => {
             const before = status().data as object
             breakRaw()
 
-            expect(status()).toEqual({ status: 200, data: { ...before, raw: { count: null, message } } })
+            expect(status()).toEqual({
+                status: 200,
+                data: { ...before, raw: { count: null, row_count: null, duplicate_count: null, no_employee_no_count: null, message } },
+            })
         })
     })
 

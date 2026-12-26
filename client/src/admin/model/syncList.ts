@@ -55,6 +55,15 @@ export function isCountMismatch({ raw, cleaned, last_run }: SyncStatus): boolean
   return last_run !== null && raw.count !== null && raw.count !== cleaned.count
 }
 
+/** 명부의 행 수와 직원 수가 다른 이유를 한 줄씩. 제외한 행이 없거나 RAW를 읽지 못했으면 빈 배열. */
+export function describeExcludedRows({ row_count, duplicate_count, no_employee_no_count }: SyncStatus['raw']): string[] {
+  const reasons = [
+    ...(duplicate_count ? [`중복 제외: ${duplicate_count}건`] : []),
+    ...(no_employee_no_count ? [`사번 없음: ${no_employee_no_count}건`] : []),
+  ]
+  return reasons.length === 0 ? [] : [`전체: ${row_count}행`, ...reasons]
+}
+
 /** level이 null이면 모든 로그. */
 export function filterSyncLogs(logs: SyncLog[], level: SyncLogLevel | null): SyncLog[] {
   return level === null ? logs : logs.filter((log) => log.level === level)
