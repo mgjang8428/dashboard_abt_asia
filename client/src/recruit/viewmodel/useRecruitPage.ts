@@ -28,6 +28,7 @@ export function useRecruitPage() {
   const savingIds = useRecruitStore((s) => s.savingIds)
   const memoDrafts = useRecruitStore((s) => s.memoDrafts)
   const memoErrors = useRecruitStore((s) => s.memoErrors)
+  const deleteErrors = useRecruitStore((s) => s.deleteErrors)
 
   useEffect(() => {
     void useRecruitStore.getState().open()
@@ -73,6 +74,7 @@ export function useRecruitPage() {
           selected.applicant_id in pendingMoves || savingIds.includes(selected.applicant_id),
           memoDrafts[selected.applicant_id],
           memoErrors[selected.applicant_id],
+          deleteErrors[selected.applicant_id],
         )
       : null,
     /** 관리자는 마감 공고의 카드도 옮긴다. */
@@ -80,12 +82,13 @@ export function useRecruitPage() {
     moveError,
     moveApplicant: (applicantId: number, stage: ApplicantStage) =>
       void useRecruitStore.getState().moveApplicant(applicantId, stage),
-    /** 관리자가 상세 패널에서 정보와 메모를 고치는 동작. */
+    /** 관리자가 상세 패널에서 정보와 메모를 고치고 삭제하는 동작. */
     editing: {
       onSave: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) =>
         useRecruitStore.getState().editApplicant(applicantId, updatedAt, changes),
       onMemoChange: (applicantId: number, value: string) => useRecruitStore.getState().changeMemo(applicantId, value),
       onMemoSave: (applicantId: number) => void useRecruitStore.getState().saveMemo(applicantId),
+      onDelete: (applicantId: number) => void useRecruitStore.getState().removeApplicant(applicantId),
     },
     refresh: () => void useRecruitStore.getState().open(),
     retryBoard: () => void useRecruitStore.getState().loadBoard(),

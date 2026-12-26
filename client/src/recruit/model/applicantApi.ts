@@ -55,6 +55,11 @@ export async function updateMemo(update: MemoUpdate): Promise<Applicant> {
   return (await api.put<Applicant>('/admin/applicants/memo', update)).data
 }
 
+/** 관리자만 쓸 수 있다. updatedAt은 화면이 받은 수정시각이다. */
+export async function deleteApplicant(applicantId: number, updatedAt: string): Promise<void> {
+  await api.delete('/admin/applicants', { applicant_id: String(applicantId), updated_at: updatedAt })
+}
+
 /** 관리자만 쓸 수 있다. */
 export async function moveStage(move: StageMove): Promise<Applicant> {
   return (await api.put<Applicant>('/admin/applicants/stage', move)).data

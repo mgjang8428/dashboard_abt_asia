@@ -1,6 +1,7 @@
 import type { ApplicantProfile } from '../model/applicantApi.ts'
 import type { ApplicantStage } from '../model/postingApi.ts'
 import type { Detail, DetailItem } from '../viewmodel/boardDisplay.ts'
+import DeleteApplicant from './DeleteApplicant.tsx'
 import EditApplicant from './EditApplicant.tsx'
 import MemoField from './MemoField.tsx'
 import MoveStage from './MoveStage.tsx'
@@ -20,6 +21,7 @@ export interface ApplicantEditing {
   onSave: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) => Promise<void>
   onMemoChange: (applicantId: number, value: string) => void
   onMemoSave: (applicantId: number) => void
+  onDelete: (applicantId: number) => void
 }
 
 interface Props {
@@ -46,9 +48,19 @@ function ApplicantDetail({ detail, onMove, editing }: Props) {
         />
       )}
       {editing && (
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <EditApplicant applicant={detail.applicant} saving={detail.saving} onSave={editing.onSave} />
+          <DeleteApplicant
+            name={detail.name}
+            saving={detail.saving}
+            onDelete={() => editing.onDelete(detail.applicant_id)}
+          />
         </div>
+      )}
+      {editing && detail.deleteError && (
+        <p role="alert" className="mt-2 text-sm text-red-700">
+          {detail.deleteError}
+        </p>
       )}
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         {detail.items.map((item) => (

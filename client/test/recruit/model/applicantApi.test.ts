@@ -3,6 +3,7 @@ import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
 import {
   createApplicant,
+  deleteApplicant,
   moveStage,
   updateApplicant,
   updateMemo,
@@ -53,5 +54,18 @@ describe('applicantApi', () => {
 
     expect(callServer).toHaveBeenNthCalledWith(1, { method: 'PUT', url: '/admin/applicants', data: update, token: 'a' })
     expect(callServer).toHaveBeenNthCalledWith(2, { method: 'PUT', url: '/admin/applicants/memo', data: memo, token: 'a' })
+  })
+
+  it('삭제할 지원자와 수정시각을 문자열 params로 보낸다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: null })
+
+    await deleteApplicant(1, '')
+
+    expect(callServer).toHaveBeenCalledWith({
+      method: 'DELETE',
+      url: '/admin/applicants',
+      params: { applicant_id: '1', updated_at: '' },
+      token: 'a',
+    })
   })
 })

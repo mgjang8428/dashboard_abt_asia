@@ -91,6 +91,8 @@ export interface Detail {
   items: DetailItem[]
   /** 관리자에게만 있다. */
   memo: Memo | null
+  /** 삭제하지 못한 이유. */
+  deleteError: string | null
   /** 정보 수정 창에 채울 값. */
   applicant: Applicant
 }
@@ -186,6 +188,7 @@ export function toDetail(
   saving = moving,
   memoDraft?: string,
   memoError: string | null = null,
+  deleteError: string | null = null,
 ): Detail {
   const { days_in_stage, desired_salary, memo, email, resume_link } = applicant
   const round = moving ? null : roundText(applicant)
@@ -220,6 +223,7 @@ export function toDetail(
             unchanged: memoDraft === undefined || !isMemoChanged(memoDraft, memo),
             error: memoError,
           },
+    deleteError,
     applicant,
   }
 }

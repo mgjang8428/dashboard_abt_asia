@@ -16,7 +16,7 @@ const applicant: Applicant = {
   resume_link: 'https://example.com/resume',
 }
 
-const editing = { onSave: async () => {}, onMemoChange: () => {}, onMemoSave: () => {} }
+const editing = { onSave: async () => {}, onMemoChange: () => {}, onMemoSave: () => {}, onDelete: () => {} }
 
 describe('ApplicantDetail', () => {
   it('응답에 없는 값은 이름표도 만들지 않는다', () => {
@@ -90,13 +90,14 @@ describe('ApplicantDetail', () => {
     const detail = toDetail({ ...applicant, memo: '한 줄 메모' })
     const viewer = renderToStaticMarkup(<ApplicantDetail detail={detail} />)
 
-    for (const text of ['정보 수정', '메모', '<input']) {
+    for (const text of ['정보 수정', '메모', '<input', '삭제']) {
       expect(viewer).not.toContain(text)
     }
 
     const html = renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)
 
     expect(html).toContain('정보 수정</button>')
+    expect(html).toContain('삭제</button>')
     expect(html).toMatch(/<input[^>]*maxLength="200"[^>]*value="한 줄 메모"/)
     expect(html).toMatch(/<button type="submit" disabled="">저장<\/button>/)
   })
@@ -130,5 +131,11 @@ describe('ApplicantDetail', () => {
     expect(html).not.toContain('한 줄 메모')
     expect(html).toContain('noValidate=""')
     expect(html.match(/시트의 값을 읽을 수 없습니다. 비워 두면 그대로 둡니다/g)).toHaveLength(2)
+  })
+
+  it('삭제하지 못한 이유를 보여준다', () => {
+    const detail = toDetail(applicant, false, false, undefined, null, '지원자가 없습니다')
+
+    expect(renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)).toContain('지원자가 없습니다')
   })
 })
