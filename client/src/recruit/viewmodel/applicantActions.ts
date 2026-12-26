@@ -13,7 +13,7 @@ import type { RecruitState } from './recruitStore.ts'
 
 type ApplicantActions = Pick<
   RecruitState,
-  'addApplicant' | 'moveApplicant' | 'editApplicant' | 'changeMemo' | 'saveMemo' | 'removeApplicant'
+  'addApplicant' | 'moveApplicant' | 'editApplicant' | 'changeMemo' | 'cancelMemo' | 'saveMemo' | 'removeApplicant'
 >
 
 /** 가장 최근의 요청 번호. 부를 때마다 store의 지금 값을 읽는다. */
@@ -169,6 +169,14 @@ export function createApplicantActions(
     changeMemo(applicantId, value) {
       set({
         memoDrafts: { ...get().memoDrafts, [applicantId]: value },
+        memoErrors: without(get().memoErrors, applicantId),
+      })
+    },
+
+    cancelMemo(applicantId) {
+      if (isSaving(applicantId)) return
+      set({
+        memoDrafts: without(get().memoDrafts, applicantId),
         memoErrors: without(get().memoErrors, applicantId),
       })
     },

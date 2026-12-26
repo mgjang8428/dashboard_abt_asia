@@ -86,6 +86,7 @@ export function useRecruitPage() {
       onSave: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) =>
         useRecruitStore.getState().editApplicant(applicantId, updatedAt, changes),
       onMemoChange: (applicantId: number, value: string) => useRecruitStore.getState().changeMemo(applicantId, value),
+      onMemoCancel: (applicantId: number) => useRecruitStore.getState().cancelMemo(applicantId),
       onMemoSave: (applicantId: number) => void useRecruitStore.getState().saveMemo(applicantId),
       onDelete: (applicantId: number) => void useRecruitStore.getState().removeApplicant(applicantId),
     },

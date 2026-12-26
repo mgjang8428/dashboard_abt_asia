@@ -57,6 +57,8 @@ export interface Applicant {
   desired_salary?: string
   /** 관리자에게만 있다. */
   memo?: string
+  /** 관리자에게만 있다. 메모를 고친 적이 없으면 빈 문자열. */
+  memo_updated_at?: string
   /** 관리자에게만 있다. */
   email?: string
   /** 관리자에게만 있다. */

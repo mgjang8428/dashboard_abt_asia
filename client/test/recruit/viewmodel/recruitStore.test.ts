@@ -809,6 +809,19 @@ describe('recruitStore', () => {
       })
     })
 
+    it('메모를 취소하면 초안과 이유를 버리고 보내지 않는다', async () => {
+      vi.mocked(updateMemo).mockRejectedValue(new ApiError(400, 'CODE', '실패'))
+      state().changeMemo(1, '메모')
+      await state().saveMemo(1)
+      vi.mocked(updateMemo).mockClear()
+
+      state().cancelMemo(1)
+      await state().saveMemo(1)
+
+      expect(state()).toMatchObject({ memoDrafts: {}, memoErrors: {} })
+      expect(updateMemo).not.toHaveBeenCalled()
+    })
+
     it('저장하는 동안에는 그 지원자의 옮기기, 수정, 메모 저장을 모두 막는다', async () => {
       const slow = deferred<Applicant>()
       vi.mocked(updateMemo).mockReturnValue(slow.promise)

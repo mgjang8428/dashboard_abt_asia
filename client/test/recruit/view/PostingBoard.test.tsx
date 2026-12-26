@@ -52,23 +52,29 @@ const render = (canMove: boolean) =>
       canMove={canMove}
       moveError={null}
       onMove={() => {}}
-      editing={{ onSave: async () => {}, onMemoChange: () => {}, onMemoSave: () => {}, onDelete: () => {} }}
+      editing={{
+        onSave: async () => {},
+        onMemoChange: () => {},
+        onMemoCancel: () => {},
+        onMemoSave: () => {},
+        onDelete: () => {},
+      }}
       onRetry={() => {}}
       onToggle={() => {}}
     />,
   )
 
 describe('PostingBoard', () => {
-  it('관리자가 아니면 상세 패널에 정보 수정, 메모 칸, 삭제가 없다', () => {
+  it('관리자가 아니면 상세 패널에 정보 수정, 메모, 삭제, 단계 칩 버튼이 없다', () => {
     const viewer = render(false)
 
     expect(viewer).toContain('aria-label="지원자 상세"')
-    for (const text of ['정보 수정', '삭제', '<input', '옮길 단계']) {
+    for (const text of ['정보 수정', '삭제', '메모', 'aria-haspopup="dialog"']) {
       expect(viewer).not.toContain(text)
     }
 
     const admin = render(true)
-    for (const text of ['정보 수정', '삭제', '<input', '옮길 단계']) {
+    for (const text of ['정보 수정', '삭제', '메모', 'aria-haspopup="dialog"']) {
       expect(admin).toContain(text)
     }
   })

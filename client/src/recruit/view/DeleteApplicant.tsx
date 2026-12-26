@@ -14,7 +14,7 @@ function DeleteApplicant({ name, saving, onDelete }: Props) {
 
   return (
     <>
-      <button type="button" onClick={request} disabled={saving} className="bg-red-700 hover:bg-red-800">
+      <button type="button" onClick={request} disabled={saving} className="border border-gray-300 bg-white text-red-700 hover:bg-red-50">
         삭제
       </button>
       {confirming && (

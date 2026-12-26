@@ -63,6 +63,8 @@ export interface RecruitState {
   /** 지원자 정보를 고친다. 실패하면 에러를 던진다. */
   editApplicant: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) => Promise<void>
   changeMemo: (applicantId: number, value: string) => void
+  /** 저장하지 않은 메모와 이유를 버린다. 저장 중이면 그대로 둔다. */
+  cancelMemo: (applicantId: number) => void
   /** 적은 메모를 저장한다. 실패하면 적은 값을 두고 이유를 보여준다. */
   saveMemo: (applicantId: number) => Promise<void>
   /** 지원자 번호마다 삭제하지 못한 이유. 보드를 다시 불러오면 지운다. */

@@ -84,6 +84,14 @@ export function salaryText(value: string): string {
   return /^\d+(\.\d+)?$/.test(value) ? `${Number(value).toLocaleString('ko-KR')}만원` : value
 }
 
+/** 시트의 시각을 한국 날짜 `12/24`로 바꾼다. `2026-12-24`로 시작하지 않거나 읽을 수 없으면 null. */
+export function koreanMonthDay(value: string): string | null {
+  const time = /^\d{4}-\d{2}-\d{2}/.test(value) ? Date.parse(value) : NaN
+  if (Number.isNaN(time)) return null
+  const korea = new Date(time + 9 * 60 * 60 * 1000)
+  return `${korea.getUTCMonth() + 1}/${korea.getUTCDate()}`
+}
+
 /** 마감 공고에는 지원자를 등록할 수 없다. */
 export function isClosedPosting(status: string): boolean {
   return status.normalize('NFC').trim() === '마감'
