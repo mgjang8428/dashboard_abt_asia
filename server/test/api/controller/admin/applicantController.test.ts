@@ -458,6 +458,15 @@ describe('PUT /admin/applicants/stage', () => {
         vi.restoreAllMocks()
     })
 
+    it('잠금을 기다리는 동안 권한을 잃은 관리자는 403이고 시트가 그대로다', () => {
+        const { accountSheet, lock } = container.cradle
+        const before = sheets()
+        beforeNextLock(lock, () => accountSheet.update('계정_id', { 계정_id: String(adminId), 권한_id: '3' }))
+
+        expect(move()).toEqual(FORBIDDEN)
+        expect(sheets()).toEqual(before)
+    })
+
     it.each([2, 3, 4])('권한 %i은 403이고 시트가 그대로다', (roleId) => {
         const { token } = login(roleId)
         const before = sheets()
@@ -669,6 +678,24 @@ describe('PUT /admin/applicants, PUT /admin/applicants/memo', () => {
         expect(applicants()[1].이름).toBe('비밀이름')
     })
 
+    it('마감 공고의 지원자도 메모를 저장한다', () => {
+        expect(saveMemo({ applicant_id: 2 }).status).toBe(200)
+
+        expect(applicants()[2]).toMatchObject({ 지원자_id: '2', 메모: '비밀메모' })
+    })
+
+    it.each<[string, () => ReturnType<typeof update>]>([
+        ['정보 수정', () => update({ name: '새이름' })],
+        ['메모', () => saveMemo()],
+    ])('%s: 잠금을 기다리는 동안 권한을 잃은 관리자는 403이고 시트가 그대로다', (_name, request) => {
+        const { accountSheet, lock } = container.cradle
+        const before = applicants()
+        beforeNextLock(lock, () => accountSheet.update('계정_id', { 계정_id: String(adminId), 권한_id: '3' }))
+
+        expect(request()).toEqual(FORBIDDEN)
+        expect(applicants()).toEqual(before)
+    })
+
     it.each([2, 3])('권한 %i은 403이고 시트가 그대로다', (roleId) => {
         const { token } = login(roleId)
         const before = applicants()
@@ -803,6 +830,15 @@ describe('DELETE /admin/applicants', () => {
         const before = sheets()
 
         expect(serverApi({ method: 'DELETE', url: '/admin/applicants', token: adminToken, params }).status).toBe(400)
+        expect(sheets()).toEqual(before)
+    })
+
+    it('잠금을 기다리는 동안 권한을 잃은 관리자는 403이고 시트가 그대로다', () => {
+        const { accountSheet, lock } = container.cradle
+        const before = sheets()
+        beforeNextLock(lock, () => accountSheet.update('계정_id', { 계정_id: String(adminId), 권한_id: '3' }))
+
+        expect(remove()).toEqual(FORBIDDEN)
         expect(sheets()).toEqual(before)
     })
 

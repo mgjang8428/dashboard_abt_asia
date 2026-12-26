@@ -68,6 +68,16 @@ describe('boardDisplay', () => {
     ])
   })
 
+  it('면접요청과 면접완료 카드에만 1차부터 차수를 담는다', () => {
+    const stages = ['DOCUMENT', 'INTERVIEW_REQUEST', 'INTERVIEW_DONE', 'EVALUATION', 'OFFER', 'HIRED'] as const
+    const columns = toCardColumns(
+      stages.map((stage, index) => ({ ...applicant, applicant_id: index + 1, stage, interview_round: 1 })),
+      [],
+    )
+
+    expect(columns.map(({ cards }) => cards[0].round)).toEqual([null, '1차', '1차', null, null, null])
+  })
+
   it('저장 중인 카드와 상세에는 차수를 보여주지 않는다', () => {
     expect(toCardColumns([applicant], [], { 1: 'INTERVIEW_DONE' })[2].cards[0]).toMatchObject({
       saving: true,

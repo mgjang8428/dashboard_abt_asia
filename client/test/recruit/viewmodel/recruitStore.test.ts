@@ -863,6 +863,20 @@ describe('recruitStore', () => {
       expect(state()).toMatchObject({ expandedId: 'B', board: { applicants: [] }, savingIds: [] })
     })
 
+    it.each(['성공', '실패'])('다른 공고를 펼친 뒤 메모 저장이 늦게 %s해도 새 보드와 이유에 섞이지 않는다', async (result) => {
+      const slow = deferred<Applicant>()
+      vi.mocked(updateMemo).mockReturnValue(slow.promise)
+      state().changeMemo(1, '메모')
+      const saving = state().saveMemo(1)
+
+      await state().togglePosting('B')
+      if (result === '성공') slow.resolve(saved({ memo: '메모' }))
+      else slow.reject(new ApiError(500, 'CODE', '실패'))
+      await saving
+
+      expect(state()).toMatchObject({ expandedId: 'B', board: { applicants: [] }, memoErrors: {}, savingIds: [] })
+    })
+
     it('삭제하면 카드, 선택, 메모 초안이 사라지고 공고 줄의 수가 보드와 같다', async () => {
       vi.mocked(deleteApplicant).mockResolvedValue()
       state().toggleApplicant(1)
