@@ -1,10 +1,12 @@
 import AdminPage from '../../admin/view/AdminPage.tsx'
 import logo from '../../images/logo.avif'
-import { useMainPage } from '../viewmodel/useMainPage.ts'
+import RecruitPage from '../../recruit/view/RecruitPage.tsx'
+import { MAIN_TABS, useMainPage } from '../viewmodel/useMainPage.ts'
+import DashboardPage from './DashboardPage.tsx'
 
-/** 로그인하면 보이는 화면. 처음 화면의 메뉴와 내용은 아직 없다. */
+/** 로그인하면 보이는 화면. 위쪽 탭으로 내용을 바꾸고, 처음에는 채용 공고가 열린다. */
 function MainPage() {
-  const { me, logout, page, goHome, openAdmin } = useMainPage()
+  const { me, logout, page, openPage, goHome, openAdmin } = useMainPage()
 
   return (
     <>
@@ -48,6 +50,21 @@ function MainPage() {
           </button>
         </div>
       </header>
+      <nav aria-label="화면" className="flex flex-wrap gap-1 border-b border-gray-200 bg-white px-6 py-2">
+        {MAIN_TABS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => openPage(key)}
+            aria-current={page === key ? 'page' : undefined}
+            className="bg-transparent px-3 text-gray-700 hover:bg-gray-100 aria-[current=page]:bg-blue-50 aria-[current=page]:font-semibold aria-[current=page]:text-blue-700"
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {page === 'recruit' && <RecruitPage />}
+      {page === 'dashboard' && <DashboardPage />}
       {page === 'admin' && me?.is_admin && <AdminPage />}
     </>
   )

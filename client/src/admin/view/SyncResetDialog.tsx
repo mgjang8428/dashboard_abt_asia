@@ -11,13 +11,12 @@ const notices = [
   '다른 관리자도 직원이면 지워집니다.',
   '지워진 사람은 바로 앱을 쓸 수 없습니다.',
   '다시 동기화하면 계정은 차단, 일반이고 예전 상태와 권한은 돌아오지 않습니다.',
-  '면접관 초대가 끊겨 다시 초대해야 합니다.',
 ]
 
 /** 동기화 초기화의 경고 창. 그리면 바로 열리고, 정해진 말을 입력해야 실행할 수 있다. Esc를 누르면 취소한다. */
 function SyncResetDialog({ onConfirm, onCancel }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
-  const { input, setInput, confirmWord, confirmed } = useSyncReset()
+  const { input, setInput, confirmWord, confirmed, invitationNotice } = useSyncReset()
 
   useEffect(() => {
     if (!ref.current?.open) {
@@ -51,6 +50,10 @@ function SyncResetDialog({ onConfirm, onCancel }: Props) {
           {notices.map((notice) => (
             <li key={notice}>{notice}</li>
           ))}
+          <li>
+            {/* 가져온 뒤 바뀐 문구를 화면 읽기 프로그램에 알린다 */}
+            <span role="status">{invitationNotice}</span>
+          </li>
         </ul>
         <label className="flex flex-col gap-1">
           실행하려면 '{confirmWord}'를 입력해 주세요

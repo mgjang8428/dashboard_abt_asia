@@ -21,6 +21,10 @@ import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/map
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
 import { SYNC_LOG_HEADERS } from '../../src/domain/sync/repository/mapper/syncLogMapper.ts'
 import { SYNC_RUN_HEADERS } from '../../src/domain/sync/repository/mapper/syncRunMapper.ts'
+import { APPLICANT_COLUMNS, APPLICANT_HEADERS } from '../../src/domain/applicant/repository/mapper/applicantMapper.ts'
+import { STAGE_HISTORY_HEADERS } from '../../src/domain/applicant/repository/mapper/stageHistoryMapper.ts'
+import { INVITATION_COLUMNS, INVITATION_HEADERS } from '../../src/domain/invitation/repository/mapper/invitationMapper.ts'
+import { POSTING_BODY_COLUMN, POSTING_COLUMNS, POSTING_HEADERS } from '../../src/domain/posting/repository/mapper/postingMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
 export function fakeSheetClient(headers: readonly string[], sheetName = '시트'): SheetClient {
@@ -63,7 +67,8 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             if (index < 0) {
                 throw new Error(`${keyColumn}=${record[keyColumn]} 행이 없습니다`)
             }
-            records[index] = { ...record }
+            // 실제 시트처럼 넘긴 열만 바꾼다
+            records[index] = { ...records[index], ...record }
         },
         updateAll(keyColumn, changes) {
             const keyOf = (record: SheetRecord) => toReadableNum(record[keyColumn]) ?? record[keyColumn]
@@ -80,7 +85,7 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             })
         },
         updateRow(rowNumber, record) {
-            records[rowNumber - 2] = { ...record }
+            records[rowNumber - 2] = { ...records[rowNumber - 2], ...record }
         },
         delete(keyColumn, keys) {
             const kept = records.filter((record) => !keys.includes(record[keyColumn]))
@@ -328,6 +333,10 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         syncRunSheet: asValue(fakeSheetClient(SYNC_RUN_HEADERS, '동기화_실행')),
         syncLogSheet: asValue(fakeSheetClient(SYNC_LOG_HEADERS, '동기화_로그')),
         logSheet: asValue(fakeSheetClient(DAILY_LOG_HEADERS, '시스템_로그')),
+        postingSheet: asValue(fakeSheetClient(POSTING_HEADERS, '공고')),
+        applicantSheet: asValue(fakeSheetClient(APPLICANT_HEADERS, '지원자')),
+        stageHistorySheet: asValue(fakeSheetClient(STAGE_HISTORY_HEADERS, '단계_이력')),
+        invitationSheet: asValue(fakeSheetClient(INVITATION_HEADERS, '면접관_초대')),
     })
 }
 
@@ -335,4 +344,35 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
 export function deleteRole({ roleSheet }: Cradle, roleId: number): void {
     const row = roleSheet.read().rows.find(({ record }) => record[ROLE_COLUMNS.role_id] === String(roleId))!
     roleSheet.update(ROLE_COLUMNS.role_id, { ...row.record, [ROLE_COLUMNS.deleted_at]: '2026-12-22T10:00:00+09:00' })
+}
+
+/** 열 이름 대신 엔티티의 값 이름으로 적은 행을 만든다. 적지 않은 열은 빈 칸이다. */
+function toSheetRecord<T extends Record<string, string>>(columns: T, values: Partial<Record<keyof T, string>>): SheetRecord {
+    return Object.fromEntries(Object.entries(columns).map(([field, column]) => [column, values[field] ?? '']))
+}
+
+/** 공고 한 행을 시트에 바로 넣는다. */
+export function insertPosting(
+    { postingSheet }: Cradle,
+    { body_html = '', ...values }: Partial<Record<keyof typeof POSTING_COLUMNS | 'body_html', string>>,
+): void {
+    postingSheet.append({ ...toSheetRecord(POSTING_COLUMNS, values), [POSTING_BODY_COLUMN]: body_html })
+}
+
+/** 지원자 한 행을 시트에 바로 넣는다. */
+export function insertApplicant({ applicantSheet }: Cradle, values: Partial<Record<keyof typeof APPLICANT_COLUMNS, string>>): void {
+    applicantSheet.append(toSheetRecord(APPLICANT_COLUMNS, values))
+}
+
+/** 초대 한 행을 시트에 바로 넣는다. 번호를 적지 않으면 순서대로 매긴다. */
+export function insertInvitation(
+    { invitationSheet }: Cradle, postingId: string, employeeId: number, deletedAt = '', inviterId = 1,
+): void {
+    invitationSheet.append(toSheetRecord(INVITATION_COLUMNS, {
+        invitation_id: String(invitationSheet.read().rows.length + 1),
+        posting_id: postingId,
+        participant_id: String(employeeId),
+        inviter_id: String(inviterId),
+        deleted_at: deletedAt,
+    }))
 }

@@ -1,0 +1,175 @@
+import {
+  cardDaysText,
+  daysLabel,
+  isClosedPosting,
+  overdueText,
+  postingCounts,
+  roundText,
+  salaryText,
+  STAGE_LABELS,
+  toColumns,
+  waitingFor,
+  type Moves,
+} from '../model/board.ts'
+import { teamText } from '../model/invitation.ts'
+import type { Applicant, Board, PostingListItem } from '../model/postingApi.ts'
+
+/** 화면에 그대로 보여줄 값을 만드는 순수 함수들. */
+
+/** 공고 줄. */
+export interface PostingRow {
+  posting_id: string
+  title: string
+  status: string
+  statusKind: 'open' | 'closed' | 'other'
+  link: string | null
+  can_view_applicants: boolean
+  /** 단계별 인원 수. 받지 못한 공고는 비어 있다. */
+  counts: ReturnType<typeof postingCounts>
+  /** 오래 멈춘 카드가 없으면 null. */
+  overdue: string | null
+}
+
+/** 지원자 카드. */
+export interface Card {
+  applicant_id: number
+  stage: Applicant['stage']
+  /** 옮긴 것을 저장하는 중. 다시 옮길 수 없다. */
+  saving: boolean
+  name: string
+  round: string | null
+  /** 여러 단계를 묶은 칸에서만 있다. */
+  stageLabel: string | null
+  daysText: string
+  /** 기다리는 사람. 없으면 셋째 줄을 보여주지 않는다. */
+  waiting: string | null
+  overdue: boolean
+}
+
+export interface Column {
+  stage: Applicant['stage']
+  label: string
+  description: string
+  cards: Card[]
+}
+
+/** 보드 위의 면접관 이름. */
+export interface InterviewerChip {
+  key: string
+  name: string
+  /** `팀 · 파트`. 초대 정보를 받지 못하면 빈 문자열. */
+  team: string
+  /** 취소할 수 있는 초대의 번호. 관리자가 아니면 null. */
+  invitationId: number | null
+}
+
+/** 상세 패널의 한 항목. value가 비어 있으면 "없음"으로 보여준다. */
+export interface DetailItem {
+  label: string
+  value: string | null
+  /** value가 새 탭에서 여는 주소인지. */
+  isLink?: boolean
+}
+
+export interface Detail {
+  applicant_id: number
+  stage: Applicant['stage']
+  saving: boolean
+  name: string
+  /** 단계와 차수. */
+  stageText: string
+  items: DetailItem[]
+}
+
+/** 단계를 고르는 칸의 항목. 보류와 불합격까지 8개다. */
+export const STAGE_OPTIONS = (Object.keys(STAGE_LABELS) as Applicant['stage'][]).map((value) => ({
+  value,
+  label: STAGE_LABELS[value],
+}))
+
+function statusKind(status: string): PostingRow['statusKind'] {
+  if (isClosedPosting(status)) return 'closed'
+  return status.normalize('NFC').trim() === '진행' ? 'open' : 'other'
+}
+
+export function toPostingRow(posting: PostingListItem): PostingRow {
+  const { posting_id, title, status, link, can_view_applicants } = posting
+  return {
+    posting_id,
+    title,
+    status,
+    statusKind: statusKind(status),
+    link,
+    can_view_applicants,
+    counts: postingCounts(posting.stage_counts),
+    overdue: overdueText(posting.overdue_count),
+  }
+}
+
+function toCard(applicant: Applicant, saving: boolean, waiting: string | null, stageLabel: string | null): Card {
+  return {
+    applicant_id: applicant.applicant_id,
+    stage: applicant.stage,
+    saving,
+    name: applicant.name,
+    // 옮긴 뒤의 차수는 서버가 정하므로 저장하는 동안에는 보여주지 않는다
+    round: saving ? null : roundText(applicant),
+    stageLabel,
+    daysText: cardDaysText(applicant),
+    waiting,
+    overdue: applicant.is_overdue ?? false,
+  }
+}
+
+/** 6칸과 각 칸의 카드. */
+export function toCardColumns(applicants: Applicant[], interviewers: string[], moves: Moves = {}): Column[] {
+  return toColumns(applicants).map(({ stage, label, description, applicants: inStage }) => ({
+    stage,
+    label,
+    description,
+    cards: inStage.map((applicant) =>
+      toCard(applicant, applicant.applicant_id in moves, waitingFor(applicant, interviewers), null),
+    ),
+  }))
+}
+
+/** 보류와 불합격 카드. 어느 쪽인지 표시한다. */
+export function toClosedCard(applicant: Applicant, moves: Moves = {}): Card {
+  return toCard(applicant, applicant.applicant_id in moves, null, STAGE_LABELS[applicant.stage])
+}
+
+/** 관리자는 초대 정보로, 그 외에는 이름만으로 만든다. */
+export function toInterviewerChips({ interviewers, invitations }: Board): InterviewerChip[] {
+  if (!invitations) {
+    return interviewers.map((name, index) => ({ key: `name-${index}`, name, team: '', invitationId: null }))
+  }
+  return invitations.map((invitation) => ({
+    key: `invitation-${invitation.invitation_id}`,
+    name: invitation.name,
+    team: teamText(invitation),
+    invitationId: invitation.invitation_id,
+  }))
+}
+
+/** 상세 패널. 응답에 없는 값은 항목을 만들지 않는다. */
+export function toDetail(applicant: Applicant, saving = false): Detail {
+  const { days_in_stage, desired_salary, memo, email } = applicant
+  const round = saving ? null : roundText(applicant)
+  const items: DetailItem[] = []
+  if (days_in_stage !== undefined) {
+    items.push({ label: '며칠째', value: days_in_stage === null ? null : daysLabel(days_in_stage) })
+  }
+  if (email !== undefined) items.push({ label: '이메일', value: email })
+  items.push(
+    { label: '지원일', value: applicant.applied_on },
+    { label: '경력 요약', value: applicant.career_summary },
+    { label: '이력서', value: applicant.resume_link, isLink: true },
+    { label: '포트폴리오', value: applicant.portfolio_link, isLink: true },
+  )
+  if (desired_salary !== undefined) items.push({ label: '희망 연봉', value: salaryText(desired_salary) })
+  if (memo !== undefined) items.push({ label: '메모', value: memo })
+
+  const stage = STAGE_LABELS[applicant.stage]
+  const stageText = round ? `${stage} · ${round}` : stage
+  return { applicant_id: applicant.applicant_id, stage: applicant.stage, saving, name: applicant.name, stageText, items }
+}

@@ -1,0 +1,114 @@
+import { useId, type ReactNode } from 'react'
+import type { PostingRow } from '../viewmodel/boardDisplay.ts'
+import PostingLink from './PostingLink.tsx'
+import ShareButton from './ShareButton.tsx'
+
+const statusStyles: Record<PostingRow['statusKind'], string> = {
+  open: 'bg-green-100 text-green-800',
+  closed: 'bg-gray-200 text-gray-600',
+  other: 'border border-gray-300 text-gray-600',
+}
+
+function StatusBadge({ posting: { status, statusKind } }: { posting: PostingRow }) {
+  return (
+    status && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${statusStyles[statusKind]}`}>{status}</span>
+  )
+}
+
+interface RowProps {
+  posting: PostingRow
+  expanded: boolean
+  onToggle: (postingId: string) => void
+  /** 펼친 내용. */
+  children: ReactNode
+}
+
+/** 누르면 아래에 내용이 펼쳐지는 공고 줄. 줄마다 열의 너비를 같게 해 세로로 맞춘다. */
+function ExpandableRow({ posting, expanded, onToggle, children }: RowProps) {
+  const panelId = useId()
+
+  function toggle(button: HTMLButtonElement) {
+    onToggle(posting.posting_id)
+    // 위의 공고가 접히면서 누른 줄이 화면 밖으로 밀리면 보이게 한다
+    requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest' }))
+  }
+
+  return (
+    <li className={`rounded-md border bg-white ${expanded ? 'border-blue-600 ring-1 ring-blue-600' : 'border-gray-200'}`}>
+      {/* 버튼 안에 버튼과 링크를 넣지 않으려고 펼치는 버튼 옆에 둔다 */}
+      <div className={`flex flex-col sm:flex-row sm:items-center ${expanded ? 'bg-blue-50' : ''}`}>
+        <button
+          type="button"
+          onClick={(event) => toggle(event.currentTarget)}
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          className={`grid w-full grid-cols-[1rem_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 px-4 py-3 text-left font-normal text-gray-700 sm:flex-1 xl:grid-cols-[1rem_minmax(0,1fr)_3.5rem_auto_6.5rem] ${
+            expanded ? 'bg-transparent hover:bg-blue-100' : 'bg-transparent hover:bg-gray-50'
+          }`}
+        >
+          <span aria-hidden="true" className="text-gray-500">
+            {expanded ? '▼' : '▶'}
+          </span>
+          <span className="min-w-0 text-base font-bold text-gray-900 wrap-anywhere">{posting.title}</span>
+          <span className="justify-self-start">
+            <StatusBadge posting={posting} />
+          </span>
+          <span className="col-span-3 col-start-2 row-start-2 grid grid-cols-3 gap-y-1 tabular-nums sm:grid-cols-[repeat(3,6.5rem)] md:grid-cols-[4rem_5.75rem_5.75rem_4rem_4rem_4rem] xl:col-span-1 xl:col-start-4 xl:row-start-1">
+            {posting.counts.map(({ stage, label, count }, index) => (
+              <span
+                key={stage}
+                className={`whitespace-nowrap ${index > 0 ? "md:before:mr-2 md:before:text-gray-300 md:before:content-['·']" : ''} ${
+                  count === 0 ? 'text-gray-400' : ''
+                }`}
+              >
+                {label} <span className="font-semibold">{count}</span>
+              </span>
+            ))}
+          </span>
+          <span className="justify-self-start xl:col-start-5 xl:row-start-1">
+            {posting.overdue && (
+              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-amber-900">
+                {posting.overdue}
+              </span>
+            )}
+          </span>
+        </button>
+        <div className="flex shrink-0 items-start justify-end gap-3 px-4 pb-3 sm:w-48 sm:items-center sm:py-3 sm:pl-0">
+          {!posting.can_view_applicants && <PostingLink link={posting.link} />}
+          <ShareButton link={posting.link} />
+        </div>
+      </div>
+      <div id={panelId} hidden={!expanded}>
+        {expanded && <div className="flex flex-col gap-4 border-t border-gray-200 p-4">{children}</div>}
+      </div>
+    </li>
+  )
+}
+
+interface Props {
+  postings: PostingRow[]
+  expandedId: string | null
+  onToggle: (postingId: string) => void
+  /** 펼친 공고의 내용. */
+  children: ReactNode
+}
+
+/** 공고 목록. 모든 공고를 펼칠 수 있다. */
+function PostingList({ postings, expandedId, onToggle, children }: Props) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {postings.map((posting) => (
+        <ExpandableRow
+          key={posting.posting_id}
+          posting={posting}
+          expanded={posting.posting_id === expandedId}
+          onToggle={onToggle}
+        >
+          {children}
+        </ExpandableRow>
+      ))}
+    </ul>
+  )
+}
+
+export default PostingList

@@ -213,7 +213,9 @@ describe('동기화 초기화', () => {
 
   it('진행 중, 지운 수, 실패 이유를 화면 읽기 프로그램에 전달한다', () => {
     expect(renderToStaticMarkup(resetZone({ resetting: true }))).toMatch(/role="status"[^>]*><p[^>]*>초기화하는 중입니다/)
-    expect(text(resetZone({ result: { employees: 12, accounts: 11 } }))).toContain('지운 직원 12명, 계정 11개')
+    expect(text(resetZone({ result: { employees: 12, accounts: 11, invitations: 3 } }))).toContain(
+      '초기화했습니다. 지운 직원 12명, 계정 11개, 면접관 초대 3건',
+    )
     expect(renderToStaticMarkup(resetZone({ error: '실패 이유' }))).toMatch(/role="alert"[^>]*>실패 이유/)
   })
 
@@ -221,6 +223,7 @@ describe('동기화 초기화', () => {
     const html = renderToStaticMarkup(<SyncResetDialog onConfirm={() => {}} onCancel={() => {}} />)
 
     expect(html.match(/<li>/g)).toHaveLength(5)
+    expect(html).toContain('<span role="status">면접관 초대 건수를 확인하는 중입니다</span>')
     expect(html).toMatch(/<input[^>]*value=""/)
     expect(html).toMatch(/<button type="submit" disabled=""[^>]*>초기화 실행/)
   })

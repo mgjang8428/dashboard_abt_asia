@@ -1,0 +1,18 @@
+import { container } from '../../../config/container.ts'
+import { parseCreateApplicantRequest, parseMoveApplicantRequest } from '../../dto/admin/applicantDto.ts'
+import { toApplicantResponse } from '../../dto/postingDto.ts'
+import type { Handler } from '../../types.ts'
+
+// 관리자 API라서 필터가 로그인한 관리자의 계정을 context.account에 담아 둔다
+
+/** 공고에 지원자를 등록한다. */
+export const create: Handler = (request, context) => {
+    const command = { ...parseCreateApplicantRequest(request), requester_id: context.account!.account_id }
+    return { status: 200, data: toApplicantResponse(container.cradle.applicantService.create(command)) }
+}
+
+/** 지원자를 다른 단계로 옮긴다. */
+export const move: Handler = (request, context) => {
+    const command = { ...parseMoveApplicantRequest(request), requester_id: context.account!.account_id }
+    return { status: 200, data: toApplicantResponse(container.cradle.applicantService.move(command)) }
+}

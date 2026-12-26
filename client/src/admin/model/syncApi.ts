@@ -58,6 +58,13 @@ export interface SyncStatus {
 export interface SyncResetResult {
   employees: number
   accounts: number
+  invitations: number
+}
+
+/** 지금 초기화하면 지워질 것. */
+export interface SyncResetPreview {
+  /** 면접관 초대 행 수. 취소한 초대도 센다. */
+  invitations: number
 }
 
 /** 직원 데이터를 동기화하고, 끝난 실행을 받는다. 실패한 실행도 result가 FAILED인 응답으로 온다. */
@@ -79,7 +86,12 @@ export async function getSyncStatus(): Promise<SyncStatus> {
   return (await api.get<SyncStatus>('/admin/syncs/status')).data
 }
 
-/** 동기화 초기화. 사번이 있는 직원과 그 계정을 시트에서 실제로 지운다. */
+/** 초기화하기 전에 지워질 수를 받는다. 지우지 않는다. */
+export async function getSyncResetPreview(): Promise<SyncResetPreview> {
+  return (await api.get<SyncResetPreview>('/admin/syncs/reset', { sync: 'employee' })).data
+}
+
+/** 동기화 초기화. 사번이 있는 직원과 그 계정, 남는 직원이 받은 것이 아닌 면접관 초대를 시트에서 실제로 지운다. */
 export async function resetEmployeeSync(): Promise<SyncResetResult> {
   return (await api.post<SyncResetResult>('/admin/syncs/reset', { sync: 'employee' })).data
 }

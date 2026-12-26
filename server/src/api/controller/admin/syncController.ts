@@ -2,7 +2,9 @@ import { container } from '../../../config/container.ts'
 import {
     parseStartSyncRequest,
     parseSyncLogRequest,
+    parseSyncResetPreviewRequest,
     toSyncLogResponse,
+    toSyncResetPreviewResponse,
     toSyncResetResponse,
     toSyncRunResponse,
     toSyncStatusResponse,
@@ -17,6 +19,14 @@ export const start: Handler = (request, context) => {
     parseStartSyncRequest(request)
     const run = container.cradle.employeeSyncService.run(context.account!.account_id)
     return { status: 200, data: toSyncRunResponse(run) }
+}
+
+/** 지금 초기화하면 지워질 면접관 초대 수를 돌려준다. */
+export const getResetPreview: Handler = (request, context) => {
+    // 지금은 직원 동기화뿐이라 종류는 확인만 한다
+    parseSyncResetPreviewRequest(request)
+    const preview = container.cradle.employeeResetService.findPreview(context.account!.account_id)
+    return { status: 200, data: toSyncResetPreviewResponse(preview) }
 }
 
 /** 동기화한 데이터를 시트에서 실제로 지우고 지운 행 수를 돌려준다. */

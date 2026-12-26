@@ -50,6 +50,26 @@ export function isResetConfirmed(input: string): boolean {
   return input === RESET_CONFIRM_WORD
 }
 
+/** 초기화하면 지워질 면접관 초대 수를 확인한 상태. reason은 서버가 알려준 실패 이유이고, 없으면 null. */
+export type InvitationCount =
+  | { state: 'loading' }
+  | { state: 'ready'; count: number }
+  | { state: 'error'; reason: string | null }
+
+/** 초기화 경고 창에 보여줄 면접관 초대 안내. */
+export function describeInvitationCount(invitations: InvitationCount): string {
+  switch (invitations.state) {
+    case 'loading':
+      return '면접관 초대 건수를 확인하는 중입니다'
+    case 'ready':
+      return invitations.count === 0
+        ? '지워지는 면접관 초대는 없습니다'
+        : `면접관 초대 ${invitations.count}건이 지워집니다(취소한 초대 포함). 다시 초대해야 합니다`
+    case 'error':
+      return invitations.reason ?? '면접관 초대 건수를 확인하지 못했습니다. 초대도 함께 지워집니다'
+  }
+}
+
 /** 지금 동기화하면 반영될 내용. differs는 두 시트의 내용이 다른지다. */
 export interface PendingNotice {
   differs: boolean

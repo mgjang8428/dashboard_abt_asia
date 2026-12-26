@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSyncLogs, getSyncRuns, getSyncStatus, resetEmployeeSync, startEmployeeSync } from '../../../src/admin/model/syncApi.ts'
+import { getSyncLogs, getSyncResetPreview, getSyncRuns, getSyncStatus, resetEmployeeSync, startEmployeeSync } from '../../../src/admin/model/syncApi.ts'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
@@ -20,13 +20,25 @@ describe('syncApi', () => {
   })
 
   it('직원 동기화를 초기화하고 지운 수를 받는다', async () => {
-    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { employees: 2, accounts: 3 } })
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { employees: 2, accounts: 3, invitations: 4 } })
 
-    await expect(resetEmployeeSync()).resolves.toEqual({ employees: 2, accounts: 3 })
+    await expect(resetEmployeeSync()).resolves.toEqual({ employees: 2, accounts: 3, invitations: 4 })
     expect(callServer).toHaveBeenCalledWith({
       method: 'POST',
       url: '/admin/syncs/reset',
       data: { sync: 'employee' },
+      token: 'a',
+    })
+  })
+
+  it('초기화하면 지워질 면접관 초대 수를 받는다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { invitations: 4 } })
+
+    await expect(getSyncResetPreview()).resolves.toEqual({ invitations: 4 })
+    expect(callServer).toHaveBeenCalledWith({
+      method: 'GET',
+      url: '/admin/syncs/reset',
+      params: { sync: 'employee' },
       token: 'a',
     })
   })

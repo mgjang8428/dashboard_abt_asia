@@ -35,6 +35,18 @@ import { SYNC_RUN_HEADERS, SyncRunMapper } from '../domain/sync/repository/mappe
 import { SyncLogRepository } from '../domain/sync/repository/syncLogRepository.ts'
 import { SyncRunRepository } from '../domain/sync/repository/syncRunRepository.ts'
 import { SyncRunService } from '../domain/sync/service/syncRunService.ts'
+import { PostingRepository } from '../domain/posting/repository/postingRepository.ts'
+import { POSTING_HEADERS, PostingMapper } from '../domain/posting/repository/mapper/postingMapper.ts'
+import { PostingService } from '../domain/posting/service/postingService.ts'
+import { InvitationRepository } from '../domain/invitation/repository/invitationRepository.ts'
+import { INVITATION_HEADERS, InvitationMapper } from '../domain/invitation/repository/mapper/invitationMapper.ts'
+import { InvitationService } from '../domain/invitation/service/invitationService.ts'
+import { InterviewerService } from '../domain/invitation/service/interviewerService.ts'
+import { ApplicantRepository } from '../domain/applicant/repository/applicantRepository.ts'
+import { APPLICANT_HEADERS, ApplicantMapper } from '../domain/applicant/repository/mapper/applicantMapper.ts'
+import { ApplicantService } from '../domain/applicant/service/applicantService.ts'
+import { STAGE_HISTORY_HEADERS, StageHistoryMapper } from '../domain/applicant/repository/mapper/stageHistoryMapper.ts'
+import { StageHistoryRepository } from '../domain/applicant/repository/stageHistoryRepository.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {
@@ -81,6 +93,22 @@ export interface Cradle {
     syncLogMapper: SyncLogMapper
     syncLogRepository: SyncLogRepository
     syncRunService: SyncRunService
+    postingSheet: SheetClient
+    postingMapper: PostingMapper
+    postingRepository: PostingRepository
+    postingService: PostingService
+    invitationSheet: SheetClient
+    invitationMapper: InvitationMapper
+    invitationRepository: InvitationRepository
+    invitationService: InvitationService
+    interviewerService: InterviewerService
+    applicantSheet: SheetClient
+    applicantMapper: ApplicantMapper
+    applicantRepository: ApplicantRepository
+    applicantService: ApplicantService
+    stageHistorySheet: SheetClient
+    stageHistoryMapper: StageHistoryMapper
+    stageHistoryRepository: StageHistoryRepository
 }
 
 /** 의존성을 모두 등록한 컨테이너를 만든다. 꺼낼 때 필요한 것을 만들어 연결하고, 한 번 만든 것은 다시 쓴다. */
@@ -129,6 +157,22 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         syncLogMapper: asClass(SyncLogMapper).singleton(),
         syncLogRepository: asClass(SyncLogRepository).singleton(),
         syncRunService: asClass(SyncRunService).singleton(),
+        postingSheet: asFunction(() => new GoogleSheetClient('공고', POSTING_HEADERS)).singleton(),
+        postingMapper: asClass(PostingMapper).singleton(),
+        postingRepository: asClass(PostingRepository).singleton(),
+        postingService: asClass(PostingService).singleton(),
+        invitationSheet: asFunction(() => new GoogleSheetClient('면접관_초대', INVITATION_HEADERS)).singleton(),
+        invitationMapper: asClass(InvitationMapper).singleton(),
+        invitationRepository: asClass(InvitationRepository).singleton(),
+        invitationService: asClass(InvitationService).singleton(),
+        interviewerService: asClass(InterviewerService).singleton(),
+        applicantSheet: asFunction(() => new GoogleSheetClient('지원자', APPLICANT_HEADERS)).singleton(),
+        applicantMapper: asClass(ApplicantMapper).singleton(),
+        applicantRepository: asClass(ApplicantRepository).singleton(),
+        applicantService: asClass(ApplicantService).singleton(),
+        stageHistorySheet: asFunction(() => new GoogleSheetClient('단계_이력', STAGE_HISTORY_HEADERS)).singleton(),
+        stageHistoryMapper: asClass(StageHistoryMapper).singleton(),
+        stageHistoryRepository: asClass(StageHistoryRepository).singleton(),
     })
 }
 

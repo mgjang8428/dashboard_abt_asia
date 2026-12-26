@@ -189,9 +189,9 @@ describe('syncStore', () => {
     expect(store.getState().resetting).toBe(true)
     vi.mocked(getSyncStatus).mockClear()
 
-    slow.resolve({ employees: 2, accounts: 2 })
+    slow.resolve({ employees: 2, accounts: 2, invitations: 1 })
     await first
-    expect(store.getState()).toMatchObject({ resetting: false, resetResult: { employees: 2, accounts: 2 }, resetError: null })
+    expect(store.getState()).toMatchObject({ resetting: false, resetResult: { employees: 2, accounts: 2, invitations: 1 }, resetError: null })
     expect(getSyncStatus).toHaveBeenCalledTimes(1)
 
     await store.getState().open()
