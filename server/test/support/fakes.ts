@@ -272,11 +272,11 @@ export function fakeTokenGenerator(): TokenGenerator {
     }
 }
 
-/** 권한 4개(1 관리자, 2 C레벨, 3 면접관, 4 일반)가 들어 있는 가짜 권한 시트. */
+/** 권한 3개(1 관리자, 2 C레벨, 4 일반)가 들어 있는 가짜 권한 시트. 3번은 실제 시트처럼 삭제된 행이다. */
 export function fakeRoleSheet(): SheetClient {
     const sheet = fakeSheetClient(ROLE_HEADERS, '권한')
     for (const name of ['관리자', 'C레벨', '면접관', '일반']) {
-        sheet.insert(ROLE_COLUMNS.role_id, { [ROLE_COLUMNS.name]: name, [ROLE_COLUMNS.created_at]: '', [ROLE_COLUMNS.updated_at]: '', [ROLE_COLUMNS.deleted_at]: '' })
+        sheet.insert(ROLE_COLUMNS.role_id, { [ROLE_COLUMNS.name]: name, [ROLE_COLUMNS.created_at]: '', [ROLE_COLUMNS.updated_at]: '', [ROLE_COLUMNS.deleted_at]: name === '면접관' ? '2026-12-01T00:00:00+09:00' : '' })
     }
     return sheet
 }

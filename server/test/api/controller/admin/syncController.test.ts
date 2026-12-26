@@ -979,7 +979,7 @@ describe('syncController', () => {
                 expect([employeeId('1'), employeeId('2')]).toEqual(oldIds)
                 for (const id of oldIds) {
                     expect(cradle.invitationService.findViewScopes({
-                        is_admin: false, role_id: 3, employee_id: id, posting_ids: ['예전1', '예전2'],
+                        is_admin: false, role_id: 4, employee_id: id, posting_ids: ['예전1', '예전2'],
                     })).toEqual(['NONE', 'NONE'])
                 }
                 expect(cradle.invitationService.findRecentParticipantIds()).toEqual([])

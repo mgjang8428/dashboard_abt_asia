@@ -229,7 +229,7 @@ describe('POST /admin/applicants', () => {
 
     it.each([
         ['C레벨', 2],
-        ['면접관', 3],
+        ['없앤 권한 3', 3],
         ['일반', 4],
     ])('%s은 403이고 시트가 그대로다', (_name, roleId) => {
         const { token } = login(roleId, ['P-1'])
@@ -284,7 +284,7 @@ describe('POST /admin/applicants', () => {
 
         expect(board().applicants[0]).toMatchObject({ email: 'applicant@example.com' })
         expect(board().applicants[0]).toHaveProperty('updated_at')
-        for (const roleId of [2, 3]) {
+        for (const roleId of [2, 4]) {
             const [applicant] = board(login(roleId, ['P-1']).token).applicants as ApplicantResponse[]
 
             expect(applicant).not.toHaveProperty('email')

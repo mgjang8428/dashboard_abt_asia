@@ -8,11 +8,6 @@ export interface FindPostingQuery {
     employee_id: number
 }
 
-/** 본문을 보려는 사람과 공고. */
-export interface FindPostingBodyQuery extends FindPostingQuery {
-    posting_id: string
-}
-
 /** 저장된 공고. */
 export interface PostingResult {
     posting_id: string

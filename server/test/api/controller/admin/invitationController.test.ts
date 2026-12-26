@@ -75,30 +75,30 @@ function candidates(postingId = 'P-1'): CandidatesResponse {
 }
 
 describe('초대받은 사람의 화면', () => {
-    it('초대받은 일반의 보드는 면접관과 필드가 같고 연봉, 메모, 메일 값이 없다', () => {
+    it('초대받은 일반의 보드에는 연봉, 메모, 메일 값이 없다', () => {
         const general = person(4, '일반A')
-        const interviewer = person(3, '면접관A')
         invite(general.employee_id)
-        invite(interviewer.employee_id)
 
         const data = getBoard(general.token).data as BoardResponse
 
-        expect(data).toEqual(getBoard(interviewer.token).data)
         expect(Object.keys(data)).toEqual(['posting', 'interviewers', 'applicants'])
-        expect(data.interviewers).toEqual(['일반A', '면접관A'])
+        expect(data.interviewers).toEqual(['일반A'])
         const text = JSON.stringify(data)
         for (const secret of ['비밀', '@', 'desired_salary', 'memo', 'email', 'invitation']) {
             expect(text, secret).not.toContain(secret)
         }
     })
 
-    it('초대받지 않은 일반은 403이고, 모르는 권한은 초대가 있어도 403이다', () => {
+    it('초대받지 않은 일반은 403이고, 없앤 권한 3과 모르는 권한은 초대가 있어도 403이다', () => {
         const general = person(4, '일반A')
+        const removedRole = person(3, '삭제권한A')
         const unknown = person(99, '모름A')
+        insertInvitation(container.cradle, 'P-1', removedRole.employee_id)
         insertInvitation(container.cradle, 'P-1', unknown.employee_id)
 
-        expect(getBoard(general.token).status).toBe(403)
-        expect(getBoard(unknown.token).status).toBe(403)
+        for (const { token } of [general, removedRole, unknown]) {
+            expect(getBoard(token).status).toBe(403)
+        }
     })
 
     it('일반의 목록에는 모든 공고가 있고 초대받은 공고에만 인원 수가 있다', () => {
@@ -154,15 +154,16 @@ describe('POST /admin/invitations', () => {
 
     it('초대할 수 없는 사람은 후보에 없고 직접 요청해도 400이며 시트가 그대로다', () => {
         const { accountService, employeeService } = container.cradle
-        const blocked = person(3, '차단A')
+        const blocked = person(4, '차단A')
         writeStatus(container.cradle, blocked.account_id, '차단')
-        const deletedAccount = person(3, '삭제계정A')
+        const deletedAccount = person(4, '삭제계정A')
         accountService.softDelete(deletedAccount.account_id)
-        const deletedEmployee = person(3, '삭제직원A')
+        const deletedEmployee = person(4, '삭제직원A')
         employeeService.softDelete(deletedEmployee.employee_id)
         const noAccount = insertEmployee(container.cradle, '계정없음A')
+        const removedRole = person(3, '삭제권한A')
         const unknown = person(99, '모름A')
-        const ids = [admin, blocked, deletedAccount, deletedEmployee, unknown].map((item) => item.employee_id)
+        const ids = [admin, blocked, deletedAccount, deletedEmployee, removedRole, unknown].map((item) => item.employee_id)
 
         expect(candidates().candidates).toEqual([])
         for (const id of [...ids, noAccount, 999]) {
@@ -300,7 +301,7 @@ describe('DELETE /admin/invitations', () => {
 describe('GET /admin/invitations/candidates', () => {
     it('초대된 사람과 메일, 권한 없이 가나다순으로 준다', () => {
         const c = person(2, '하하')
-        const i = person(3, '가가')
+        const i = person(4, '가가')
         const g = person(4, '나나')
         const invited = person(4, '다다')
         invite(invited.employee_id)
@@ -337,7 +338,7 @@ describe('GET /admin/invitations/candidates', () => {
 describe('권한과 로그', () => {
     it.each([
         ['C레벨', 2],
-        ['면접관', 3],
+        ['없앤 권한 3', 3],
         ['일반', 4],
     ])('%s은 세 API 모두 403이고 시트가 그대로다', (_name, roleId) => {
         const { token, employee_id } = person(roleId, '사람A')
@@ -383,7 +384,7 @@ describe('권한과 로그', () => {
 
     it('invitations는 관리자의 보드 응답에만 있고 interviewers와 순서가 같다', () => {
         const c = person(2, '씨A')
-        const i = person(3, '면접관A')
+        const i = person(4, '면접관A')
         invite(i.employee_id)
         invite(c.employee_id)
 

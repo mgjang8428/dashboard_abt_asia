@@ -41,7 +41,7 @@
 3. `git push -u origin feature/[이름]/[기능명]`
 4. 최신 `develop`을 반영하고 검사를 다시 한 뒤, GitHub에서 PR을 만든다. base는 `develop`이고, 자동으로 나오는 양식을 채운다. 작성자가 아닌 사람이 확인하고 합친다.
 5. **Squash and merge**로 합친다. `develop`에는 기능 하나가 커밋 하나로 남고, 세부 이력은 PR에 남는다.
-6. 합쳐진 브랜치는 지우지 않고 `feature-fin/[이름]/[기능명]`으로 이름을 바꿔 남긴다(예: `feature/jmg/project-list` → `feature-fin/jmg/project-list`). 이 규칙 전에 합친 브랜치는 이름을 그대로 둔다. GitHub에서 이름을 바꾸고, 로컬은 `git branch -m`으로 바꾼다. 고칠 것이 생기면 `develop`에서 새 브랜치를 만든다.
+6. 합쳐진 브랜치는 지우지 않고 `feature-fin/[이름]/[기능명]`으로 이름을 바꿔 남긴다(예: `feature/jmg/project-list` → `feature-fin/jmg/project-list`). GitHub에서 이름을 바꾸고, 로컬은 `git branch -m`으로 바꾼다. 고칠 것이 생기면 `develop`에서 새 브랜치를 만든다.
 
 #### develop에 남기는 커밋
 

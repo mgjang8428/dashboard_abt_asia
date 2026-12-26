@@ -392,7 +392,7 @@ describe('employeeSyncService', () => {
         it('임의 사용자와 그 계정은 바뀌지 않는다', () => {
             const { accountService } = container.cradle
             accountService.createCustomUser({
-                name: '외부', email: 'guest@example.com', role_id: 3, corporation: '', team: '', part: '', requester_id: adminId,
+                name: '외부', email: 'guest@example.com', role_id: 2, corporation: '', team: '', part: '', requester_id: adminId,
             })
             const custom = () => [records(employeeSheet).filter((record) => record.사번 === ''), accountsOf('')]
             const before = custom()
@@ -729,7 +729,7 @@ describe('employeeSyncService', () => {
         ] as [string, SheetRecord, string][])('메일을 내줄 직원이 건너뛰어지면(%s) 받을 직원도 그대로다', (_name, values, reason) => {
             syncWith([person('1'), person('2'), person('3')])
             container.cradle.accountService.createCustomUser({
-                name: '외부', email: 'guest@example.com', role_id: 3, corporation: '', team: '', part: '', requester_id: adminId,
+                name: '외부', email: 'guest@example.com', role_id: 2, corporation: '', team: '', part: '', requester_id: adminId,
             })
             const before = snapshot()
 
@@ -836,7 +836,7 @@ describe('employeeSyncService', () => {
         /** 임의 사용자를 만들고, 그 직원 행과 계정 행을 읽는 함수를 함께 반환한다. */
         function createGuest() {
             const user = container.cradle.accountService.createCustomUser({
-                name: '외부', email: GUEST, role_id: 3, corporation: '', team: '', part: '', requester_id: adminId,
+                name: '외부', email: GUEST, role_id: 2, corporation: '', team: '', part: '', requester_id: adminId,
             })
             const rows = () => ({
                 employee: records(employeeSheet).find((record) => record.직원_id === String(user.employee.employee_id)),

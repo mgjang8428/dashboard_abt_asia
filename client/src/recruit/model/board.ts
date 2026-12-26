@@ -67,7 +67,7 @@ export function daysLabel(days: number): string {
   return days === 0 ? '오늘' : `${days}일째`
 }
 
-/** 카드의 둘째 줄. 며칠째 값이 없는 것은 면접관이 보는 오퍼레터 단계다. */
+/** 카드의 둘째 줄. 며칠째 값이 없는 것은 초대받은 일반이 보는 오퍼레터 단계다. */
 export function cardDaysText({ days_in_stage }: Applicant): string {
   if (days_in_stage === undefined) return '오퍼레터 중'
   return days_in_stage === null ? '날짜 없음' : daysLabel(days_in_stage)

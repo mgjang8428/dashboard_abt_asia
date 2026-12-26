@@ -334,13 +334,13 @@ describe('accountService', () => {
 
             users.changeStatus({ account_id: userId, status: 'BLOCKED', requester_id: adminId })
             users.changeStatus({ account_id: userId, status: 'ACTIVE', requester_id: adminId })
-            users.changeRole({ account_id: userId, role_id: 3, requester_id: adminId })
+            users.changeRole({ account_id: userId, role_id: 2, requester_id: adminId })
             users.softDeleteCustomUser({ account_id: userId, requester_id: adminId })
 
             expect(takeLogs(cradle)).toEqual([
                 ['INFO', `상태 변경: 계정 ${userId}번, 활성 → 차단`],
                 ['INFO', `상태 변경: 계정 ${userId}번, 차단 → 활성`],
-                ['INFO', `권한 변경: 계정 ${userId}번, 일반 → 면접관`],
+                ['INFO', `권한 변경: 계정 ${userId}번, 일반 → C레벨`],
                 ['INFO', `사용자 삭제: 계정 ${userId}번`],
             ])
         })
@@ -364,7 +364,7 @@ describe('accountService', () => {
             // 직원 탭은 저장되고 계정 탭 저장만 실패한다
             expect(() => update({ name: '다른이름', email: 'other@example.com' })).toThrow('저장 실패')
             expect(() => users.changeStatus({ account_id: userId, status: 'BLOCKED', requester_id: adminId })).toThrow('저장 실패')
-            expect(() => users.changeRole({ account_id: userId, role_id: 3, requester_id: adminId })).toThrow('저장 실패')
+            expect(() => users.changeRole({ account_id: userId, role_id: 2, requester_id: adminId })).toThrow('저장 실패')
             expect(() => users.softDeleteCustomUser({ account_id: userId, requester_id: adminId })).toThrow('저장 실패')
             expect(takeLogs(cradle)).toEqual([])
         })

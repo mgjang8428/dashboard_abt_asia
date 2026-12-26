@@ -2,7 +2,18 @@
 
 `jmg`의 세부 진행 상황을 적는다. 팀 전체가 알아야 하는 것은 [`docs/progress.md`](../progress.md)에도 적는다.
 
-## 지금 하는 작업: 0003 직원 데이터 수동 동기화
+## 지금 하는 작업: fix 0001 면접관 권한 삭제
+
+사용자 결정에 따라 `develop`에서 바로 고친다. 내용은 [fix 0001](../fixes/0001_remove-interviewer-role.md)에 있다.
+
+- [x] 관련 문서 수정 (2026-12-26)
+- [x] server와 client 코드 수정, 전체 검사 (2026-12-26)
+- [x] develop 시트 변경 (2026-12-26)
+- [ ] `jmg` 시트 변경 (사용자)
+- [ ] 커밋, 배포, develop 웹앱에서 확인
+- [ ] `kjw`에게 시트 변경과 0006·0008 명세 변경 알리기
+
+## 0003 직원 데이터 수동 동기화 (`develop`에 합침)
 
 브랜치 `feature-fin/jmg/employee-sync`(`develop`에 합침, 2026-12-26). 단계는 [명세 7장](../specs/0003_employee-sync.md)에 있다.
 

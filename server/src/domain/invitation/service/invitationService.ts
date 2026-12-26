@@ -11,7 +11,7 @@ import {
     type ViewScope,
 } from '../dto/invitationDto.ts'
 import { Invitation } from '../entity/invitation.ts'
-import { decideViewScope, seesOnlyInvitedPostings } from '../entity/viewScope.ts'
+import { decideViewScope } from '../entity/viewScope.ts'
 import type { InvitationRepository } from '../repository/invitationRepository.ts'
 
 export interface InvitationServiceDeps {
@@ -129,11 +129,6 @@ export class InvitationService {
      */
     deleteForReset(rowNumbers: readonly number[], onDeleted: (count: number) => void): void {
         this.invitationRepository.deleteRows(rowNumbers, onDeleted)
-    }
-
-    /** 공고 목록에 초대받은 공고만 나오는 사람인지 확인한다. */
-    listsOnlyInvited(isAdmin: boolean, roleId: number): boolean {
-        return seesOnlyInvitedPostings(isAdmin, roleId)
     }
 
     /** 초대를 받으면 지원자를 볼 수 있는 권한인지 확인한다. 아니면 어느 공고도 볼 수 없다. */

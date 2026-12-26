@@ -100,6 +100,7 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 |---|---|---|
 | `docs/specs/<번호>_<작업>.md` | 기능 명세 | 기능을 추가하거나 동작을 바꿀 때 |
 | `docs/specs/README.md` | 명세 목록과 파일 이름 규칙 | 명세를 만들거나 상태가 바뀔 때 |
+| `docs/fixes/<번호>_<작업>.md` | 이미 만든 기능을 고친 기록. 목록은 `docs/fixes/README.md` | 만든 기능을 고칠 때 |
 | `docs/decisions.md` | 함께 정한 결정과 이유 | 기능을 넘어서는 결정을 했을 때 |
 | `docs/progress.md` | 팀 전체의 작업 현황, 함께 할 일 | 작업 단위가 끝나거나 상태가 바뀔 때 |
 | `docs/progress/[이름].md` | 각자의 세부 진행 상황, 확인 대기 | 위와 같음 |

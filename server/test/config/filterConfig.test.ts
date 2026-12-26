@@ -64,7 +64,7 @@ describe('filterConfig', () => {
             const { account_id } = send('POST', '/admin/users', accessToken, { ...profile, role_id: 4 }) as { account_id: number }
             send('PUT', '/admin/users', accessToken, { ...profile, account_id, name: '바뀐이름', email: 'john@example.com' })
             send('PUT', '/admin/users/status', accessToken, { account_id, status: 'BLOCKED' })
-            send('PUT', '/admin/users/role', accessToken, { account_id, role_id: 3 })
+            send('PUT', '/admin/users/role', accessToken, { account_id, role_id: 2 })
             send('DELETE', '/admin/users', accessToken, undefined, { account_id: String(account_id) })
             send('GET', '/test', accessToken)
             send('POST', '/auth/logout', accessToken)
@@ -80,7 +80,7 @@ describe('filterConfig', () => {
                 ['INFO', '사용자 등록: 계정 2번'],
                 ['INFO', '사용자 수정: 계정 2번, 성명, 메일'],
                 ['INFO', '상태 변경: 계정 2번, 활성 → 차단'],
-                ['INFO', '권한 변경: 계정 2번, 일반 → 면접관'],
+                ['INFO', '권한 변경: 계정 2번, 일반 → C레벨'],
                 ['INFO', '사용자 삭제: 계정 2번'],
                 ['ERROR', '예상하지 못한 오류(Error). 자세한 내용은 GAS 실행 기록에 있습니다'],
                 ['INFO', '로그아웃'],
