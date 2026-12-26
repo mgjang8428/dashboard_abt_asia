@@ -23,7 +23,7 @@ function SyncResetZone({ running, resetting, result, error, onReset }: Props) {
       <h4 id="sync-reset-title">작업 주의</h4>
       <p className="text-sm">
         직원과 계정을 지우고 처음부터 다시 동기화할 때 씁니다. 사번이 있는 직원과 그 계정을 시트에서 실제로
-        지웁니다. 임의 사용자와 본인의 계정은 지우지 않습니다.
+        지웁니다. 임의 사용자와 본인의 계정, 이들이 받은 면접관 초대는 남기고 나머지 면접관 초대도 지웁니다.
       </p>
       <button
         type="button"
@@ -38,7 +38,8 @@ function SyncResetZone({ running, resetting, result, error, onReset }: Props) {
         {resetting && <p className="text-gray-500">초기화하는 중입니다. 시간이 걸릴 수 있습니다</p>}
         {result && (
           <p className="font-medium text-green-700 tabular-nums">
-            초기화했습니다. 지운 직원 {result.employees}명, 계정 {result.accounts}개
+            초기화했습니다. 지운 직원 {result.employees}명, 계정 {result.accounts}개, 면접관 초대{' '}
+            {result.invitations}건
           </p>
         )}
       </div>

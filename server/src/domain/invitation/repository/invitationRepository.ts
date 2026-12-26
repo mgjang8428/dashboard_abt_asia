@@ -9,6 +9,14 @@ export interface InvitationRow {
     invitation: Invitation
 }
 
+/** 초기화할 초대를 고르는 데 필요한 탭 전체. */
+export interface InvitationRows {
+    sheetName: string
+    /** 삭제된 초대까지 포함한다. */
+    rows: InvitationRow[]
+    invalidRows: InvalidRow[]
+}
+
 export interface InvitationRepositoryDeps {
     invitationSheet: SheetClient
     invitationMapper: InvitationMapper
@@ -44,6 +52,17 @@ export class InvitationRepository {
             .entities.map((invitation) => ({ rowNumber: row.rowNumber, invitation })))
     }
 
+    /** 삭제된 초대까지 모두 행 번호와 함께 찾고, 읽을 수 없는 행도 함께 반환한다. 시트는 한 번만 읽는다. */
+    findAllWithRowNumbers(): InvitationRows {
+        const table = this.invitationSheet.read()
+        const rowNumbers = new Map(table.rows.map(({ rowNumber, record }) => [record, rowNumber]))
+        const { entities, invalidRows } = this.rowReader.read(table, (record) => ({
+            rowNumber: rowNumbers.get(record)!,
+            invitation: this.invitationMapper.toEntity(record),
+        }))
+        return { sheetName: table.sheetName, rows: entities, invalidRows }
+    }
+
     /** 번호 칸이 잘못돼 읽을 수 없는 행을 찾는다. */
     findInvalidRows(): InvalidRow[] {
         return this.readRows().invalidRows
@@ -55,6 +74,11 @@ export class InvitationRepository {
      */
     softDelete({ rowNumber, invitation }: InvitationRow): void {
         this.invitationSheet.updateRow(rowNumber, { [INVITATION_COLUMNS.deleted_at]: invitation.deleted_at })
+    }
+
+    /** 시트에서 행을 실제로 지운다. 초기화에서만 쓴다. */
+    deleteRows(rowNumbers: readonly number[], onDeleted: (count: number) => void): void {
+        this.invitationSheet.deleteRows(rowNumbers, onDeleted)
     }
 
     /** 탭을 읽어 엔티티와 읽을 수 없는 행으로 나눈다. */

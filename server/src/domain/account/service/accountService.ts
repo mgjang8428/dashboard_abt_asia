@@ -119,23 +119,29 @@ export class AccountService {
      * 요청한 사람이 아직 활성 관리자가 아니면 에러를 낸다. 지우기까지 같은 잠금 안에서 부른다.
      */
     findAllForReset(requesterId: number): AccountResetSnapshotResult {
-        return this.runAsAdmin(requesterId, () => {
-            const { sheetName, numColumn, rows, invalidRows } = this.accountRepository.findAllWithRowNumbers()
-            const counts = new Map<number, number>()
-            for (const { account } of rows) {
-                counts.set(account.account_id!, (counts.get(account.account_id!) ?? 0) + 1)
-            }
-            const duplicated = rows.filter(({ account }) => counts.get(account.account_id!)! > 1)
-            return {
-                accounts: rows.map(({ rowNumber, account }) => ({
-                    row_number: rowNumber, account_id: account.account_id!, employee_id: account.employee_id,
-                })),
-                invalid_places: [
-                    ...invalidRows.map(({ rowNumber, column }) => ({ sheet_name: sheetName, row_number: rowNumber, column })),
-                    ...duplicated.map(({ rowNumber }) => ({ sheet_name: sheetName, row_number: rowNumber, column: numColumn })),
-                ],
-            }
-        })
+        return this.runAsAdmin(requesterId, () => this.findAllForResetPreview())
+    }
+
+    /**
+     * 초기화로 지워질 수를 미리 셀 때 쓸 계정을 삭제된 계정까지 한 번에 읽는다. 지우지 않으므로 잠금을 잡지 않는다.
+     * 요청한 사람이 관리자인지는 부르기 전에 확인돼 있어야 한다.
+     */
+    findAllForResetPreview(): AccountResetSnapshotResult {
+        const { sheetName, numColumn, rows, invalidRows } = this.accountRepository.findAllWithRowNumbers()
+        const counts = new Map<number, number>()
+        for (const { account } of rows) {
+            counts.set(account.account_id!, (counts.get(account.account_id!) ?? 0) + 1)
+        }
+        const duplicated = rows.filter(({ account }) => counts.get(account.account_id!)! > 1)
+        return {
+            accounts: rows.map(({ rowNumber, account }) => ({
+                row_number: rowNumber, account_id: account.account_id!, employee_id: account.employee_id,
+            })),
+            invalid_places: [
+                ...invalidRows.map(({ rowNumber, column }) => ({ sheet_name: sheetName, row_number: rowNumber, column })),
+                ...duplicated.map(({ rowNumber }) => ({ sheet_name: sheetName, row_number: rowNumber, column: numColumn })),
+            ],
+        }
     }
 
     /** 저장할 수 있는 형식의 메일(소문자)로 바꾼다. 비어 있거나 메일 형식이 아니면 null. */

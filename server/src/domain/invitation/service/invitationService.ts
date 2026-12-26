@@ -7,6 +7,7 @@ import {
     type CanceledInvitationResult,
     type FindViewScopeQuery,
     type InterviewerResult,
+    type InvitationResetSnapshotResult,
     type ViewScope,
 } from '../dto/invitationDto.ts'
 import { Invitation } from '../entity/invitation.ts'
@@ -109,6 +110,25 @@ export class InvitationService {
             }
         }
         return { posting_id, participant_id, changed: true }
+    }
+
+    /** 초기화가 지울 초대를 고를 수 있게 취소한 초대까지 한 번에 읽는다. 지울 때는 지우기까지 같은 잠금 안에서 부른다. */
+    findAllForReset(): InvitationResetSnapshotResult {
+        const { sheetName, rows, invalidRows } = this.invitationRepository.findAllWithRowNumbers()
+        return {
+            invitations: rows.map(({ rowNumber, invitation }) => ({
+                row_number: rowNumber, participant_id: invitation.participant_id, inviter_id: invitation.inviter_id,
+            })),
+            invalid_places: invalidRows.map(({ rowNumber, column }) => ({ sheet_name: sheetName, row_number: rowNumber, column })),
+        }
+    }
+
+    /**
+     * 초기화에서만 쓴다. findAllForReset과 같은 잠금 안에서 읽은 행 번호의 초대를 시트에서 실제로 지운다.
+     * 지운 수는 지울 때마다 onDeleted에 넘긴다.
+     */
+    deleteForReset(rowNumbers: readonly number[], onDeleted: (count: number) => void): void {
+        this.invitationRepository.deleteRows(rowNumbers, onDeleted)
     }
 
     /** 공고 목록에 초대받은 공고만 나오는 사람인지 확인한다. */

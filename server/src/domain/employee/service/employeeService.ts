@@ -65,7 +65,7 @@ export class EmployeeService {
         }
     }
 
-    /** 초기화가 지울 직원을 고를 수 있게 삭제된 직원까지 한 번에 읽는다. 지우기까지 같은 잠금 안에서 부른다. */
+    /** 초기화가 지울 직원을 고를 수 있게 삭제된 직원까지 한 번에 읽는다. 지울 때는 지우기까지 같은 잠금 안에서 부른다. */
     findAllForReset(): EmployeeResetSnapshotResult {
         const { sheetName, numColumn, rows, invalidRows } = this.employeeRepository.findAllWithRowNumbers()
         const counts = new Map<number, number>()
@@ -159,7 +159,7 @@ export class EmployeeService {
     }
 
     /**
-     * 초기화에서만 쓴다. 다음 직원 번호를 남은 직원의 번호와 referencedIds(남은 계정이 가리키는 번호) 중
+     * 초기화에서만 쓴다. 다음 직원 번호를 남은 직원의 번호와 referencedIds(남은 계정과 초대가 가리키는 번호) 중
      * 가장 큰 값 다음으로 되돌린다.
      */
     resetLastNum(referencedIds: readonly number[]): void {

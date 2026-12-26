@@ -365,12 +365,14 @@ export function insertApplicant({ applicantSheet }: Cradle, values: Partial<Reco
 }
 
 /** 초대 한 행을 시트에 바로 넣는다. 번호를 적지 않으면 순서대로 매긴다. */
-export function insertInvitation({ invitationSheet }: Cradle, postingId: string, employeeId: number, deletedAt = ''): void {
+export function insertInvitation(
+    { invitationSheet }: Cradle, postingId: string, employeeId: number, deletedAt = '', inviterId = 1,
+): void {
     invitationSheet.append(toSheetRecord(INVITATION_COLUMNS, {
         invitation_id: String(invitationSheet.read().rows.length + 1),
         posting_id: postingId,
         participant_id: String(employeeId),
-        inviter_id: '1',
+        inviter_id: String(inviterId),
         deleted_at: deletedAt,
     }))
 }

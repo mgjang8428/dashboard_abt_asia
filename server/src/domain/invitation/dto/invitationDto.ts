@@ -1,4 +1,4 @@
-import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
+import type { EmployeeResult, SheetPlaceResult } from '../../employee/dto/employeeDto.ts'
 import type { ViewScope } from '../entity/viewScope.ts'
 
 export type { ViewScope }
@@ -68,6 +68,14 @@ export interface CanceledInvitationResult {
     participant_id: number
     /** 이미 취소돼 있어 바꾼 것이 없으면 false. */
     changed: boolean
+}
+
+/** 초기화가 지울 초대를 고르는 데 쓰는 초대 탭 전체. */
+export interface InvitationResetSnapshotResult {
+    /** 취소한 초대까지 포함한다. */
+    invitations: { row_number: number, participant_id: number, inviter_id: number }[]
+    /** 번호 칸이 잘못된 칸. */
+    invalid_places: SheetPlaceResult[]
 }
 
 export function toInterviewerResult(invitationId: number, { name, team, part }: EmployeeResult): InterviewerResult {

@@ -9,10 +9,11 @@ import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import type { SheetRecord } from '../../../../src/common/sheet/sheetFormat.ts'
 import { container, type Cradle } from '../../../../src/config/container.ts'
 import type { SyncLogResult, SyncRunResult } from '../../../../src/domain/sync/dto/syncDto.ts'
+import { INVITATION_HEADERS } from '../../../../src/domain/invitation/repository/mapper/invitationMapper.ts'
 import { RAW_EMPLOYEE_HEADERS } from '../../../../src/domain/sync/repository/mapper/rawEmployeeMapper.ts'
 import { SYNC_LOG_HEADERS } from '../../../../src/domain/sync/repository/mapper/syncLogMapper.ts'
 import { serverApi } from '../../../../src/main.ts'
-import { beforeNextLock, createAccount, registerFakes, savedLogs, type FakeLock, type FakeRawSheetClient } from '../../../support/fakes.ts'
+import { beforeNextLock, createAccount, insertInvitation, registerFakes, savedLogs, type FakeLock, type FakeRawSheetClient } from '../../../support/fakes.ts'
 
 /** 인사 명부의 한 행. */
 function person(employeeNo: string, overrides: SheetRecord = {}): SheetRecord {
@@ -645,7 +646,7 @@ describe('syncController', () => {
             setRoster([person('1'), person('3')])
             start()
 
-            expect(reset()).toEqual({ status: 200, data: { employees: 3, accounts: 3 } })
+            expect(reset()).toEqual({ status: 200, data: { employees: 3, accounts: 3, invitations: 0 } })
             expect(rows('employeeSheet').map((record) => record.사번)).toEqual([''])
             expect(rows('accountSheet').map((record) => record.이메일)).toEqual(['admin@example.com'])
         })
@@ -665,7 +666,7 @@ describe('syncController', () => {
             ]
             const before = kept()
 
-            expect(reset().data).toEqual({ employees: 2, accounts: 2 })
+            expect(reset().data).toEqual({ employees: 2, accounts: 2, invitations: 0 })
 
             expect(kept()).toEqual(before)
             expect(rows('employeeSheet')).toEqual(before[0])
@@ -705,7 +706,7 @@ describe('syncController', () => {
             cradle.employeeSheet.append({ ...own, 직원_id: '50', 사번: '9' })
             cradle.accountSheet.append({ ...admin, 계정_id: '70', 직원_id: '50', 이메일: 'manual@example.com' })
 
-            expect(reset().data).toEqual({ employees: 1, accounts: 1 })
+            expect(reset().data).toEqual({ employees: 1, accounts: 1, invitations: 0 })
             start()
 
             expect(rows('accountSheet').slice(1).map((record) => record.계정_id)).toEqual(['71', '72'])
@@ -735,7 +736,7 @@ describe('syncController', () => {
             const own = () => rows('accountSheet').filter((record) => record.직원_id === admin.직원_id)
             const before = own()
 
-            expect(reset().data).toEqual({ employees: 2, accounts: 2 })
+            expect(reset().data).toEqual({ employees: 2, accounts: 2, invitations: 0 })
 
             expect(before).toHaveLength(2)
             expect(rows('accountSheet')).toEqual(before)
@@ -781,16 +782,16 @@ describe('syncController', () => {
 
             reset()
 
-            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 성공: 직원 2, 계정 2']])
+            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 성공: 직원 2, 계정 2, 초대 0']])
             expect(rows('syncRunSheet')).toHaveLength(runCount)
         })
 
         it('지울 것이 없으면 200이고 0건을 남기며 직원 번호는 맞춘다', () => {
             const resetNum = vi.spyOn(cradle.employeeSheet, 'resetLastNum')
 
-            expect(reset()).toEqual({ status: 200, data: { employees: 0, accounts: 0 } })
+            expect(reset()).toEqual({ status: 200, data: { employees: 0, accounts: 0, invitations: 0 } })
             expect(resetNum).toHaveBeenCalledWith('직원_id', [cradle.accountService.findById(adminId)!.employee_id])
-            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 성공: 직원 0, 계정 0']])
+            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 성공: 직원 0, 계정 0, 초대 0']])
         })
 
         it('계정을 지운 뒤 직원을 지우다 실패하면 500이고 건수를 남기며, 다시 초기화하면 지워진다', () => {
@@ -800,10 +801,10 @@ describe('syncController', () => {
             })
 
             expect(reset().status).toBe(500)
-            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 실패: 직원 0, 계정 2']])
+            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 실패: 직원 0, 계정 2, 초대 0']])
             expect([rows('employeeSheet').length, rows('accountSheet').length]).toEqual([3, 1])
 
-            expect(reset().data).toEqual({ employees: 2, accounts: 0 })
+            expect(reset().data).toEqual({ employees: 2, accounts: 0, invitations: 0 })
             expect(rows('employeeSheet')).toHaveLength(1)
         })
 
@@ -816,7 +817,7 @@ describe('syncController', () => {
             const before = rows('employeeSheet')
 
             expect(reset().status).toBe(500)
-            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 실패: 직원 0, 계정 1']])
+            expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 실패: 직원 0, 계정 1, 초대 0']])
             expect(rows('employeeSheet')).toEqual(before)
         })
 
@@ -906,14 +907,230 @@ describe('syncController', () => {
             watch(cradle.employeeSheet, 'checkLastNum')
             watch(cradle.accountSheet, 'checkLastNum')
             watch(cradle.accountSheet, 'raiseLastNum')
+            watch(cradle.invitationSheet, 'read')
             watch(cradle.accountSheet, 'deleteRows')
+            watch(cradle.invitationSheet, 'deleteRows')
             watch(cradle.employeeSheet, 'deleteRows')
             watch(cradle.employeeSheet, 'resetLastNum')
 
             cradle.employeeResetService.reset(adminId)
 
-            expect(calls.length).toBeGreaterThanOrEqual(8)
+            expect(calls.length).toBeGreaterThanOrEqual(10)
             expect(new Set(calls)).toEqual(new Set([lock.count]))
+        })
+
+        describe('면접관 초대 정리', () => {
+            const preview = (params: Record<string, string> = { sync: 'employee' }) => send('GET', '/admin/syncs/reset', { params })
+            const invitations = () => cradle.invitationSheet.read().rows.map((row) => row.record)
+            const sheets = () => [...data(), invitations()]
+            const employeeId = (employeeNo: string) => Number(rows('employeeSheet').find((record) => record.사번 === employeeNo)!.직원_id)
+            const adminEmployeeId = () => cradle.accountService.findById(adminId)!.employee_id
+            const invite = (postingId: string, participantId: number, inviterId = adminEmployeeId(), deletedAt = '') =>
+                insertInvitation(cradle, postingId, participantId, deletedAt, inviterId)
+            const postingIds = () => invitations().map((record) => record.공고_id)
+            const canceledAt = '2026-12-22T10:00:00+09:00'
+
+            it('지워지는 직원이 받은 초대, 취소한 초대, 없는 직원을 가리키는 초대를 지우고 그 수를 돌려준다', () => {
+                start()
+                invite('받음', employeeId('1'))
+                invite('취소', employeeId('2'), adminEmployeeId(), canceledAt)
+                invite('없음', 99)
+                invite('본인', adminEmployeeId())
+
+                expect(reset()).toEqual({ status: 200, data: { employees: 2, accounts: 2, invitations: 3 } })
+                expect(postingIds()).toEqual(['본인'])
+                expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 성공: 직원 2, 계정 2, 초대 3']])
+            })
+
+            it('임의 사용자와 본인이 받은 초대는 취소한 것까지, 초대한 사람이 지워져도 그대로다', () => {
+                const customId = createCustomUser('custom@example.com').employee.employee_id
+                start()
+                invite('임의', customId, employeeId('1'))
+                invite('임의취소', customId, employeeId('1'), canceledAt)
+                invite('본인', adminEmployeeId(), employeeId('2'))
+                invite('본인취소', adminEmployeeId(), employeeId('2'), canceledAt)
+                const before = invitations()
+
+                expect(reset().data).toEqual({ employees: 2, accounts: 2, invitations: 0 })
+                expect(invitations()).toEqual(before)
+            })
+
+            it('새 직원_id는 남은 초대의 초대자_id와 겹치지 않고, 지운 초대의 초대자_id는 보지 않는다', () => {
+                start()
+                invite('남음', adminEmployeeId(), 40)
+                invite('지움', employeeId('1'), 90)
+
+                reset()
+                start()
+
+                expect(rows('employeeSheet').slice(1).map((record) => record.직원_id)).toEqual(['41', '42'])
+            })
+
+            it('다시 동기화한 새 직원에게 예전 초대가 이어지지 않는다', () => {
+                start()
+                const oldIds = [employeeId('1'), employeeId('2')]
+                invite('예전1', oldIds[0])
+                invite('예전2', oldIds[1])
+
+                reset()
+                start()
+
+                // 직원 번호는 다시 쓰지만 초대는 남지 않는다
+                expect([employeeId('1'), employeeId('2')]).toEqual(oldIds)
+                for (const id of oldIds) {
+                    expect(cradle.invitationService.findViewScopes({
+                        is_admin: false, role_id: 3, employee_id: id, posting_ids: ['예전1', '예전2'],
+                    })).toEqual(['NONE', 'NONE'])
+                }
+                expect(cradle.invitationService.findRecentParticipantIds()).toEqual([])
+            })
+
+            it('계정, 초대, 직원 순서로 지운 뒤 직원 번호를 되돌린다', () => {
+                start()
+                invite('공고', employeeId('1'))
+                const order: string[] = []
+                const watch = (sheet: SheetClient, name: string) => {
+                    const { deleteRows, resetLastNum } = sheet
+                    vi.spyOn(sheet, 'deleteRows').mockImplementation((rowNumbers, onDeleted) => {
+                        order.push(name)
+                        deleteRows(rowNumbers, onDeleted)
+                    })
+                    vi.spyOn(sheet, 'resetLastNum').mockImplementation((column, nums) => {
+                        order.push(`${name} 번호`)
+                        resetLastNum(column, nums)
+                    })
+                }
+                watch(cradle.accountSheet, '계정')
+                watch(cradle.invitationSheet, '초대')
+                watch(cradle.employeeSheet, '직원')
+
+                reset()
+
+                expect(order).toEqual(['계정', '초대', '직원', '직원 번호'])
+            })
+
+            it.each([
+                ['초대', 'invitationSheet', '직원 0, 계정 2, 초대 0', { employees: 2, accounts: 0, invitations: 2 }],
+                ['직원', 'employeeSheet', '직원 0, 계정 2, 초대 2', { employees: 2, accounts: 0, invitations: 0 }],
+            ] as const)('%s를 지우다 실패하면 500이고 번호를 되돌리지 않으며, 다시 초기화하면 지워진다', (_name, sheet, counts, retried) => {
+                start()
+                invite('공고1', employeeId('1'))
+                invite('공고2', employeeId('2'))
+                const resetNum = vi.spyOn(cradle.employeeSheet, 'resetLastNum')
+                vi.spyOn(cradle[sheet], 'deleteRows').mockImplementationOnce(() => {
+                    throw new Error('삭제 실패')
+                })
+
+                expect(reset().status).toBe(500)
+                expect(resetNum).not.toHaveBeenCalled()
+                expect(rows('employeeSheet')).toHaveLength(3)
+                expect(resetLogs()).toEqual([['WARN', `직원 동기화 초기화 실패: ${counts}`]])
+
+                expect(reset().data).toEqual(retried)
+                expect(rows('employeeSheet')).toHaveLength(1)
+                expect(invitations()).toEqual([])
+                expect(resetNum).toHaveBeenCalledOnce()
+            })
+
+            it('초대를 지우는 도중에 실패하면 그때까지 지운 초대 수를 남긴다', () => {
+                start()
+                invite('공고1', employeeId('1'))
+                invite('공고2', employeeId('2'))
+                vi.spyOn(cradle.invitationSheet, 'deleteRows').mockImplementationOnce((_rowNumbers, onDeleted) => {
+                    onDeleted?.(1)
+                    throw new Error('삭제 실패')
+                })
+
+                expect(reset().status).toBe(500)
+                expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 실패: 직원 0, 계정 2, 초대 1']])
+            })
+
+            it.each([
+                ['초대_id', ''],
+                ['참여자_id', 'x'],
+                ['초대자_id', '1.5'],
+            ])('%s 칸이 %j인 행이 있으면 취소한 행이어도 GET과 POST 모두 400이고 세 탭은 그대로다', (column, value) => {
+                start()
+                invite('정상', employeeId('1'))
+                cradle.invitationSheet.append({ ...invitations()[0], 삭제시각: canceledAt, [column]: value })
+                const before = sheets()
+                const error = {
+                    status: 400,
+                    data: {
+                        code: 'INVALID',
+                        message: `번호가 잘못되거나 겹치는 행이 있어 초기화할 수 없습니다. 시트에서 고친 뒤 다시 시도해 주세요: '면접관_초대' 탭 3행의 ${column}`,
+                    },
+                }
+
+                expect(preview()).toEqual(error)
+                expect(reset()).toEqual(error)
+                expect(sheets()).toEqual(before)
+                expect(resetLogs()).toEqual([])
+            })
+
+            it('초대_id가 겹쳐도 초기화하고, 지울 행만 지운다', () => {
+                start()
+                invite('남음', adminEmployeeId())
+                cradle.invitationSheet.append({ ...invitations()[0], 공고_id: '지움', 참여자_id: String(employeeId('1')) })
+
+                expect(preview().data).toEqual({ invitations: 1 })
+                expect(reset().data).toEqual({ employees: 2, accounts: 2, invitations: 1 })
+                expect(postingIds()).toEqual(['남음'])
+            })
+
+            it.each([
+                ['탭', null],
+                ['헤더', [['초대_id', '공고_id']]],
+            ])('면접관_초대 %s이 없으면 GET과 POST 모두 500이고 지우지 않는다', (_name, values) => {
+                start()
+                const real = new GoogleSheetClient('면접관_초대', INVITATION_HEADERS)
+                vi.spyOn(cradle.invitationSheet, 'read').mockImplementation(() => real.read())
+                const sheet = values && { getDataRange: () => ({ getValues: () => values }) }
+                vi.stubGlobal('PropertiesService', { getScriptProperties: () => ({ getProperty: () => 'id' }) })
+                vi.stubGlobal('SpreadsheetApp', { openById: () => ({ getSheetByName: () => sheet }) })
+                const before = data()
+
+                expect(preview().status).toBe(500)
+                expect(reset().status).toBe(500)
+                expect(data()).toEqual(before)
+                expect(resetLogs()).toEqual([])
+                vi.unstubAllGlobals()
+            })
+
+            it('GET의 수는 바로 초기화해 지운 수와 같고, 시트에 쓰지 않으며 잠금을 잡지 않는다', () => {
+                const customId = createCustomUser('custom@example.com').employee.employee_id
+                start()
+                invite('받음', employeeId('1'))
+                invite('취소', employeeId('2'), adminEmployeeId(), canceledAt)
+                invite('임의', customId)
+                const before = sheets()
+                const writes = [cradle.employeeSheet, cradle.accountSheet, cradle.invitationSheet].flatMap((sheet) => (
+                    (['insert', 'insertAll', 'append', 'appendAll', 'update', 'updateAll', 'updateRow', 'delete', 'deleteRows',
+                        'deleteAllRows', 'checkLastNum', 'raiseLastNum', 'resetLastNum'] as const).map((method) => vi.spyOn(sheet, method))
+                ))
+                const lockCount = (cradle.lock as FakeLock).count
+
+                const response = preview()
+
+                expect(response).toEqual({ status: 200, data: { invitations: 2 } })
+                expect((cradle.lock as FakeLock).count).toBe(lockCount)
+                writes.forEach((write) => expect(write).not.toHaveBeenCalled())
+                expect(sheets()).toEqual(before)
+                expect(resetLogs()).toEqual([])
+                expect((reset().data as { invitations: number }).invitations).toBe(2)
+            })
+
+            it.each([
+                ['모르는 sync', () => preview({ sync: 'job' }), 400],
+                ['sync 없음', () => send('GET', '/admin/syncs/reset'), 400],
+                ['로그인하지 않음', () => send('GET', '/admin/syncs/reset', { token: '', params: { sync: 'employee' } }), 401],
+                ['관리자가 아님', () => {
+                    const userToken = loginAs(createAccount(cradle, 'user@example.com').account_id).accessToken
+                    return send('GET', '/admin/syncs/reset', { token: userToken, params: { sync: 'employee' } })
+                }, 403],
+            ])('GET은 %s이면 거부한다', (_name, request, code) => {
+                expect(request().status).toBe(code)
+            })
         })
     })
 })

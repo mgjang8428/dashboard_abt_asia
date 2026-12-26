@@ -49,7 +49,12 @@ export interface SyncLogResult {
 export interface EmployeeResetResult {
     employees: number
     accounts: number
+    /** 면접관 초대. 취소한 초대를 포함한다. */
+    invitations: number
 }
+
+/** 지금 초기화하면 지워질 수. */
+export type EmployeeResetPreviewResult = Pick<EmployeeResetResult, 'invitations'>
 
 /** 인사 명부를 센 수. row_count는 나머지 네 수의 합이다. */
 export interface RosterCountResult {

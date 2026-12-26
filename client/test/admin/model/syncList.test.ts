@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeExcludedRows, describePending, filterSyncLogs, formatDuration } from '../../../src/admin/model/syncList.ts'
+import { describeExcludedRows, describeInvitationCount, describePending, filterSyncLogs, formatDuration } from '../../../src/admin/model/syncList.ts'
 import type { SyncLog } from '../../../src/admin/model/syncApi.ts'
 import { syncRun, unreadableRaw } from '../syncFixtures.ts'
 
@@ -43,6 +43,16 @@ describe('syncList', () => {
 
   it('RAW를 읽지 못하면 제외한 행을 설명하지 않는다', () => {
     expect(describeExcludedRows(unreadableRaw('이유'))).toEqual([])
+  })
+
+  it.each([
+    [{ state: 'loading' as const }, '면접관 초대 건수를 확인하는 중입니다'],
+    [{ state: 'ready' as const, count: 3 }, '면접관 초대 3건이 지워집니다(취소한 초대 포함). 다시 초대해야 합니다'],
+    [{ state: 'ready' as const, count: 0 }, '지워지는 면접관 초대는 없습니다'],
+    [{ state: 'error' as const, reason: null }, '면접관 초대 건수를 확인하지 못했습니다. 초대도 함께 지워집니다'],
+    [{ state: 'error' as const, reason: '면접관_초대 탭 2행' }, '면접관_초대 탭 2행'],
+  ])('초기화 경고 창의 면접관 초대 안내 (%o)', (invitations, message) => {
+    expect(describeInvitationCount(invitations)).toBe(message)
   })
 
   it('로그를 레벨별로 고른다', () => {
