@@ -130,6 +130,18 @@ describe('삭제된 직원 탭', () => {
     expect(renderToStaticMarkup(page())).toMatch(/type="search"[\s\S]*aria-label="상태"/)
   })
 
+  it('삭제된 직원을 불러오지 못해도 다른 탭은 그대로 쓸 수 있다', () => {
+    const deleted = { loadState: 'error' as const, rows: [], count: null, load: vi.fn() }
+    const html = renderToStaticMarkup(page({ deleted }))
+
+    expect(html).toMatch(/type="search"[\s\S]*<table/)
+    expect(html).toContain('홍길동')
+    expect(html).not.toContain('불러오지 못했습니다')
+    expect(text(page({ deleted, tab: 'DELETED', shownUsers: [] }))).toContain(
+      '삭제된 직원 목록을 불러오지 못했습니다 다시 시도',
+    )
+  })
+
   it('인원수는 불러온 뒤에만 보여준다', () => {
     const deleted = { loadState: 'ready' as const, rows: [deletedRow], count: 1, load: vi.fn() }
 

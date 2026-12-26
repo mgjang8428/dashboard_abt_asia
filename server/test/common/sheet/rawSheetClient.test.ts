@@ -48,6 +48,13 @@ describe('GoogleRawSheetClient', () => {
         expect([openedId, reads]).toEqual(['raw-id', 1])
     })
 
+    it('RAW의 열 순서가 바뀌어도 결과가 같다', () => {
+        const before = read()
+        grid = grid.map((row) => [...row].reverse())
+
+        expect(read()).toEqual(before)
+    })
+
     // Asia/Seoul 자정인 날짜 셀. 1988년 여름은 서머타임이라 UTC+10
     it.each([
         ['2024-03-01T00:00:00+09:00', '2024-03-01'],

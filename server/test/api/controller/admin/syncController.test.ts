@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SyncStatusResponse } from '../../../../src/api/dto/admin/syncDto.ts'
 import type { ApiRequest, ApiResponse } from '../../../../src/api/types.ts'
 import { ConfigError, DomainError, LockTimeoutError } from '../../../../src/common/errors.ts'
+import { GoogleRawSheetClient } from '../../../../src/common/sheet/rawSheetClient.ts'
 import { GoogleSheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import type { SheetClient } from '../../../../src/common/sheet/sheetClient.ts'
 import type { SheetRecord } from '../../../../src/common/sheet/sheetFormat.ts'
@@ -120,6 +121,33 @@ describe('syncController', () => {
             expect(logsOf(1)).toMatchObject([{ level: 'ERROR', key: '', message }])
             expect(data()).toEqual(before)
             expect(systemLogs()).toEqual([['WARN', '직원 동기화 실패: 추가 0, 수정 0, 삭제 0, 복구 0, 건너뜀 0, 중복 0']])
+        })
+
+        it('RAW_DATA_SHEETS 속성이 없으면 FAILED와 이유가 남고 두 탭은 그대로다', () => {
+            container.register({ rawSheetClient: asValue(new GoogleRawSheetClient()) })
+            container.cache.clear()
+            vi.stubGlobal('PropertiesService', { getScriptProperties: () => ({ getProperty: () => null }) })
+            const before = data()
+
+            const response = start()
+
+            expect(response.status).toBe(200)
+            expect(runOf(response)).toMatchObject({ result: 'FAILED', message: '스크립트 속성 RAW_DATA_SHEETS가 없습니다' })
+            expect(data()).toEqual(before)
+            vi.unstubAllGlobals()
+        })
+
+        it('건너뛰거나 중복인 행이 있어도 실패한 실행의 건수는 모두 0이다', () => {
+            setRoster([person('1'), person('1', { 메일: '' }), person('2', { 성명: '' }), person('3')])
+            vi.spyOn(cradle.accountSheet, 'insertAll').mockImplementationOnce(() => {
+                throw new Error('저장 실패')
+            })
+
+            start()
+
+            expect(runs()[0]).toMatchObject({
+                result: 'FAILED', inserted: 0, updated: 0, deleted: 0, restored: 0, skipped: 0, duplicated: 0,
+            })
         })
 
         it('저장 직전에 관리자가 아니게 됐으면 FAILED가 남고 두 탭은 그대로다', () => {
@@ -507,6 +535,25 @@ describe('syncController', () => {
             expect(after.pending).toEqual({ inserted: 0, updated: 0, deleted: 0, restored: 0 })
             expect(after.raw).toEqual(before.raw)
             expect(after.cleaned.count).toBe(after.raw.count)
+        })
+
+        it('직원 수가 같아도 팀만 다르면 pending.updated가 0이 아니다', () => {
+            start()
+            setRoster([person('1', { 팀: '새 팀' }), person('2')])
+
+            expect(status().data).toMatchObject({
+                raw: { count: 2 }, cleaned: { count: 2 }, pending: { inserted: 0, updated: 1, deleted: 0, restored: 0 },
+            })
+        })
+
+        it('실행한 본인만 명부에 없으면 두 직원 수는 1명 다르고 pending은 모두 0이다', () => {
+            start()
+            // 요청자를 사번이 있는 직원으로 만든다
+            cradle.employeeService.update(cradle.accountService.findById(adminId)!.employee_id, { employee_no: 'A1' })
+
+            expect(status().data).toMatchObject({
+                raw: { count: 2 }, cleaned: { count: 3 }, pending: { inserted: 0, updated: 0, deleted: 0, restored: 0 },
+            })
         })
 
         it.each([

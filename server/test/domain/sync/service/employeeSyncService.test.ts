@@ -261,6 +261,16 @@ describe('employeeSyncService', () => {
             expect(employeeOf('1').수정시각).not.toBe(warned.수정시각)
         })
 
+        it('두 명부에 모두 있어도 명부의 바뀐 값을 반영한다', () => {
+            syncWith([person('1')])
+
+            expect(syncWith([person('1', { 팀: '새 팀', 메일: 'changed@example.com' })], ['1'])).toEqual({ ...NONE, updated: 1 })
+
+            expect(employeeOf('1')).toMatchObject({ 팀: '새 팀', 동기화_경고: WARNING, 삭제시각: '' })
+            expect(accountOf('1')).toMatchObject({ 이메일: 'changed@example.com', 삭제시각: '' })
+            expect(messages('WARN', '1')).toEqual([WARNING])
+        })
+
         it('두 명부에 모두 있는 새 직원은 경고와 함께 추가하고, 삭제할 때는 경고를 비운다', () => {
             expect(syncWith([person('1')], ['1'])).toEqual({ ...NONE, inserted: 1 })
             expect(employeeOf('1').동기화_경고).toBe(WARNING)
@@ -506,6 +516,18 @@ describe('employeeSyncService', () => {
             expect(snapshot()).toEqual(before)
         })
 
+        it('본인의 계정이 같은 사번의 다른 직원 행에 연결돼 있으면 WARN을 남기고 계정을 더 만들지 않는다', () => {
+            employeeSheet.insert(EMPLOYEE_COLUMNS.employee_id, { ...employeeOf('A') })
+            patchEmployee('A', { 삭제시각: '2026-01-01' })
+            setRoster([])
+            const before = records(accountSheet)
+
+            expect(sync()).toEqual({ ...NONE, skipped: 1 })
+
+            expect(records(accountSheet)).toEqual(before)
+            expect(messages('WARN', 'A')).toEqual(['인사 명부 2행: 실행한 관리자 본인의 계정이 다른 직원 행에 연결돼 있습니다'])
+        })
+
         it('삭제되지 않은 직원이나 계정이 둘 이상이면 건너뛴다', () => {
             syncWith([person('1'), person('2')])
             employeeSheet.insert(EMPLOYEE_COLUMNS.employee_id, { ...employeeOf('1') })
@@ -521,6 +543,19 @@ describe('employeeSyncService', () => {
             employeeSheet.append({ ...employeeOf('1'), 사번: '7' })
 
             expect(syncWith([person('1', { 팀: 'x' }), person('7')])).toEqual({ ...NONE, skipped: 2 })
+        })
+
+        it('직원_id가 `02`와 `2`로 겹치면 WARN을 남기고 겹친 행을 모두 그대로 둔다', () => {
+            syncWith([person('1')])
+            const employee = employeeOf('1')
+            employeeSheet.append({ ...employee, 직원_id: `0${employee.직원_id}`, 사번: '7' })
+            const before = snapshot()
+
+            expect(syncWith([person('1', { 팀: 'x' }), person('7', { 팀: 'x' })])).toEqual({ ...NONE, skipped: 2 })
+
+            expect(snapshot()).toEqual(before)
+            expect(messages('WARN', '1')).toEqual(['인사 명부 3행: 직원_id나 계정_id가 겹치는 행이 있습니다'])
+            expect(messages('WARN', '7')).toEqual(['인사 명부 4행: 직원_id나 계정_id가 겹치는 행이 있습니다'])
         })
 
         it('직원 탭의 번호가 잘못된 행은 같은 사번만 건너뛰고 새 직원을 만들지 않는다', () => {
@@ -552,6 +587,16 @@ describe('employeeSyncService', () => {
             expect(records(accountSheet)).toHaveLength(3)
             expect(employeeOf('1').팀).toBe('팀')
             expect(messages('WARN').join()).toContain(`${column} 값이 숫자가 아닙니다`)
+        })
+
+        it('계정 탭의 번호가 잘못된 행은 행 위치를 WARN으로 남긴다', () => {
+            syncWith([person('1')])
+            // 관리자(2행), 사번 1(3행) 다음의 4행
+            accountSheet.append({ ...accountOf('1'), 계정_id: 'x' })
+
+            syncWith([person('1')])
+
+            expect(messages('WARN')).toContain("'직원_계정' 탭 4행: 계정_id 값이 숫자가 아닙니다")
         })
 
         it('직원_id를 읽을 수 없는 계정 행은 메일이 같은 직원과 계정 없는 기존 직원을 건너뛴다', () => {
@@ -664,6 +709,18 @@ describe('employeeSyncService', () => {
             expect(syncWith([withMail('1', 'u2'), withMail('2', 'new')])).toEqual({ ...NONE, updated: 2 })
             expect(emails('1', '2')).toEqual([mail('u2'), mail('new')])
             expect(sync()).toEqual(NONE)
+        })
+
+        it('다른 직원의 예전 메일을 받고 그 직원이 새 메일로 바뀌어도 sub·상태·권한은 각자 그대로다', () => {
+            syncWith([person('1'), person('2')])
+            patchAccount('1', { sub: 'sub-1', 상태: '활성', 권한_id: '2' })
+            patchAccount('2', { sub: 'sub-2', 권한_id: '3' })
+            const before = ['1', '2'].map(loginValues)
+
+            expect(syncWith([withMail('1', 'u2'), withMail('2', 'new')])).toEqual({ ...NONE, updated: 2 })
+
+            expect(emails('1', '2')).toEqual([mail('u2'), mail('new')])
+            expect(['1', '2'].map(loginValues)).toEqual(before)
         })
 
         it.each([
