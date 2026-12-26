@@ -15,6 +15,10 @@ function profile(overrides: UpdateEmployeeCommand = {}): CreateEmployeeCommand {
         team: '',
         part: '',
         joined_on: '',
+        english_nickname: '',
+        position: '',
+        job: '',
+        category: '',
         ...overrides,
     }
 }
@@ -120,6 +124,10 @@ describe('employeeService', () => {
         { team: '새 팀' },
         { part: '새 파트' },
         { joined_on: '2005-03-02' },
+        { english_nickname: 'Fred' },
+        { position: '팀장' },
+        { job: '개발' },
+        { category: '정규직' },
     ])('값 하나만 바꿔도 저장한다: %o', (changes) => {
         const employee = service.create(profile())
 
@@ -135,6 +143,28 @@ describe('employeeService', () => {
         service.update(employee.employee_id, changes)
 
         expect(rows()[0]).toMatchObject({ employee_id: 1, created_at: employee.created_at, deleted_at: '', team: '새 팀' })
+    })
+
+    it('새로 가져오는 값도 앞뒤 공백을 지우고, 동기화 경고는 비운 채 만든다', () => {
+        const command = { ...profile({ english_nickname: ' Fred ', position: ' 팀장 ', job: ' 개발 ', category: ' 정규직 ' }), sync_warning: '넘긴 값' }
+
+        const employee = service.create(command)
+
+        expect(employee).toMatchObject({ english_nickname: 'Fred', position: '팀장', job: '개발', category: '정규직', sync_warning: '' })
+        expect(rows()).toEqual([employee])
+    })
+
+    it('수정, 삭제, 복구해도 동기화 경고는 그대로이고 수정 값으로 넘겨도 바뀌지 않는다', () => {
+        const { employee_id } = service.create(profile())
+        const [row] = sheet.read().rows
+        sheet.update('직원_id', { ...row.record, 동기화_경고: '확인 필요' })
+        const changes = { team: '새 팀', sync_warning: '바뀐 값' }
+
+        service.update(employee_id, changes)
+        service.softDelete(employee_id)
+        service.restore(employee_id)
+
+        expect(rows()[0]).toMatchObject({ team: '새 팀', sync_warning: '확인 필요' })
     })
 
     it('시트를 읽고 쓰는 일은 모두 잠금 안에서 한다', () => {

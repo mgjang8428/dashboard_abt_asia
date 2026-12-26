@@ -3,9 +3,10 @@ import { vi } from 'vitest'
 import { ACCOUNT_COLUMNS, ACCOUNT_HEADERS } from '../../src/domain/account/repository/mapper/accountMapper.ts'
 import type { SheetClient } from '../../src/common/sheet/sheetClient.ts'
 import type { Lock } from '../../src/common/lock/scriptLock.ts'
-import { nextNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
+import { nextNum, nextReadableNum, toReadableNum, type SheetRecord, type SheetTable } from '../../src/common/sheet/sheetFormat.ts'
 import { createAppContainer, type Cradle } from '../../src/config/container.ts'
-import { UnauthenticatedError } from '../../src/common/errors.ts'
+import type { RawSheetClient } from '../../src/common/sheet/rawSheetClient.ts'
+import { ConfigError, UnauthenticatedError } from '../../src/common/errors.ts'
 import type { AccountResult } from '../../src/domain/account/dto/accountDto.ts'
 import { Employee } from '../../src/domain/employee/entity/employee.ts'
 import type { IdToken } from '../../src/domain/auth/entity/idToken.ts'
@@ -18,6 +19,8 @@ import { SystemSetting } from '../../src/domain/setting/entity/systemSetting.ts'
 import type { SettingRepository } from '../../src/domain/setting/repository/settingRepository.ts'
 import { ROLE_COLUMNS, ROLE_HEADERS } from '../../src/domain/role/repository/mapper/roleMapper.ts'
 import { EMPLOYEE_COLUMNS, EMPLOYEE_HEADERS } from '../../src/domain/employee/repository/mapper/employeeMapper.ts'
+import { SYNC_LOG_HEADERS } from '../../src/domain/sync/repository/mapper/syncLogMapper.ts'
+import { SYNC_RUN_HEADERS } from '../../src/domain/sync/repository/mapper/syncRunMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
 export function fakeSheetClient(headers: readonly string[], sheetName = '시트'): SheetClient {
@@ -35,8 +38,19 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             records.push(inserted)
             return { ...inserted }
         },
+        insertAll(numColumn, newRecords) {
+            return newRecords.map((record) => {
+                lastNum = nextReadableNum(read(), numColumn, lastNum)
+                const inserted = { ...record, [numColumn]: String(lastNum) }
+                records.push(inserted)
+                return { ...inserted }
+            })
+        },
         append(record) {
             records.push({ ...record })
+        },
+        appendAll(newRecords) {
+            records.push(...newRecords.map((record) => ({ ...record })))
         },
         read,
         readColumns: (columns) => read().rows.map(({ rowNumber, record }) => ({
@@ -51,6 +65,20 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             }
             records[index] = { ...record }
         },
+        updateAll(keyColumn, changes) {
+            const keyOf = (record: SheetRecord) => toReadableNum(record[keyColumn]) ?? record[keyColumn]
+            const targets = changes.map((record) => {
+                const found = records.flatMap((candidate, index) => (keyOf(candidate) === keyOf(record) ? [index] : []))
+                if (found.length !== 1) {
+                    throw new ConfigError(`${keyColumn}=${record[keyColumn]} 행이 ${found.length}개입니다`)
+                }
+                return { index: found[0], record }
+            })
+            // 실제 시트처럼 record에 없는 열은 그대로 둔다
+            targets.forEach(({ index, record }) => {
+                records[index] = { ...records[index], ...record }
+            })
+        },
         updateRow(rowNumber, record) {
             records[rowNumber - 2] = { ...record }
         },
@@ -58,11 +86,53 @@ export function fakeSheetClient(headers: readonly string[], sheetName = '시트'
             const kept = records.filter((record) => !keys.includes(record[keyColumn]))
             records.splice(0, records.length, ...kept)
         },
-        deleteRows(rowNumbers) {
+        deleteRows(rowNumbers, onDeleted) {
             const kept = records.filter((_, index) => !rowNumbers.includes(index + 2))
+            const count = records.length - kept.length
             records.splice(0, records.length, ...kept)
+            if (count > 0) {
+                onDeleted?.(count)
+            }
         },
         deleteAllRows: () => records.splice(0).length,
+        checkLastNum() {},
+        raiseLastNum(numColumn) {
+            lastNum = Math.max(lastNum, nextReadableNum(read(), numColumn, 0) - 1)
+        },
+        resetLastNum(numColumn, referencedNums) {
+            lastNum = Math.max(nextReadableNum(read(), numColumn, 0) - 1, ...referencedNums)
+        },
+    }
+}
+
+/** 가짜 RAW 탭. 탭 이름 속성 이름마다 헤더와 행을 직접 넣는다. */
+export interface FakeRawSheetClient extends RawSheetClient {
+    tabs: Map<string, { headers: string[], records: SheetRecord[] }>
+}
+
+/** 넣지 않은 탭이나 빠진 헤더는 실제처럼 ConfigError를 낸다. 쓰기 메서드는 없다. */
+export function fakeRawSheetClient(): FakeRawSheetClient {
+    const tabs: FakeRawSheetClient['tabs'] = new Map()
+    return {
+        tabs,
+        read({ sheetNameProperty, defaultSheetName }, requiredHeaders) {
+            const tab = tabs.get(sheetNameProperty)
+            if (!tab) {
+                throw new ConfigError(`RAW 스프레드시트에 '${defaultSheetName}' 탭이 없습니다`)
+            }
+            const missing = requiredHeaders.filter((header) => !tab.headers.includes(header))
+            if (missing.length > 0) {
+                throw new ConfigError(`'${sheetNameProperty}' 탭에 헤더가 없습니다: ${missing.join(', ')}`)
+            }
+            return {
+                sheetName: sheetNameProperty,
+                headers: [...requiredHeaders],
+                rows: tab.records.map((record, index) => ({
+                    rowNumber: index + 2,
+                    record: Object.fromEntries(requiredHeaders.map((header) => [header, record[header] ?? ''])),
+                })),
+            }
+        },
     }
 }
 
@@ -106,11 +176,19 @@ export function beforeNextLock(lock: Lock, other: () => void): void {
 /** 이후의 시트 접근마다 잠금 안이었는지 기록한다. */
 export function watchLock(sheet: SheetClient, lock: Lock) {
     const calls: { method: keyof SheetClient, locked: boolean }[] = []
-    const { insert, read, update, delete: remove } = sheet
+    const { insert, insertAll, read, update, updateAll, delete: remove } = sheet
     const record = (method: keyof SheetClient) => calls.push({ method, locked: (lock as FakeLock).locked })
     vi.spyOn(sheet, 'insert').mockImplementation((numColumn, row) => {
         record('insert')
         return insert(numColumn, row)
+    })
+    vi.spyOn(sheet, 'insertAll').mockImplementation((numColumn, rows) => {
+        record('insertAll')
+        return insertAll(numColumn, rows)
+    })
+    vi.spyOn(sheet, 'updateAll').mockImplementation((keyColumn, rows) => {
+        record('updateAll')
+        updateAll(keyColumn, rows)
     })
     vi.spyOn(sheet, 'read').mockImplementation(() => {
         record('read')
@@ -200,7 +278,7 @@ export function fakeRoleSheet(): SheetClient {
 
 /** 직원 한 명을 시트에 바로 넣고 번호를 반환한다. 시계는 흐르지 않는다. */
 export function insertEmployee({ employeeSheet, employeeMapper }: Cradle, name = '홍길동'): number {
-    const employee = Employee.create({ employee_no: '', name, corporation: '', team: '', part: '', joined_on: '' }, '')
+    const employee = Employee.create({ employee_no: '', name, corporation: '', team: '', part: '', joined_on: '', english_nickname: '', position: '', job: '', category: '' }, '')
     const record = employeeSheet.insert(EMPLOYEE_COLUMNS.employee_id, employeeMapper.toRecord(employee))
     return employeeMapper.toEntity(record).employee_id!
 }
@@ -246,6 +324,9 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         tokenGenerator: asValue(fakeTokenGenerator()),
         sessionSheet: asValue(fakeSheetClient(SESSION_HEADERS)),
         settingRepository: asValue(fakeSettingRepository()),
+        rawSheetClient: asValue(fakeRawSheetClient()),
+        syncRunSheet: asValue(fakeSheetClient(SYNC_RUN_HEADERS, '동기화_실행')),
+        syncLogSheet: asValue(fakeSheetClient(SYNC_LOG_HEADERS, '동기화_로그')),
         logSheet: asValue(fakeSheetClient(DAILY_LOG_HEADERS, '시스템_로그')),
     })
 }

@@ -1,4 +1,4 @@
-import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
+import type { EmployeeResult, SheetPlaceResult } from '../../employee/dto/employeeDto.ts'
 import type { Account, AccountStatus } from '../entity/account.ts'
 
 export interface CreateAccountCommand {
@@ -86,4 +86,48 @@ export function toAccountResult(account: Account): AccountResult {
         updated_at: account.updated_at,
         deleted_at: account.deleted_at,
     }
+}
+
+/** 동기화로 기존 계정 하나를 바꾸는 값. */
+export interface SyncAccountChange {
+    account_id: number
+    /** RESTORE는 삭제된 계정을 되살리고, DELETE는 소프트 삭제한다. */
+    action: 'UPDATE' | 'RESTORE' | 'DELETE'
+    /** true면 차단한다. false면 상태를 그대로 둔다. */
+    block: boolean
+    /** 바꿀 메일. 없으면 그대로 둔다. */
+    email?: string
+}
+
+/** 동기화로 여러 계정을 한 번에 추가하고 바꾼다. */
+export interface SyncAccountCommand {
+    creates: (CreateAccountCommand & { status: AccountStatus })[]
+    changes: SyncAccountChange[]
+}
+
+/** 초기화가 지울 계정을 고르는 데 쓰는 계정 탭 전체. */
+export interface AccountResetSnapshotResult {
+    /** 삭제된 계정까지 포함한다. */
+    accounts: { row_number: number, account_id: number, employee_id: number }[]
+    /** 번호 칸이 잘못됐거나 계정_id가 겹치는 칸. */
+    invalid_places: SheetPlaceResult[]
+}
+
+/** 번호 칸이 잘못돼 읽을 수 없는 계정 행. */
+export interface InvalidAccountRowResult {
+    sheet_name: string
+    row_number: number
+    column: string
+    /** 계정_id를 읽을 수 없으면 null. */
+    account_id: number | null
+    /** 직원_id도 읽을 수 없으면 null. */
+    employee_id: number | null
+    email: string
+}
+
+/** 동기화가 비교할 계정 탭 전체. */
+export interface AccountSnapshotResult {
+    /** 삭제된 계정까지 포함한다. */
+    accounts: AccountResult[]
+    invalid_rows: InvalidAccountRowResult[]
 }

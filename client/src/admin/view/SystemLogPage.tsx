@@ -1,16 +1,7 @@
-import type { LogLevel } from '../model/logApi.ts'
 import { useSystemLog } from '../viewmodel/useSystemLog.ts'
 import ConfirmDialog from './ConfirmDialog.tsx'
+import LevelFilter from './LevelFilter.tsx'
 import LogTable from './LogTable.tsx'
-
-/** 레벨 버튼의 색. 고른 버튼은 바탕을 채운다. */
-const filters: { level: LogLevel | null; style: string; selected: string }[] = [
-  { level: null, style: 'border-gray-300 text-gray-900', selected: 'bg-gray-900 text-white hover:bg-gray-900' },
-  { level: 'DEBUG', style: 'border-gray-300 text-gray-600', selected: 'bg-gray-600 text-white hover:bg-gray-600' },
-  { level: 'INFO', style: 'border-blue-300 text-blue-700', selected: 'bg-blue-700 text-white hover:bg-blue-700' },
-  { level: 'WARN', style: 'border-yellow-400 text-yellow-800', selected: 'bg-yellow-300 text-yellow-950 hover:bg-yellow-300' },
-  { level: 'ERROR', style: 'border-red-300 text-red-700', selected: 'bg-red-700 text-white hover:bg-red-700' },
-]
 
 const secondaryButton = 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
 const dangerButton = 'border border-gray-300 bg-white text-red-700 hover:bg-red-50'
@@ -21,6 +12,7 @@ function SystemLogPage() {
     datesState,
     date,
     level,
+    levels,
     logsState,
     page,
     counts,
@@ -106,24 +98,13 @@ function SystemLogPage() {
 
           <section className="flex min-w-0 flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                {filters.map((filter) => (
-                  <button
-                    key={filter.level ?? 'ALL'}
-                    type="button"
-                    onClick={() => selectLevel(filter.level)}
-                    disabled={deleting !== null}
-                    aria-pressed={level === filter.level}
-                    className={`rounded-full border px-4 py-1.5 ${
-                      level === filter.level
-                        ? `border-transparent ${filter.selected}`
-                        : `bg-white hover:bg-gray-50 ${filter.style}`
-                    }`}
-                  >
-                    {filter.level ?? '전체'} {counts && (filter.level ? counts[filter.level] : total)}
-                  </button>
-                ))}
-              </div>
+              <LevelFilter
+                levels={levels}
+                selected={level}
+                onSelect={selectLevel}
+                disabled={deleting !== null}
+                count={(value) => counts && (value ? counts[value] : total)}
+              />
               <button
                 type="button"
                 onClick={remove}

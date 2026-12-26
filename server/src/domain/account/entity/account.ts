@@ -13,6 +13,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
 /** 새 계정을 만들 때 정하는 값. */
 type NewAccount = Pick<Account, 'employee_id' | 'email' | 'role_id'>
 
+/** 만들 때 상태를 넘기지 않으면 활성이다. */
+type NewAccountOptions = { status?: AccountStatus }
+
 /** 로그인 계정. 직원 한 명에 하나씩 있다. */
 export class Account {
     /** 저장하기 전에는 null. 번호는 저장할 때 repository가 매긴다. */
@@ -40,13 +43,13 @@ export class Account {
     }
 
     /** 저장할 새 계정을 만든다. 메일은 앞뒤 공백을 지우고 소문자로 바꾼다. 비어 있거나 메일 형식이 아니면 에러를 낸다. */
-    static create({ employee_id, email, role_id }: NewAccount, at: string): Account {
+    static create({ employee_id, email, role_id, status = 'ACTIVE' }: NewAccount & NewAccountOptions, at: string): Account {
         return new Account({
             account_id: null,
             employee_id,
             email: Account.normalizeEmail(email),
             sub: '',
-            status: 'ACTIVE',
+            status,
             role_id,
             created_at: at,
             updated_at: at,
@@ -78,6 +81,20 @@ export class Account {
             throw new DomainError('로그인한 적이 있는 사용자의 메일은 바꿀 수 없습니다. 삭제하고 새로 등록해 주세요')
         }
         this.email = Account.normalizeEmail(email)
+        this.updated_at = at
+        return true
+    }
+
+    /**
+     * 동기화가 원본의 메일로 맞춘다. 로그인한 적이 있어도 메일만 바꾸고 sub는 그대로 둔다.
+     * 이미 같은 메일이면 그대로 두고 false를 반환한다.
+     */
+    syncEmail(email: string, at: string): boolean {
+        const normalized = Account.normalizeEmail(email)
+        if (normalized === this.email) {
+            return false
+        }
+        this.email = normalized
         this.updated_at = at
         return true
     }

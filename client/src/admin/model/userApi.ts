@@ -21,6 +21,18 @@ export interface User {
   /** 로그인한 관리자 자신인지. */
   is_me: boolean
   created_at: string
+  /** 동기화 경고 사유. 없으면 빈 문자열. */
+  sync_warning: string
+}
+
+/** 동기화로 삭제된 직원. 보기만 한다. */
+export interface DeletedUser {
+  employee_id: number
+  employee_no: string
+  name: string
+  corporation: string
+  team: string
+  deleted_at: string
 }
 
 export interface Role {
@@ -56,6 +68,11 @@ export interface UserUpdate {
 
 export async function getUsers(): Promise<UserList> {
   return (await api.get<UserList>('/admin/users')).data
+}
+
+/** 삭제된 직원을 삭제 시각의 최신순으로 받는다. */
+export async function getDeletedUsers(): Promise<DeletedUser[]> {
+  return (await api.get<DeletedUser[]>('/admin/users/deleted')).data
 }
 
 /** 활성으로 바꾸거나 차단하고, 바뀐 사용자를 받는다. */

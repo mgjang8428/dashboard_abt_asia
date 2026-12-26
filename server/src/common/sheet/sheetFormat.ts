@@ -104,3 +104,14 @@ export function toNum(value: string, column: string): number {
 export function nextNum(table: SheetTable, numColumn: string, lastNum: number): number {
     return table.rows.reduce((max, { record }) => Math.max(max, toNum(record[numColumn], numColumn)), lastNum) + 1
 }
+
+/** 번호 칸을 정수로 읽는다. 정수가 아니면 에러를 내지 않고 null. `02`, `2.0`도 toNum처럼 2로 본다. */
+export function toReadableNum(value: string): number | null {
+    const num = Number(value)
+    return value !== '' && Number.isInteger(num) ? num : null
+}
+
+/** nextNum과 같지만, 번호가 잘못된 행은 에러를 내지 않고 비교에서 뺀다. 일괄 추가에 쓴다. */
+export function nextReadableNum(table: SheetTable, numColumn: string, lastNum: number): number {
+    return table.rows.reduce((max, { record }) => Math.max(max, toReadableNum(record[numColumn]) ?? max), lastNum) + 1
+}
