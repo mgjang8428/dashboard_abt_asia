@@ -68,14 +68,13 @@ export function useRecruitPage() {
     names: applicants.map(({ name }) => name),
     selectedId,
     detail: selected
-      ? toDetail(
-          selected,
-          selected.applicant_id in pendingMoves,
-          selected.applicant_id in pendingMoves || savingIds.includes(selected.applicant_id),
-          memoDrafts[selected.applicant_id],
-          memoErrors[selected.applicant_id],
-          deleteErrors[selected.applicant_id],
-        )
+      ? toDetail(selected, {
+          moving: selected.applicant_id in pendingMoves,
+          saving: selected.applicant_id in pendingMoves || savingIds.includes(selected.applicant_id),
+          memoDraft: memoDrafts[selected.applicant_id],
+          memoError: memoErrors[selected.applicant_id],
+          deleteError: deleteErrors[selected.applicant_id],
+        })
       : null,
     /** 관리자는 마감 공고의 카드도 옮긴다. */
     canMove: isAdmin,

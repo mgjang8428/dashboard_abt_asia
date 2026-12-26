@@ -103,7 +103,7 @@ describe('ApplicantDetail', () => {
   })
 
   it('저장하는 동안에는 옮기기, 정보 수정, 메모 저장을 모두 막는다', () => {
-    const detail = toDetail({ ...applicant, memo: '' }, false, true, '새 메모')
+    const detail = toDetail({ ...applicant, memo: '' }, { saving: true, memoDraft: '새 메모' })
     const html = renderToStaticMarkup(<ApplicantDetail detail={detail} onMove={() => {}} editing={editing} />)
 
     expect(html).toMatch(/<select disabled=""/)
@@ -112,7 +112,7 @@ describe('ApplicantDetail', () => {
   })
 
   it('메모를 저장하지 못하면 적은 값과 이유를 보여준다', () => {
-    const detail = toDetail({ ...applicant, memo: '' }, false, false, '새 메모', '다른 사람이 먼저 바꿨습니다')
+    const detail = toDetail({ ...applicant, memo: '' }, { memoDraft: '새 메모', memoError: '다른 사람이 먼저 바꿨습니다' })
     const html = renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)
 
     expect(html).toContain('value="새 메모"')
@@ -134,7 +134,7 @@ describe('ApplicantDetail', () => {
   })
 
   it('삭제하지 못한 이유를 보여준다', () => {
-    const detail = toDetail(applicant, false, false, undefined, null, '지원자가 없습니다')
+    const detail = toDetail(applicant, { deleteError: '지원자가 없습니다' })
 
     expect(renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)).toContain('지원자가 없습니다')
   })

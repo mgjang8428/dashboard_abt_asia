@@ -181,14 +181,22 @@ export function toInterviewerChips({ interviewers, invitations }: Board): Interv
   }))
 }
 
+/** 상세 패널에 겹쳐 보일 저장 상태. */
+export interface DetailState {
+  /** 옮긴 것을 저장하는 중. 차수를 보여주지 않는다. */
+  moving?: boolean
+  /** 이 지원자를 저장하는 중. 주지 않으면 moving과 같다. */
+  saving?: boolean
+  /** 저장하지 않은 메모. */
+  memoDraft?: string
+  memoError?: string | null
+  deleteError?: string | null
+}
+
 /** 상세 패널. 응답에 없는 값은 항목을 만들지 않는다. */
 export function toDetail(
   applicant: Applicant,
-  moving = false,
-  saving = moving,
-  memoDraft?: string,
-  memoError: string | null = null,
-  deleteError: string | null = null,
+  { moving = false, saving = moving, memoDraft, memoError = null, deleteError = null }: DetailState = {},
 ): Detail {
   const { days_in_stage, desired_salary, memo, email, resume_link } = applicant
   const round = moving ? null : roundText(applicant)

@@ -83,14 +83,14 @@ describe('boardDisplay', () => {
       saving: true,
       round: null,
     })
-    expect(toDetail(applicant, true)).toMatchObject({ saving: true, stageText: '면접완료' })
+    expect(toDetail(applicant, { moving: true })).toMatchObject({ saving: true, stageText: '면접완료' })
   })
 
   it('메모는 읽기 항목이 아니라 입력 칸으로 만든다', () => {
     expect(toDetail(applicant).memo).toBeNull()
     expect(toDetail({ ...applicant, memo: '메모' }).memo).toMatchObject({ value: '메모', unchanged: true })
-    expect(toDetail({ ...applicant, memo: '메모' }, false, false, ' 메모 ').memo).toMatchObject({ unchanged: true })
-    expect(toDetail({ ...applicant, memo: '메모' }, false, false, '').memo).toMatchObject({
+    expect(toDetail({ ...applicant, memo: '메모' }, { memoDraft: ' 메모 ' }).memo).toMatchObject({ unchanged: true })
+    expect(toDetail({ ...applicant, memo: '메모' }, { memoDraft: '' }).memo).toMatchObject({
       value: '',
       unchanged: false,
     })
