@@ -12,6 +12,7 @@ import {
     type ApplicantResult,
     type BoardResult,
     type CreateApplicantCommand,
+    type DeleteApplicantCommand,
     type FindBoardQuery,
     type MoveApplicantCommand,
     type PostingSummaryResult,
@@ -220,6 +221,19 @@ export class ApplicantService {
     /** 지원자의 메모를 고친다. 같은 메모면 아무것도 쓰지 않는다. */
     updateMemo({ applicant_id, updated_at, requester_id, memo }: UpdateApplicantMemoCommand): ApplicantResult {
         return this.edit(applicant_id, updated_at, requester_id, { memo })
+    }
+
+    /**
+     * 지원자를 삭제 상태로 바꾼다. 수정시각과 단계 이력은 그대로 둔다.
+     * 마감 공고의 지원자와 단계를 알 수 없는 지원자도 삭제할 수 있다.
+     */
+    delete({ applicant_id, updated_at, requester_id }: DeleteApplicantCommand): void {
+        this.runAsAdmin(requester_id, () => {
+            const row = this.getUnchangedRow(applicant_id, updated_at)
+            row.applicant.softDelete(formatDateTime(this.now()))
+            this.applicantRepository.softDeleteRow(row)
+        })
+        this.logger.info(`지원자 삭제: 지원자 ${applicant_id}번`)
     }
 
     /**

@@ -689,3 +689,137 @@ describe('PUT /admin/applicants, PUT /admin/applicants/memo', () => {
         expect(applicants()).toEqual(before)
     })
 })
+
+describe('DELETE /admin/applicants', () => {
+    let adminId: number
+    let adminToken: string
+
+    const AT = '2026-12-01T10:00:00+09:00'
+
+    beforeEach(() => {
+        const { cradle } = registerFakes(container)
+        insertPosting(cradle, { posting_id: 'P-1', status: '진행' })
+        insertPosting(cradle, { posting_id: 'P-2', status: '마감' })
+        insertPosting(cradle, { posting_id: 'P-9', deleted_at: '2026-12-20T00:00:00+09:00' })
+        ;({ account_id: adminId, token: adminToken } = login(1))
+        // 1번의 삭제된 행이 위에 있다
+        insert('1', { deleted_at: '2026-12-19T00:00:00+09:00' })
+        insert('1', { name: '비밀이름' })
+        insert('2', { posting_id: 'P-2' })
+        insert('3', { posting_id: 'P-9' })
+        insert('4', { stage: '모름' })
+        cradle.stageHistorySheet.append({ 이력_id: '1', 지원자_id: '1', 단계: '서류접수', 면접_차수: '', 등록시각: AT, 수정시각: AT, 삭제시각: '' })
+    })
+
+    function insert(applicant_id: string, values: Parameters<typeof insertApplicant>[1] = {}): void {
+        insertApplicant(container.cradle, {
+            applicant_id,
+            posting_id: 'P-1',
+            stage: '서류접수',
+            stage_changed_at: AT,
+            updated_at: AT,
+            ...values,
+        })
+    }
+
+    function login(roleId: number): { account_id: number, token: string } {
+        const { accountService, sessionService } = container.cradle
+        const employeeId = insertEmployee(container.cradle)
+        insertInvitation(container.cradle, 'P-1', employeeId)
+        const { account_id } = accountService.create({ employee_id: employeeId, email: `user${employeeId}@example.com`, role_id: roleId })
+        return { account_id, token: sessionService.create(account_id).accessToken }
+    }
+
+    const remove = (params: Record<string, string> = {}, token: string | undefined = adminToken) =>
+        serverApi({ method: 'DELETE', url: '/admin/applicants', token, params: { applicant_id: '1', updated_at: AT, ...params } })
+
+    const sheets = () => ({
+        applicants: container.cradle.applicantSheet.read().rows.map(({ record }) => record),
+        histories: container.cradle.stageHistorySheet.read().rows.map(({ record }) => record),
+    })
+
+    function view() {
+        const board = serverApi({ method: 'GET', url: '/postings/board', token: adminToken, params: { posting_id: 'P-1' } })
+        const list = serverApi({ method: 'GET', url: '/postings', token: adminToken })
+        return {
+            ids: (board.data as BoardResponse).applicants.map((item) => item.applicant_id),
+            documentCount: (list.data as PostingListResponse).postings.find((item) => item.posting_id === 'P-1')!.stage_counts!.DOCUMENT,
+        }
+    }
+
+    it('유효한 행에 삭제시각만 적고 단계_이력은 그대로이며, 보드와 인원 수에서 빠진다', () => {
+        const before = sheets()
+        expect(view()).toEqual({ ids: [1], documentCount: 1 })
+        const updateRow = vi.spyOn(container.cradle.applicantSheet, 'updateRow')
+        const info = vi.spyOn(container.cradle.logger, 'info')
+
+        expect(remove()).toEqual({ status: 200, data: null })
+
+        const after = sheets()
+        const at = after.applicants[1].삭제시각
+        expect(at).not.toBe('')
+        expect(updateRow.mock.calls).toEqual([[3, { 삭제시각: at }]])
+        expect(after.applicants).toEqual(before.applicants.map((row, index) => (index === 1 ? { ...row, 삭제시각: at } : row)))
+        expect(after.histories).toEqual(before.histories)
+        expect(info.mock.calls).toEqual([['지원자 삭제: 지원자 1번']])
+        expect(view()).toEqual({ ids: [], documentCount: 0 })
+        vi.restoreAllMocks()
+    })
+
+    it('다시 삭제하면 400이고 시트가 그대로다', () => {
+        remove()
+        const before = sheets()
+
+        expect(remove()).toEqual({ status: 400, data: { code: 'INVALID', message: '지원자가 없습니다' } })
+        expect(sheets()).toEqual(before)
+    })
+
+    it('마감 공고, 단계를 알 수 없는 지원자, 빈 updated_at도 삭제하고, 번호 칸이 잘못된 행은 막지 않는다', () => {
+        insert('6', { updated_at: '' })
+        container.cradle.applicantSheet.append({ 지원자_id: '하나' })
+
+        expect(remove({ applicant_id: '2' }).status).toBe(200)
+        expect(remove({ applicant_id: '4' }).status).toBe(200)
+        expect(remove({ applicant_id: '6', updated_at: '' }).status).toBe(200)
+    })
+
+    it.each<[string, Record<string, string>]>([
+        ['먼저 바뀜', { updated_at: '2026-12-02T10:00:00+09:00' }],
+        ['빈 updated_at이 시트와 다름', { updated_at: '' }],
+        ['없는 지원자', { applicant_id: '99' }],
+        ['삭제된 공고', { applicant_id: '3' }],
+        ['번호 0', { applicant_id: '0' }],
+        ['번호가 숫자가 아님', { applicant_id: '1.0' }],
+    ])('%s이면 400이고 시트가 그대로다', (_name, params) => {
+        const before = sheets()
+
+        expect(remove(params).status).toBe(400)
+        expect(sheets()).toEqual(before)
+    })
+
+    it.each(['applicant_id', 'updated_at'])('%s이 없으면 400이다', (missing) => {
+        const params: Record<string, string> = { applicant_id: '1', updated_at: AT }
+        delete params[missing]
+        const before = sheets()
+
+        expect(serverApi({ method: 'DELETE', url: '/admin/applicants', token: adminToken, params }).status).toBe(400)
+        expect(sheets()).toEqual(before)
+    })
+
+    it.each([2, 3])('권한 %i은 403이고 시트가 그대로다', (roleId) => {
+        const { token } = login(roleId)
+        const before = sheets()
+
+        expect(remove({}, token).status).toBe(403)
+        expect(sheets()).toEqual(before)
+    })
+
+    it('로그인하지 않으면 401이고, 잠금을 기다리는 동안 차단된 관리자는 403이다', () => {
+        const before = sheets()
+
+        expect(serverApi({ method: 'DELETE', url: '/admin/applicants', params: { applicant_id: '1', updated_at: AT } }).status).toBe(401)
+        beforeNextLock(container.cradle.lock, () => writeStatus(container.cradle, adminId, '차단'))
+        expect(remove()).toEqual(FORBIDDEN)
+        expect(sheets()).toEqual(before)
+    })
+})

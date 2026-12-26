@@ -43,6 +43,14 @@ export interface UpdateApplicantMemoCommand {
     requester_id: number
 }
 
+export interface DeleteApplicantCommand {
+    applicant_id: number
+    /** 화면이 받은 수정시각. 시트와 다르면 먼저 바뀐 것이다. */
+    updated_at: string
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
+}
+
 /** 지원자. 보는 사람에게 보내지 않는 값은 필드 자체가 없다. */
 export interface ApplicantResult {
     applicant_id: number

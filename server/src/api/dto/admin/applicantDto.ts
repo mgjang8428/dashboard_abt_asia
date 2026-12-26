@@ -14,6 +14,11 @@ export interface CreateApplicantRequest {
     memo: string
 }
 
+export interface DeleteApplicantRequest {
+    applicant_id: number
+    updated_at: string
+}
+
 export interface MoveApplicantRequest {
     applicant_id: number
     updated_at: string
@@ -85,6 +90,15 @@ export function parseUpdateApplicantMemoRequest({ data }: ApiRequest): UpdateApp
         applicant_id: requireId(body.applicant_id, 'applicant_id'),
         updated_at: requireText(body.updated_at, 'updated_at'),
         memo: requireText(body.memo, 'memo'),
+    }
+}
+
+/** params의 값은 문자열이다. */
+export function parseDeleteApplicantRequest({ params }: ApiRequest): DeleteApplicantRequest {
+    const id = params?.applicant_id
+    return {
+        applicant_id: requireId(typeof id === 'string' && /^\d+$/.test(id) ? Number(id) : null, 'applicant_id'),
+        updated_at: requireText(params?.updated_at, 'updated_at'),
     }
 }
 

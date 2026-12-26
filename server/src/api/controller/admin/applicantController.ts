@@ -1,6 +1,7 @@
 import { container } from '../../../config/container.ts'
 import {
     parseCreateApplicantRequest,
+    parseDeleteApplicantRequest,
     parseMoveApplicantRequest,
     parseUpdateApplicantMemoRequest,
     parseUpdateApplicantRequest,
@@ -26,6 +27,13 @@ export const update: Handler = (request, context) => {
 export const updateMemo: Handler = (request, context) => {
     const command = { ...parseUpdateApplicantMemoRequest(request), requester_id: context.account!.account_id }
     return { status: 200, data: toApplicantResponse(container.cradle.applicantService.updateMemo(command)) }
+}
+
+/** 지원자를 삭제한다. */
+export const remove: Handler = (request, context) => {
+    const command = { ...parseDeleteApplicantRequest(request), requester_id: context.account!.account_id }
+    container.cradle.applicantService.delete(command)
+    return { status: 200, data: null }
 }
 
 /** 지원자를 다른 단계로 옮긴다. */

@@ -71,7 +71,12 @@ export class ApplicantRepository {
         this.updateColumns(row, [...changed, ...memoFields, 'updated_at'])
     }
 
-    /** `삭제시각` 칸만 적는다. */
+    /** `삭제시각` 칸만 읽은 행 번호에 적는다. updateStage처럼 찾기부터 한 잠금 안에서 부른다. */
+    softDeleteRow(row: ApplicantRow): void {
+        this.updateColumns(row, ['deleted_at'])
+    }
+
+    /** `삭제시각` 칸만 적는다. 방금 등록해 번호가 겹치지 않는 지원자를 되돌릴 때 쓴다. */
     softDelete(applicant: Applicant): void {
         this.applicantSheet.update(APPLICANT_COLUMNS.applicant_id, {
             [APPLICANT_COLUMNS.applicant_id]: String(applicant.applicant_id),
