@@ -9,7 +9,7 @@
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
 | [`jmg`](progress/jmg.md) | `feature-fin/jmg/menu-access` | [0009](specs/0009_menu-access.md) 권한별 메뉴 접근 제한, [fix 0002](fixes/0002_renumber-general-role.md) 일반 권한 번호를 3으로 변경 | 0009 `구현 완료`, fix 0002 완료(2026-12-26, 웹앱에서 확인). 앞 작업인 fix 0001 면접관 권한 삭제는 완료(2026-12-26, develop 웹앱에서 확인), 0003 직원 데이터 수동 동기화는 `develop`에 합침(2026-12-26, 사번 앞자리 0은 보류) |
-| [`kjw`](progress/kjw.md) | `feature/kjw/applicant-edit` | [fix 0003](fixes/0003_resume-pdf-access.md) 이력서 PDF 열람 권한, [0007](specs/0007_applicant-manage.md) 지원자 수정·삭제 | 명세 승인 (2026-12-26), 구현 중. 이력서 권한 → 수정·메모 → 삭제 순서. 0006~0008은 `develop`에 합침(#5, 2026-12-26). 다음은 채용 화면 새 디자인. 0006의 공고 원문 편집은 승인 대기 |
+| [`kjw`](progress/kjw.md) | `feature/kjw/applicant-edit` | [fix 0003](fixes/0003_resume-pdf-access.md) 이력서 PDF 열람 권한, [0007](specs/0007_applicant-manage.md) 지원자 수정·삭제 | 구현과 자동 검사 끝 (2026-12-27), 배포와 웹앱 확인 전. 0006~0008은 `develop`에 합침(#5, 2026-12-26). 다음은 채용 화면 새 디자인. 0006의 공고 원문 편집은 승인 대기 |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
 
