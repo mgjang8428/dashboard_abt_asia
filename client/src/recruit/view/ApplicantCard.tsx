@@ -10,7 +10,7 @@ interface Props {
 }
 
 function ApplicantCard({ card, selected, drag, onToggle }: Props) {
-  const { applicant_id, name, round, stageLabel, daysText, waiting, overdue, saving } = card
+  const { applicant_id, name, round, stageLabel, daysText, overdue, saving } = card
   const tone = overdue
     ? 'bg-orange-100 text-amber-900 hover:bg-orange-200'
     : 'bg-white text-gray-700 hover:bg-gray-50'
@@ -31,7 +31,6 @@ function ApplicantCard({ card, selected, drag, onToggle }: Props) {
       </span>
       {stageLabel && <span className="text-xs font-semibold">{stageLabel}</span>}
       <span className="text-xs">{daysText}</span>
-      {waiting && <span className="text-xs">대기: {waiting}</span>}
       {saving && <span className="text-xs text-gray-500">저장 중...</span>}
     </button>
   )

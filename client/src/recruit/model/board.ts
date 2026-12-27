@@ -1,4 +1,4 @@
-import type { Applicant, ApplicantStage, StageCounts } from './postingApi.ts'
+import type { Applicant, ApplicantStage, Board, PostingListItem, StageCounts } from './postingApi.ts'
 
 /** 보드에 나란히 두는 칸. 보드의 순서대로 둔다. */
 const COLUMNS: { stage: ApplicantStage; description: string }[] = [
@@ -84,6 +84,14 @@ export function salaryText(value: string): string {
   return /^\d+(\.\d+)?$/.test(value) ? `${Number(value).toLocaleString('ko-KR')}만원` : value
 }
 
+/** 시트의 시각을 한국 날짜 `12/24`로 바꾼다. `2026-12-24`로 시작하지 않거나 읽을 수 없으면 null. */
+export function koreanMonthDay(value: string): string | null {
+  const time = /^\d{4}-\d{2}-\d{2}/.test(value) ? Date.parse(value) : NaN
+  if (Number.isNaN(time)) return null
+  const korea = new Date(time + 9 * 60 * 60 * 1000)
+  return `${korea.getUTCMonth() + 1}/${korea.getUTCDate()}`
+}
+
 /** 마감 공고에는 지원자를 등록할 수 없다. */
 export function isClosedPosting(status: string): boolean {
   return status.normalize('NFC').trim() === '마감'
@@ -135,9 +143,44 @@ export function countApplicants(applicants: Applicant[]): { stage_counts: StageC
   }
 }
 
-/** 지금 기다리는 사람. 정할 근거가 없는 단계는 null. */
-export function waitingFor({ stage }: Applicant, interviewers: string[]): string | null {
-  if (stage === 'DOCUMENT') return '관리자'
-  if (stage === 'INTERVIEW_DONE') return interviewers.length > 0 ? interviewers.join(', ') : '면접관 미지정'
-  return null
+/** 그 공고 줄의 서류접수 인원을 하나 늘린다. */
+export function withNewDocument(postings: PostingListItem[], postingId: string): PostingListItem[] {
+  return postings.map((posting) => {
+    const counts = posting.stage_counts
+    if (posting.posting_id !== postingId || !counts) return posting
+    return { ...posting, stage_counts: { ...counts, DOCUMENT: counts.DOCUMENT + 1 } }
+  })
+}
+
+/** 그 공고 줄의 인원 수와 주황 개수를 보드의 지원자로 다시 센다. */
+export function recount(postings: PostingListItem[], postingId: string, board: Board, moves: Moves): PostingListItem[] {
+  return postings.map((posting) =>
+    posting.posting_id === postingId
+      ? { ...posting, ...countApplicants(applyMoves(board.applicants, moves)) }
+      : posting,
+  )
+}
+
+/** 그 공고 줄의 인원 수와 주황 개수를 지운다. */
+export function withoutCounts(postings: PostingListItem[], postingId: string): PostingListItem[] {
+  return postings.map((posting) => {
+    if (posting.posting_id !== postingId) return posting
+    const { stage_counts: _counts, overdue_count: _overdue, ...rest } = posting
+    return rest
+  })
+}
+
+/** 그 공고 줄에서 한 명을 다른 단계로 옮겨 센다. */
+export function shiftRow(
+  postings: PostingListItem[],
+  postingId: string,
+  from: ApplicantStage,
+  to: ApplicantStage,
+  overdue: number,
+): PostingListItem[] {
+  return postings.map((posting) => {
+    const { stage_counts, overdue_count = 0 } = posting
+    if (posting.posting_id !== postingId || !stage_counts) return posting
+    return { ...posting, stage_counts: shiftCounts(stage_counts, from, to), overdue_count: overdue_count + overdue }
+  })
 }

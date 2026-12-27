@@ -1,16 +1,16 @@
 import {
   cardDaysText,
-  daysLabel,
   isClosedPosting,
+  koreanMonthDay,
   overdueText,
   postingCounts,
   roundText,
   salaryText,
   STAGE_LABELS,
   toColumns,
-  waitingFor,
   type Moves,
 } from '../model/board.ts'
+import { isMemoChanged, MAX_LENGTHS } from '../model/applicantForm.ts'
 import { teamText } from '../model/invitation.ts'
 import type { Applicant, Board, PostingListItem } from '../model/postingApi.ts'
 
@@ -34,15 +34,13 @@ export interface PostingRow {
 export interface Card {
   applicant_id: number
   stage: Applicant['stage']
-  /** 옮긴 것을 저장하는 중. 다시 옮길 수 없다. */
+  /** 이 지원자를 저장하는 중. 옮길 수 없다. */
   saving: boolean
   name: string
   round: string | null
   /** 여러 단계를 묶은 칸에서만 있다. */
   stageLabel: string | null
   daysText: string
-  /** 기다리는 사람. 없으면 셋째 줄을 보여주지 않는다. */
-  waiting: string | null
   overdue: boolean
 }
 
@@ -63,12 +61,35 @@ export interface InterviewerChip {
   invitationId: number | null
 }
 
-/** 상세 패널의 한 항목. value가 비어 있으면 "없음"으로 보여준다. */
+/** 상세 칸의 아이콘. */
+export type IconName = 'career' | 'date' | 'email' | 'salary' | 'documents' | 'pdf' | 'link'
+
+/** 새 탭에서 여는 서류. */
+export interface DocumentLink {
+  label: string
+  icon: IconName
+  url: string
+}
+
+/** 상세 칸의 한 항목. 보여줄 값이 없으면 "없음"으로 보여준다. */
 export interface DetailItem {
   label: string
+  icon: IconName
   value: string | null
-  /** value가 새 탭에서 여는 주소인지. */
-  isLink?: boolean
+  /** 서류 항목에만 있다. 열 수 있는 것만 담는다. */
+  links?: DocumentLink[]
+}
+
+/** 메모. 저장하지 않은 초안이 있으면 입력 칸으로, 없으면 글로 보여준다. */
+export interface Memo {
+  value: string
+  editing: boolean
+  /** `12/24 수정`. 메모가 없거나 시각을 읽을 수 없으면 null. */
+  updatedText: string | null
+  maxLength: number
+  /** 저장한 값과 같아 보낼 것이 없다. */
+  unchanged: boolean
+  error: string | null
 }
 
 export interface Detail {
@@ -78,7 +99,15 @@ export interface Detail {
   name: string
   /** 단계와 차수. */
   stageText: string
+  /** 며칠째 칩. 응답에 값이 없으면 null. */
+  days: { text: string; overdue: boolean } | null
   items: DetailItem[]
+  /** 관리자에게만 있다. */
+  memo: Memo | null
+  /** 삭제하지 못한 이유. */
+  deleteError: string | null
+  /** 정보 수정 창에 채울 값. */
+  applicant: Applicant
 }
 
 /** 단계를 고르는 칸의 항목. 보류와 불합격까지 8개다. */
@@ -106,36 +135,41 @@ export function toPostingRow(posting: PostingListItem): PostingRow {
   }
 }
 
-function toCard(applicant: Applicant, saving: boolean, waiting: string | null, stageLabel: string | null): Card {
+/** 지원자 카드. 저장 중이면 막힌 것으로 표시한다. savingIds는 정보나 메모를 저장 중인 지원자다. */
+function toCard(
+  applicant: Applicant,
+  moves: Moves,
+  savingIds: number[],
+  stageLabel: string | null,
+): Card {
+  const moving = applicant.applicant_id in moves
+  const saving = moving || savingIds.includes(applicant.applicant_id)
   return {
     applicant_id: applicant.applicant_id,
     stage: applicant.stage,
     saving,
     name: applicant.name,
     // 옮긴 뒤의 차수는 서버가 정하므로 저장하는 동안에는 보여주지 않는다
-    round: saving ? null : roundText(applicant),
+    round: moving ? null : roundText(applicant),
     stageLabel,
     daysText: cardDaysText(applicant),
-    waiting,
     overdue: applicant.is_overdue ?? false,
   }
 }
 
 /** 6칸과 각 칸의 카드. */
-export function toCardColumns(applicants: Applicant[], interviewers: string[], moves: Moves = {}): Column[] {
+export function toCardColumns(applicants: Applicant[], moves: Moves = {}, savingIds: number[] = []): Column[] {
   return toColumns(applicants).map(({ stage, label, description, applicants: inStage }) => ({
     stage,
     label,
     description,
-    cards: inStage.map((applicant) =>
-      toCard(applicant, applicant.applicant_id in moves, waitingFor(applicant, interviewers), null),
-    ),
+    cards: inStage.map((applicant) => toCard(applicant, moves, savingIds, null)),
   }))
 }
 
 /** 보류와 불합격 카드. 어느 쪽인지 표시한다. */
-export function toClosedCard(applicant: Applicant, moves: Moves = {}): Card {
-  return toCard(applicant, applicant.applicant_id in moves, null, STAGE_LABELS[applicant.stage])
+export function toClosedCard(applicant: Applicant, moves: Moves = {}, savingIds: number[] = []): Card {
+  return toCard(applicant, moves, savingIds, STAGE_LABELS[applicant.stage])
 }
 
 /** 관리자는 초대 정보로, 그 외에는 이름만으로 만든다. */
@@ -151,25 +185,65 @@ export function toInterviewerChips({ interviewers, invitations }: Board): Interv
   }))
 }
 
+/** 상세 패널에 겹쳐 보일 저장 상태. */
+export interface DetailState {
+  /** 옮긴 것을 저장하는 중. 차수를 보여주지 않는다. */
+  moving?: boolean
+  /** 이 지원자를 저장하는 중. 주지 않으면 moving과 같다. */
+  saving?: boolean
+  /** 저장하지 않은 메모. */
+  memoDraft?: string
+  memoError?: string | null
+  deleteError?: string | null
+}
+
 /** 상세 패널. 응답에 없는 값은 항목을 만들지 않는다. */
-export function toDetail(applicant: Applicant, saving = false): Detail {
-  const { days_in_stage, desired_salary, memo, email } = applicant
-  const round = saving ? null : roundText(applicant)
-  const items: DetailItem[] = []
-  if (days_in_stage !== undefined) {
-    items.push({ label: '며칠째', value: days_in_stage === null ? null : daysLabel(days_in_stage) })
+export function toDetail(
+  applicant: Applicant,
+  { moving = false, saving = moving, memoDraft, memoError = null, deleteError = null }: DetailState = {},
+): Detail {
+  const { days_in_stage, desired_salary, memo, email, resume_link, portfolio_link } = applicant
+  const round = moving ? null : roundText(applicant)
+  const items: DetailItem[] = [
+    { label: '경력', icon: 'career', value: applicant.career_summary },
+    { label: '지원일', icon: 'date', value: applicant.applied_on },
+  ]
+  if (email !== undefined) items.push({ label: '이메일', icon: 'email', value: email })
+  if (desired_salary !== undefined) {
+    items.push({ label: '희망 연봉', icon: 'salary', value: salaryText(desired_salary) })
   }
-  if (email !== undefined) items.push({ label: '이메일', value: email })
-  items.push(
-    { label: '지원일', value: applicant.applied_on },
-    { label: '경력 요약', value: applicant.career_summary },
-    { label: '이력서', value: applicant.resume_link, isLink: true },
-    { label: '포트폴리오', value: applicant.portfolio_link, isLink: true },
-  )
-  if (desired_salary !== undefined) items.push({ label: '희망 연봉', value: salaryText(desired_salary) })
-  if (memo !== undefined) items.push({ label: '메모', value: memo })
+  const links: DocumentLink[] = []
+  if (resume_link) links.push({ label: '이력서', icon: 'pdf', url: resume_link })
+  if (portfolio_link) links.push({ label: '포트폴리오', icon: 'link', url: portfolio_link })
+  items.push({ label: '서류', icon: 'documents', value: null, links })
 
   const stage = STAGE_LABELS[applicant.stage]
   const stageText = round ? `${stage} · ${round}` : stage
-  return { applicant_id: applicant.applicant_id, stage: applicant.stage, saving, name: applicant.name, stageText, items }
+  return {
+    applicant_id: applicant.applicant_id,
+    stage: applicant.stage,
+    saving,
+    name: applicant.name,
+    stageText,
+    days:
+      days_in_stage === undefined
+        ? null
+        : { text: cardDaysText(applicant), overdue: applicant.is_overdue ?? false },
+    items,
+    memo: memo === undefined ? null : toMemo(memo, applicant.memo_updated_at ?? '', memoDraft, memoError),
+    deleteError,
+    applicant,
+  }
+}
+
+function toMemo(saved: string, savedAt: string, draft: string | undefined, error: string | null): Memo {
+  const day = saved ? koreanMonthDay(savedAt) : null
+  return {
+    value: draft ?? saved,
+    editing: draft !== undefined,
+    updatedText: day && `${day} 수정`,
+    maxLength: MAX_LENGTHS.memo,
+    unchanged: draft === undefined || !isMemoChanged(draft, saved),
+    error,
+  }
 }

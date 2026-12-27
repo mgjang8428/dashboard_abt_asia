@@ -47,7 +47,8 @@ export interface Applicant {
   applied_on: string
   career_summary: string
   portfolio_link: string | null
-  resume_link: string | null
+  /** 관리자, 초대받은 C레벨에게만 있다. */
+  resume_link?: string | null
   /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
   days_in_stage?: number | null
   /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. */
@@ -56,6 +57,8 @@ export interface Applicant {
   desired_salary?: string
   /** 관리자에게만 있다. */
   memo?: string
+  /** 관리자에게만 있다. 메모를 고친 적이 없으면 빈 문자열. */
+  memo_updated_at?: string
   /** 관리자에게만 있다. */
   email?: string
   /** 관리자에게만 있다. */

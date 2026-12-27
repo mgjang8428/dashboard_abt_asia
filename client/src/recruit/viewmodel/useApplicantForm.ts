@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useStore } from 'zustand'
-import type { NewApplicant } from '../model/applicantApi.ts'
-import { koreanDate, MAX_LENGTHS, type ApplicantForm } from '../model/applicantForm.ts'
-import { createApplicantFormStore } from './applicantFormStore.ts'
+import type { ApplicantProfile, NewApplicant } from '../model/applicantApi.ts'
+import { koreanDate, MAX_LENGTHS, toEditForm, unreadableFields, type ApplicantForm } from '../model/applicantForm.ts'
+import type { Applicant } from '../model/postingApi.ts'
+import { createApplicantEditStore, createApplicantFormStore } from './applicantFormStore.ts'
 
 interface Options {
   postingId: string
@@ -11,10 +12,8 @@ interface Options {
   onSave: (applicant: NewApplicant) => Promise<void>
 }
 
-/** 지원자 등록 창의 상태와 동작. */
-export function useApplicantForm({ postingId, names, onSave }: Options) {
-  const [today] = useState(() => koreanDate(new Date()))
-  const [store] = useState(() => createApplicantFormStore({ postingId, names, today, save: onSave }))
+/** 입력 창의 store를 화면에 연결한다. */
+function useFormStore(store: ReturnType<typeof createApplicantFormStore>) {
   const form = useStore(store, (s) => s.form)
   const saving = useStore(store, (s) => s.saving)
   const error = useStore(store, (s) => s.error)
@@ -22,7 +21,6 @@ export function useApplicantForm({ postingId, names, onSave }: Options) {
   const done = useStore(store, (s) => s.done)
 
   return {
-    today,
     maxLengths: MAX_LENGTHS,
     form,
     saving,
@@ -38,4 +36,33 @@ export function useApplicantForm({ postingId, names, onSave }: Options) {
     confirmDiscard: () => store.getState().confirmDiscard(),
     cancelConfirm: () => store.getState().cancelConfirm(),
   }
+}
+
+export type ApplicantFormModel = ReturnType<typeof useFormStore> & {
+  /** 지원일로 고를 수 있는 마지막 날. */
+  today: string
+}
+
+/** 지원자 등록 창의 상태와 동작. */
+export function useApplicantForm({ postingId, names, onSave }: Options): ApplicantFormModel {
+  const [today] = useState(() => koreanDate(new Date()))
+  const [store] = useState(() => createApplicantFormStore({ postingId, names, today, save: onSave }))
+
+  return { today, ...useFormStore(store) }
+}
+
+/** 정보 수정 창의 상태와 동작. 창을 열 때의 값을 채우고, 그때의 수정시각을 함께 보낸다. */
+export function useApplicantEdit(
+  applicant: Applicant,
+  onSave: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) => Promise<void>,
+) {
+  const [today] = useState(() => koreanDate(new Date()))
+  const [unreadable] = useState(() => unreadableFields(applicant))
+  const [store] = useState(() =>
+    createApplicantEditStore(toEditForm(applicant), (changes) =>
+      onSave(applicant.applicant_id, applicant.updated_at ?? '', changes),
+    ),
+  )
+
+  return { today, unreadable, ...useFormStore(store) }
 }

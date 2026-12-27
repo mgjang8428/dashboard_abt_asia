@@ -136,7 +136,7 @@ npm test        # 테스트 (Vitest)
 | 위치 | 역할 |
 |---|---|
 | `src/App.tsx` | 로그인 상태에 따라 보여줄 화면을 고름 |
-| `src/<기능>/view/` | 화면. 기능은 `auth`(로그인), `main`(로그인 후 화면) |
+| `src/<기능>/view/` | 화면. 기능은 `auth`(로그인), `main`(로그인 후 화면), `recruit`(채용 공고), `admin`(관리) |
 | `src/<기능>/viewmodel/` | 화면에 필요한 상태와 동작 |
 | `src/<기능>/model/` | 타입과 서버 통신. React를 쓰지 않음 |
 | `src/api/` | 서버 호출. `google.script`는 `gas.ts`를 통해서만 사용 |
@@ -194,7 +194,7 @@ npm test        # 테스트 (Vitest)
 | `src/api/controller/` | 요청 값 확인, `{ status, data }` 응답 생성 |
 | `src/api/dto/` | API로 주고받는 값 (`LoginRequest`, `MeResponse` 등)과 변환 |
 | `src/trigger/` | 시간 트리거 등 API가 아닌 진입점 (아직 없음) |
-| `src/domain/<도메인>/service/` | 실제 동작. 데이터만 반환. 도메인은 `account`, `employee`, `auth` |
+| `src/domain/<도메인>/service/` | 실제 동작. 데이터만 반환. 도메인은 `account`, `applicant`, `auth`, `employee`, `invitation`, `log`, `posting`, `role`, `setting`, `sync` |
 | `src/domain/<도메인>/repository/` | 도메인 데이터 조회·저장. GAS API는 repository와 `common/sheet/`, `common/lock/`에서만 사용 |
 | `src/domain/<도메인>/repository/mapper/` | 시트 행과 엔티티 사이의 변환, 헤더 목록. repository에서만 사용 |
 | `src/domain/<도메인>/dto/` | service가 주고받는 값 (`CreateUserCommand`, `UserResult` 등). 엔티티는 service 밖으로 나가지 않음 |

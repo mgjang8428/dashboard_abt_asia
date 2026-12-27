@@ -1,15 +1,8 @@
 import { create } from 'zustand'
 import { ApiError } from '../../api/apiError.ts'
 import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
-import { createApplicant, moveStage, type NewApplicant } from '../model/applicantApi.ts'
-import {
-  applyMoves,
-  countApplicants,
-  insertApplicant,
-  replaceApplicant,
-  shiftCounts,
-  type Moves,
-} from '../model/board.ts'
+import type { ApplicantProfile, NewApplicant } from '../model/applicantApi.ts'
+import { withoutCounts, type Moves } from '../model/board.ts'
 import { cancelInvitation, createInvitation, type InterviewerList } from '../model/invitationApi.ts'
 import {
   getBoard,
@@ -19,6 +12,7 @@ import {
   type Board,
   type PostingListItem,
 } from '../model/postingApi.ts'
+import { createApplicantActions } from './applicantActions.ts'
 import { reason } from './errorReason.ts'
 
 export interface RecruitState {
@@ -60,6 +54,23 @@ export interface RecruitState {
   moveError: string | null
   /** 지원자를 옮긴다. 바로 옮겨 보이고, 실패하면 되돌린다. 저장 중인 지원자는 옮기지 않는다. */
   moveApplicant: (applicantId: number, stage: ApplicantStage) => Promise<void>
+  /** 정보나 메모를 저장 중인 지원자 번호. 저장 중인 지원자는 옮기기를 포함해 다시 저장할 수 없다. */
+  savingIds: number[]
+  /** 지원자 번호마다 저장하지 않은 메모. 보드를 다시 불러오면 지운다. */
+  memoDrafts: Record<number, string>
+  /** 지원자 번호마다 메모를 저장하지 못한 이유. */
+  memoErrors: Record<number, string>
+  /** 지원자 정보를 고친다. 실패하면 에러를 던진다. */
+  editApplicant: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) => Promise<void>
+  changeMemo: (applicantId: number, value: string) => void
+  /** 저장하지 않은 메모와 이유를 버린다. 저장 중이면 그대로 둔다. */
+  cancelMemo: (applicantId: number) => void
+  /** 적은 메모를 저장한다. 실패하면 적은 값을 두고 이유를 보여준다. */
+  saveMemo: (applicantId: number) => Promise<void>
+  /** 지원자 번호마다 삭제하지 못한 이유. 보드를 다시 불러오면 지운다. */
+  deleteErrors: Record<number, string>
+  /** 지원자를 삭제하고 보드와 공고 줄의 수를 고친다. 실패하면 카드를 두고 이유를 보여준다. */
+  removeApplicant: (applicantId: number) => Promise<void>
   /** 초대나 취소를 저장하는 중. 그동안 다시 초대하거나 취소할 수 없다. */
   savingInvitation: boolean
   /** 초대를 취소하지 못한 이유. 보드를 다시 불러오면 지운다. */
@@ -74,53 +85,6 @@ export interface RecruitState {
   reset: () => void
 }
 
-/** 그 공고 줄의 인원 수와 주황 개수를 지운다. */
-function withoutCounts(postings: PostingListItem[], postingId: string): PostingListItem[] {
-  return postings.map((posting) => {
-    if (posting.posting_id !== postingId) return posting
-    const { stage_counts: _counts, overdue_count: _overdue, ...rest } = posting
-    return rest
-  })
-}
-
-/** 그 공고 줄의 서류접수 인원을 하나 늘린다. */
-function withNewDocument(postings: PostingListItem[], postingId: string): PostingListItem[] {
-  return postings.map((posting) => {
-    const counts = posting.stage_counts
-    if (posting.posting_id !== postingId || !counts) return posting
-    return { ...posting, stage_counts: { ...counts, DOCUMENT: counts.DOCUMENT + 1 } }
-  })
-}
-
-/** 그 공고 줄의 인원 수와 주황 개수를 보드의 지원자로 다시 센다. */
-function recount(postings: PostingListItem[], postingId: string, board: Board, moves: Moves): PostingListItem[] {
-  return postings.map((posting) =>
-    posting.posting_id === postingId
-      ? { ...posting, ...countApplicants(applyMoves(board.applicants, moves)) }
-      : posting,
-  )
-}
-
-/** 그 공고 줄에서 한 명을 다른 단계로 옮겨 센다. */
-function shiftRow(
-  postings: PostingListItem[],
-  postingId: string,
-  from: ApplicantStage,
-  to: ApplicantStage,
-  overdue: number,
-): PostingListItem[] {
-  return postings.map((posting) => {
-    const { stage_counts, overdue_count = 0 } = posting
-    if (posting.posting_id !== postingId || !stage_counts) return posting
-    return { ...posting, stage_counts: shiftCounts(stage_counts, from, to), overdue_count: overdue_count + overdue }
-  })
-}
-
-function without(moves: Moves, applicantId: number): Moves {
-  const { [applicantId]: _done, ...rest } = moves
-  return rest
-}
-
 const emptyBoard = {
   boardState: 'idle',
   boardError: null,
@@ -128,6 +92,9 @@ const emptyBoard = {
   selectedId: null,
   moveError: null,
   cancelError: null,
+  memoDrafts: {} as Record<number, string>,
+  memoErrors: {} as Record<number, string>,
+  deleteErrors: {} as Record<number, string>,
 } as const
 const emptyBody = { bodyState: 'idle', bodyError: null, bodyHtml: null } as const
 
@@ -155,6 +122,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     collapsedAll: false,
     bodyOpen: false,
     pendingMoves: {},
+    savingIds: [],
     savingInvitation: false,
     ...emptyBoard,
     ...emptyBody,
@@ -238,73 +206,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
       set({ selectedId: get().selectedId === applicantId ? null : applicantId })
     },
 
-    async addApplicant(input) {
-      const list = listRequest
-      const shown = boardRequest
-      const added = await createApplicant(input)
-      // 그 사이 목록을 다시 불러왔거나 화면을 떠났으면 넣지 않는다
-      if (list !== listRequest) return
-      const { board, postings, expandedId } = get()
-      if (shown === boardRequest && board) {
-        const updated = { ...board, applicants: insertApplicant(board.applicants, added) }
-        set({ board: updated, postings: recount(postings, input.posting_id, updated, get().pendingMoves) })
-      } else if (expandedId !== input.posting_id) {
-        // 다른 공고를 펼쳤으면 새 보드는 두고 원래 공고 줄만 고친다
-        set({ postings: withNewDocument(postings, input.posting_id) })
-      }
-    },
-
-    async moveApplicant(applicantId, stage) {
-      const { board, postings, expandedId: postingId, pendingMoves } = get()
-      const applicant = board?.applicants.find((item) => item.applicant_id === applicantId)
-      if (!applicant || !postingId || applicantId in pendingMoves || applicant.stage === stage) return
-
-      const list = listRequest
-      const shown = boardRequest
-      const from = applicant.stage
-      const overdue = applicant.is_overdue ? 1 : 0
-      set({
-        pendingMoves: { ...pendingMoves, [applicantId]: stage },
-        moveError: null,
-        postings: shiftRow(postings, postingId, from, stage, -overdue),
-      })
-
-      try {
-        const saved = await moveStage({ applicant_id: applicantId, updated_at: applicant.updated_at ?? '', stage })
-        const current = get()
-        const moves = without(current.pendingMoves, applicantId)
-        if (shown === boardRequest && current.board) {
-          const updated = { ...current.board, applicants: replaceApplicant(current.board.applicants, saved) }
-          set({ pendingMoves: moves, board: updated, postings: recount(current.postings, postingId, updated, moves) })
-          return
-        }
-        set({ pendingMoves: moves })
-        // 그 사이 같은 공고의 보드를 다시 불러왔으면 늦은 결과를 넣지 않고 한 번 더 받아 맞춘다
-        if (current.expandedId !== postingId) return
-        await get().loadBoard()
-        const reloaded = get()
-        if (reloaded.expandedId === postingId && reloaded.board) {
-          set({ postings: recount(reloaded.postings, postingId, reloaded.board, reloaded.pendingMoves) })
-        }
-      } catch (error) {
-        console.error(error)
-        const current = get()
-        const moves = without(current.pendingMoves, applicantId)
-        const showing = current.expandedId === postingId
-        let restored = current.postings
-        if (showing && current.board) restored = recount(restored, postingId, current.board, moves)
-        else if (list === listRequest) restored = shiftRow(restored, postingId, stage, from, overdue)
-        set({
-          pendingMoves: moves,
-          postings: restored,
-          // 다른 공고를 보고 있으면 이유를 보여주지 않는다
-          ...(showing &&
-            list === listRequest && {
-              moveError: `${applicant.name}: ${reason(error, '옮기지 못했습니다. 다시 시도해 주세요')}`,
-            }),
-        })
-      }
-    },
+    ...createApplicantActions(set, get, { list: () => listRequest, board: () => boardRequest }),
 
     async inviteInterviewer(postingId, employeeId) {
       if (get().savingInvitation) return false
@@ -343,7 +245,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
 
     reset() {
       get().leave()
-      set({ expandedId: null, collapsedAll: false, pendingMoves: {}, savingInvitation: false })
+      set({ expandedId: null, collapsedAll: false, pendingMoves: {}, savingIds: [], savingInvitation: false })
     },
   }
 })

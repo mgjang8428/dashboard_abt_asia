@@ -49,8 +49,8 @@ describe('boardDisplay', () => {
     expect(toPostingRow({ ...posting, status }).statusKind).toBe(kind)
   })
 
-  it('칸의 카드에 차수, 며칠째, 기다리는 사람, 주황 여부를 담는다', () => {
-    const columns = toCardColumns([applicant], ['면접관A'])
+  it('칸의 카드에 차수, 며칠째, 주황 여부를 담는다', () => {
+    const columns = toCardColumns([applicant])
 
     expect(columns).toHaveLength(6)
     expect(columns[2].cards).toEqual([
@@ -62,18 +62,57 @@ describe('boardDisplay', () => {
         round: '2차',
         stageLabel: null,
         daysText: '8일째',
-        waiting: '면접관A',
         overdue: true,
       },
     ])
   })
 
+  it('면접요청과 면접완료 카드에만 1차부터 차수를 담는다', () => {
+    const stages = ['DOCUMENT', 'INTERVIEW_REQUEST', 'INTERVIEW_DONE', 'EVALUATION', 'OFFER', 'HIRED'] as const
+    const columns = toCardColumns(
+      stages.map((stage, index) => ({ ...applicant, applicant_id: index + 1, stage, interview_round: 1 })),
+    )
+
+    expect(columns.map(({ cards }) => cards[0].round)).toEqual([null, '1차', '1차', null, null, null])
+  })
+
   it('저장 중인 카드와 상세에는 차수를 보여주지 않는다', () => {
-    expect(toCardColumns([applicant], [], { 1: 'INTERVIEW_DONE' })[2].cards[0]).toMatchObject({
+    expect(toCardColumns([applicant], { 1: 'INTERVIEW_DONE' })[2].cards[0]).toMatchObject({
       saving: true,
       round: null,
     })
-    expect(toDetail(applicant, true)).toMatchObject({ saving: true, stageText: '면접완료' })
+    expect(toDetail(applicant, { moving: true })).toMatchObject({ saving: true, stageText: '면접완료' })
+  })
+
+  it('메모는 항목이 아니라 따로 만들고, 초안이 있으면 입력 상태다', () => {
+    expect(toDetail(applicant).memo).toBeNull()
+    expect(toDetail({ ...applicant, memo: '메모' }).memo).toMatchObject({
+      value: '메모',
+      editing: false,
+      unchanged: true,
+      updatedText: null,
+    })
+    expect(toDetail({ ...applicant, memo: '메모' }, { memoDraft: ' 메모 ' }).memo).toMatchObject({ unchanged: true })
+    expect(toDetail({ ...applicant, memo: '메모' }, { memoDraft: '' }).memo).toMatchObject({
+      value: '',
+      editing: true,
+      unchanged: false,
+    })
+  })
+
+  it.each([
+    ['2026-12-24T10:00:00+09:00', '12/24 수정'],
+    ['2026-12-31T15:00:00Z', '1/1 수정'],
+    ['', null],
+    ['어제', null],
+    ['1', null],
+    ['2026-13-40', null],
+  ])('메모를 고친 시각 "%s"는 %s로 보여준다', (memo_updated_at, expected) => {
+    expect(toDetail({ ...applicant, memo: '메모', memo_updated_at }).memo!.updatedText).toBe(expected)
+  })
+
+  it('정보나 메모를 저장 중인 카드는 막되 차수는 그대로 보여준다', () => {
+    expect(toCardColumns([applicant], {}, [1])[2].cards[0]).toMatchObject({ saving: true, round: '2차' })
   })
 
   it('단계를 고르는 항목은 보류와 불합격까지 8개다', () => {
@@ -89,10 +128,9 @@ describe('boardDisplay', () => {
     ])
   })
 
-  it('보류와 불합격 카드에는 단계 이름을 담고 기다리는 사람이 없다', () => {
+  it('보류와 불합격 카드에는 단계 이름을 담는다', () => {
     expect(toClosedCard({ ...applicant, stage: 'ON_HOLD', is_overdue: false })).toMatchObject({
       stageLabel: '보류',
-      waiting: null,
       round: null,
       overdue: false,
     })
@@ -104,28 +142,26 @@ describe('boardDisplay', () => {
   })
 
   it('응답에 없는 값은 항목을 만들지 않는다', () => {
-    const { days_in_stage: _days, is_overdue: _overdue, ...hidden } = applicant
+    const { days_in_stage: _days, is_overdue: _overdue, resume_link: _resume, ...hidden } = applicant
 
-    expect(labels(hidden)).toEqual(['지원일', '경력 요약', '이력서', '포트폴리오'])
+    expect(labels(hidden)).toEqual(['경력', '지원일', '서류'])
+    expect(toDetail(hidden).days).toBeNull()
     expect(labels({ ...applicant, email: '', desired_salary: '', memo: '' })).toEqual([
-      '며칠째',
-      '이메일',
+      '경력',
       '지원일',
-      '경력 요약',
-      '이력서',
-      '포트폴리오',
+      '이메일',
       '희망 연봉',
-      '메모',
+      '서류',
     ])
   })
 
-  it('며칠째, 연봉, 링크를 보여줄 값으로 만든다', () => {
-    const { items } = toDetail({ ...applicant, desired_salary: '4500' })
+  it('며칠째, 연봉, 서류를 보여줄 값으로 만든다', () => {
+    const { days, items } = toDetail({ ...applicant, desired_salary: '4500' })
     const item = (label: string) => items.find((other) => other.label === label)
 
-    expect(item('며칠째')?.value).toBe('8일째')
+    expect(days).toEqual({ text: '8일째', overdue: true })
     expect(item('희망 연봉')?.value).toBe('4,500만원')
-    expect(item('이력서')).toMatchObject({ value: 'https://example.com/resume', isLink: true })
-    expect(item('포트폴리오')?.value).toBeNull()
+    expect(item('서류')?.links).toEqual([{ label: '이력서', icon: 'pdf', url: 'https://example.com/resume' }])
+    expect(toDetail({ ...applicant, resume_link: null }).items.at(-1)?.links).toEqual([])
   })
 })

@@ -31,6 +31,7 @@ function RecruitPage() {
     canMove,
     moveError,
     moveApplicant,
+    editing,
     refresh,
     retryBoard,
     togglePosting,
@@ -95,6 +96,7 @@ function RecruitPage() {
               canMove={canMove}
               moveError={moveError}
               onMove={moveApplicant}
+              editing={editing}
               onRetry={retryBoard}
               onToggle={toggleApplicant}
             />

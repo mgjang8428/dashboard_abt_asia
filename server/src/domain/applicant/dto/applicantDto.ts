@@ -25,6 +25,32 @@ export interface MoveApplicantCommand {
     requester_id: number
 }
 
+/** 고치는 값만 담는다. 없는 값은 그대로 두고, 빈 문자열은 값을 지운다. */
+export interface UpdateApplicantCommand extends Partial<Omit<ApplicantProfile, 'memo'>> {
+    applicant_id: number
+    /** 화면이 받은 수정시각. 시트와 다르면 먼저 바뀐 것이다. */
+    updated_at: string
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
+}
+
+export interface UpdateApplicantMemoCommand {
+    applicant_id: number
+    /** 화면이 받은 수정시각. 시트와 다르면 먼저 바뀐 것이다. */
+    updated_at: string
+    memo: string
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
+}
+
+export interface DeleteApplicantCommand {
+    applicant_id: number
+    /** 화면이 받은 수정시각. 시트와 다르면 먼저 바뀐 것이다. */
+    updated_at: string
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
+}
+
 /** 지원자. 보는 사람에게 보내지 않는 값은 필드 자체가 없다. */
 export interface ApplicantResult {
     applicant_id: number
@@ -34,12 +60,15 @@ export interface ApplicantResult {
     applied_on: string
     career_summary: string
     portfolio_link: string | null
-    resume_link: string | null
+    /** 연봉을 볼 수 있는 사람에게만 담는다. */
+    resume_link?: string | null
     /** 옮긴 시각을 읽을 수 없으면 null. */
     days_in_stage?: number | null
     is_overdue?: boolean
     desired_salary?: string
     memo?: string
+    /** 시트의 메모_수정시각. 비어 있으면 빈 문자열. */
+    memo_updated_at?: string
     email?: string
     /** 시트의 수정시각. 먼저 바뀐 지원자를 덮어쓰지 않는 데 쓴다. */
     updated_at?: string
@@ -81,9 +110,14 @@ export function toApplicantResult(
         applied_on: applicant.applied_on,
         career_summary: applicant.career_summary,
         portfolio_link: applicant.portfolioWebLink(),
-        resume_link: applicant.resumeWebLink(),
         ...(!hidesPeriod && { days_in_stage: applicant.daysInStage(today), is_overdue: applicant.isOverdue(today) }),
-        ...(scope !== 'WITHOUT_SALARY' && { desired_salary: applicant.desired_salary }),
-        ...(scope === 'FULL' && { memo: applicant.memo, email: applicant.email, updated_at: applicant.updated_at }),
+        // 이력서 PDF에는 연봉이 적혀 있을 수 있어 연봉과 같이 막는다
+        ...(scope !== 'WITHOUT_SALARY' && { resume_link: applicant.resumeWebLink(), desired_salary: applicant.desired_salary }),
+        ...(scope === 'FULL' && {
+            memo: applicant.memo,
+            memo_updated_at: applicant.memo_updated_at,
+            email: applicant.email,
+            updated_at: applicant.updated_at,
+        }),
     }
 }

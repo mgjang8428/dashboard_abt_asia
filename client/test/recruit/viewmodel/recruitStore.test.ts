@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { useAuthStore } from '../../../src/auth/viewmodel/authStore.ts'
-import { createApplicant, moveStage, type NewApplicant } from '../../../src/recruit/model/applicantApi.ts'
+import {
+  createApplicant,
+  deleteApplicant,
+  moveStage,
+  updateApplicant,
+  updateMemo,
+  type NewApplicant,
+} from '../../../src/recruit/model/applicantApi.ts'
 import { cancelInvitation, createInvitation, type InterviewerList } from '../../../src/recruit/model/invitationApi.ts'
-import { toCardColumns } from '../../../src/recruit/viewmodel/boardDisplay.ts'
 import { getBoard, getPostingBody, getPostings, type Applicant, type Board, type PostingListItem } from '../../../src/recruit/model/postingApi.ts'
 import { useRecruitStore } from '../../../src/recruit/viewmodel/recruitStore.ts'
 
@@ -618,7 +624,7 @@ describe('recruitStore', () => {
       interviewers: names,
       invitations: names.map((name, index) => invitation(index + 1, name)),
     })
-    const waiting: Applicant = {
+    const applicant: Applicant = {
       applicant_id: 1,
       name: '지원자A',
       stage: 'INTERVIEW_DONE',
@@ -631,9 +637,8 @@ describe('recruitStore', () => {
     const adminBoard = (postingId: string, ...names: string[]): Board => ({
       ...board(postingId),
       ...list(...names),
-      applicants: [waiting],
+      applicants: [applicant],
     })
-    const waitingText = () => toCardColumns(state().board!.applicants, state().board!.interviewers)[2].cards[0].waiting
     const failure = new ApiError(400, 'X', '초대할 수 없는 사람입니다')
 
     beforeEach(async () => {
@@ -641,7 +646,7 @@ describe('recruitStore', () => {
       await state().open()
     })
 
-    it('초대와 취소 뒤 보드를 다시 부르지 않고 이름과 기다리는 사람을 바꾼다', async () => {
+    it('초대와 취소 뒤 보드를 다시 부르지 않고 이름을 바꾼다', async () => {
       vi.mocked(createInvitation).mockResolvedValue(list('면접관A', '면접관B'))
       vi.mocked(cancelInvitation).mockResolvedValue(list())
       state().toggleApplicant(1)
@@ -649,12 +654,10 @@ describe('recruitStore', () => {
       await expect(state().inviteInterviewer('A', 12)).resolves.toBe(true)
       expect(createInvitation).toHaveBeenCalledWith('A', 12)
       expect(state().board).toMatchObject(list('면접관A', '면접관B'))
-      expect(waitingText()).toBe('면접관A, 면접관B')
 
       await state().cancelInterviewer(1)
       expect(cancelInvitation).toHaveBeenCalledWith(1)
       expect(state().board).toMatchObject(list())
-      expect(waitingText()).toBe('면접관 미지정')
       expect(state()).toMatchObject({ selectedId: 1, savingInvitation: false })
       expect(getBoard).toHaveBeenCalledTimes(1)
     })
@@ -733,6 +736,241 @@ describe('recruitStore', () => {
       old.resolve(adminBoard('A', '면접관A'))
       await reloading
       await vi.waitFor(() => expect(state().board?.interviewers).toEqual(['면접관A', '면접관B']))
+    })
+  })
+
+  describe('정보 수정과 메모', () => {
+    const applicant: Applicant = {
+      applicant_id: 1,
+      name: '지원자A',
+      stage: 'DOCUMENT',
+      interview_round: 0,
+      applied_on: '2026-12-01',
+      career_summary: '',
+      portfolio_link: null,
+      days_in_stage: 5,
+      is_overdue: true,
+      memo: '',
+      updated_at: 'u1',
+    }
+    const saved = (changes: Partial<Applicant>): Applicant => ({ ...applicant, updated_at: 'u2', ...changes })
+
+    beforeEach(async () => {
+      vi.mocked(getPostings).mockResolvedValue(
+        ['A', 'B'].map((id) => ({
+          ...posting(id),
+          stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 },
+          overdue_count: 1,
+        })),
+      )
+      vi.mocked(getBoard).mockImplementation(async (id) => ({ ...board(id), applicants: id === 'A' ? [applicant] : [] }))
+      await state().open()
+    })
+
+    it('받은 updated_at으로 메모를 저장하고, 새 updated_at으로 이어서 정보를 고친다', async () => {
+      vi.mocked(updateMemo).mockResolvedValue(saved({ memo: '메모' }))
+      vi.mocked(updateApplicant).mockResolvedValue(saved({ updated_at: 'u3', name: '지원자B', is_overdue: false }))
+
+      state().changeMemo(1, ' 메모 ')
+      await state().saveMemo(1)
+
+      expect(updateMemo).toHaveBeenCalledExactlyOnceWith({ applicant_id: 1, updated_at: 'u1', memo: '메모' })
+      expect(state()).toMatchObject({ memoDrafts: {}, savingIds: [] })
+
+      await state().editApplicant(1, state().board!.applicants[0].updated_at!, { name: '지원자B' })
+
+      expect(updateApplicant).toHaveBeenCalledExactlyOnceWith({ applicant_id: 1, updated_at: 'u2', name: '지원자B' })
+      expect(state().board!.applicants[0]).toMatchObject({ name: '지원자B', updated_at: 'u3' })
+      expect(state().postings[0]).toMatchObject({ overdue_count: 0 })
+    })
+
+    it('고치지 않은 메모는 보내지 않는다', async () => {
+      await state().saveMemo(1)
+      state().changeMemo(1, '  ')
+      await state().saveMemo(1)
+
+      expect(updateMemo).not.toHaveBeenCalled()
+    })
+
+    it('메모 저장에 실패하면 적은 값을 두고 이유를 보여준다', async () => {
+      vi.mocked(updateMemo).mockRejectedValue(new ApiError(400, 'CODE', '다른 사람이 먼저 바꿨습니다'))
+      state().changeMemo(1, '메모')
+
+      await state().saveMemo(1)
+
+      expect(state()).toMatchObject({
+        memoDrafts: { 1: '메모' },
+        memoErrors: { 1: '다른 사람이 먼저 바꿨습니다' },
+        savingIds: [],
+      })
+    })
+
+    it('메모를 취소하면 초안과 이유를 버리고 보내지 않는다', async () => {
+      vi.mocked(updateMemo).mockRejectedValue(new ApiError(400, 'CODE', '실패'))
+      state().changeMemo(1, '메모')
+      await state().saveMemo(1)
+      vi.mocked(updateMemo).mockClear()
+
+      state().cancelMemo(1)
+      await state().saveMemo(1)
+
+      expect(state()).toMatchObject({ memoDrafts: {}, memoErrors: {} })
+      expect(updateMemo).not.toHaveBeenCalled()
+    })
+
+    it('저장하는 동안에는 그 지원자의 옮기기, 수정, 메모 저장을 모두 막는다', async () => {
+      const slow = deferred<Applicant>()
+      vi.mocked(updateMemo).mockReturnValue(slow.promise)
+      state().changeMemo(1, '메모')
+
+      const first = state().saveMemo(1)
+      await state().saveMemo(1)
+      await state().moveApplicant(1, 'OFFER')
+      await expect(state().editApplicant(1, 'u1', { name: '지원자B' })).rejects.toThrow()
+
+      expect(state().savingIds).toEqual([1])
+      expect(updateMemo).toHaveBeenCalledTimes(1)
+      expect(moveStage).not.toHaveBeenCalled()
+      expect(updateApplicant).not.toHaveBeenCalled()
+      slow.resolve(saved({ memo: '메모' }))
+      await first
+      expect(state().savingIds).toEqual([])
+    })
+
+    it('옮기는 동안에는 수정과 메모를 보내지 않는다', async () => {
+      const slow = deferred<Applicant>()
+      vi.mocked(moveStage).mockReturnValue(slow.promise)
+      const moving = state().moveApplicant(1, 'OFFER')
+
+      state().changeMemo(1, '메모')
+      await state().saveMemo(1)
+      await expect(state().editApplicant(1, 'u1', { name: '지원자B' })).rejects.toThrow()
+
+      expect(updateMemo).not.toHaveBeenCalled()
+      expect(updateApplicant).not.toHaveBeenCalled()
+      slow.resolve(saved({ stage: 'OFFER' }))
+      await moving
+    })
+
+    it('정보 수정에 실패하면 에러를 던지고 잠금을 푼다', async () => {
+      vi.mocked(updateApplicant).mockRejectedValue(new ApiError(400, 'CODE', '실패'))
+
+      await expect(state().editApplicant(1, 'u1', { name: '지원자B' })).rejects.toThrow('실패')
+
+      expect(state()).toMatchObject({ savingIds: [], board: { applicants: [applicant] } })
+    })
+
+    it('다른 공고를 펼친 뒤 늦게 온 결과는 새 보드에 넣지 않는다', async () => {
+      const slow = deferred<Applicant>()
+      vi.mocked(updateApplicant).mockReturnValue(slow.promise)
+      const editing = state().editApplicant(1, 'u1', { name: '지원자B' })
+
+      await state().togglePosting('B')
+      slow.resolve(saved({ name: '지원자B' }))
+      await editing
+
+      expect(state()).toMatchObject({ expandedId: 'B', board: { applicants: [] }, savingIds: [] })
+    })
+
+    it.each(['성공', '실패'])('다른 공고를 펼친 뒤 메모 저장이 늦게 %s해도 새 보드와 이유에 섞이지 않는다', async (result) => {
+      const slow = deferred<Applicant>()
+      vi.mocked(updateMemo).mockReturnValue(slow.promise)
+      state().changeMemo(1, '메모')
+      const saving = state().saveMemo(1)
+
+      await state().togglePosting('B')
+      if (result === '성공') slow.resolve(saved({ memo: '메모' }))
+      else slow.reject(new ApiError(500, 'CODE', '실패'))
+      await saving
+
+      expect(state()).toMatchObject({ expandedId: 'B', board: { applicants: [] }, memoErrors: {}, savingIds: [] })
+    })
+
+    it('삭제하면 카드, 선택, 메모 초안이 사라지고 공고 줄의 수가 보드와 같다', async () => {
+      vi.mocked(deleteApplicant).mockResolvedValue()
+      state().toggleApplicant(1)
+      state().changeMemo(1, '메모')
+
+      await state().removeApplicant(1)
+
+      expect(deleteApplicant).toHaveBeenCalledExactlyOnceWith(1, 'u1')
+      expect(state()).toMatchObject({ board: { applicants: [] }, selectedId: null, memoDrafts: {}, savingIds: [] })
+      expect(state().postings[0]).toMatchObject({ stage_counts: { DOCUMENT: 0 }, overdue_count: 0 })
+    })
+
+    it('다른 지원자를 고른 뒤에 삭제가 끝나면 선택은 그대로다', async () => {
+      const slow = deferred<void>()
+      vi.mocked(deleteApplicant).mockReturnValue(slow.promise)
+      state().toggleApplicant(1)
+      const removing = state().removeApplicant(1)
+
+      state().toggleApplicant(2)
+      slow.resolve()
+      await removing
+
+      expect(state().selectedId).toBe(2)
+    })
+
+    it('삭제에 실패하면 카드와 선택을 두고 이유를 보여준다', async () => {
+      vi.mocked(deleteApplicant).mockRejectedValue(new ApiError(400, 'CODE', '다른 사람이 먼저 바꿨습니다'))
+      state().toggleApplicant(1)
+
+      await state().removeApplicant(1)
+
+      expect(state()).toMatchObject({
+        board: { applicants: [applicant] },
+        selectedId: 1,
+        deleteErrors: { 1: '다른 사람이 먼저 바꿨습니다' },
+        savingIds: [],
+      })
+      expect(state().postings[0]).toMatchObject({ overdue_count: 1 })
+    })
+
+    it('삭제하는 동안에는 그 지원자의 옮기기, 수정, 메모, 삭제를 모두 막는다', async () => {
+      const slow = deferred<void>()
+      vi.mocked(deleteApplicant).mockReturnValue(slow.promise)
+      state().changeMemo(1, '메모')
+      const removing = state().removeApplicant(1)
+
+      await state().removeApplicant(1)
+      await state().saveMemo(1)
+      await state().moveApplicant(1, 'OFFER')
+      await expect(state().editApplicant(1, 'u1', { name: '지원자B' })).rejects.toThrow()
+
+      expect(deleteApplicant).toHaveBeenCalledTimes(1)
+      expect(updateMemo).not.toHaveBeenCalled()
+      expect(moveStage).not.toHaveBeenCalled()
+      expect(updateApplicant).not.toHaveBeenCalled()
+      slow.resolve()
+      await removing
+    })
+
+    it('다른 공고를 펼친 뒤 삭제가 끝나면 새 보드는 두고 원래 공고 줄에서만 뺀다', async () => {
+      const slow = deferred<void>()
+      vi.mocked(deleteApplicant).mockReturnValue(slow.promise)
+      const removing = state().removeApplicant(1)
+
+      await state().togglePosting('B')
+      slow.resolve()
+      await removing
+
+      expect(state()).toMatchObject({ expandedId: 'B', board: { applicants: [] } })
+      expect(state().postings[0]).toMatchObject({ stage_counts: { DOCUMENT: 0 }, overdue_count: 0 })
+      expect(state().postings[1]).toMatchObject({ stage_counts: { DOCUMENT: 1 }, overdue_count: 1 })
+    })
+
+    it('삭제하는 사이 같은 공고의 보드를 다시 불러왔으면 한 번 더 받아 맞춘다', async () => {
+      const slow = deferred<void>()
+      vi.mocked(deleteApplicant).mockReturnValue(slow.promise)
+      const removing = state().removeApplicant(1)
+      await state().loadBoard()
+      vi.mocked(getBoard).mockResolvedValue(board('A'))
+
+      slow.resolve()
+      await removing
+
+      expect(state().board!.applicants).toEqual([])
+      expect(state().postings[0]).toMatchObject({ stage_counts: { DOCUMENT: 0 }, overdue_count: 0 })
     })
   })
 })

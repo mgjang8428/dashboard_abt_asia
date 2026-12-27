@@ -1,5 +1,11 @@
 import { container } from '../../../config/container.ts'
-import { parseCreateApplicantRequest, parseMoveApplicantRequest } from '../../dto/admin/applicantDto.ts'
+import {
+    parseCreateApplicantRequest,
+    parseDeleteApplicantRequest,
+    parseMoveApplicantRequest,
+    parseUpdateApplicantMemoRequest,
+    parseUpdateApplicantRequest,
+} from '../../dto/admin/applicantDto.ts'
 import { toApplicantResponse } from '../../dto/postingDto.ts'
 import type { Handler } from '../../types.ts'
 
@@ -9,6 +15,25 @@ import type { Handler } from '../../types.ts'
 export const create: Handler = (request, context) => {
     const command = { ...parseCreateApplicantRequest(request), requester_id: context.account!.account_id }
     return { status: 200, data: toApplicantResponse(container.cradle.applicantService.create(command)) }
+}
+
+/** 지원자의 정보를 고친다. */
+export const update: Handler = (request, context) => {
+    const command = { ...parseUpdateApplicantRequest(request), requester_id: context.account!.account_id }
+    return { status: 200, data: toApplicantResponse(container.cradle.applicantService.update(command)) }
+}
+
+/** 지원자의 메모를 고친다. */
+export const updateMemo: Handler = (request, context) => {
+    const command = { ...parseUpdateApplicantMemoRequest(request), requester_id: context.account!.account_id }
+    return { status: 200, data: toApplicantResponse(container.cradle.applicantService.updateMemo(command)) }
+}
+
+/** 지원자를 삭제한다. */
+export const remove: Handler = (request, context) => {
+    const command = { ...parseDeleteApplicantRequest(request), requester_id: context.account!.account_id }
+    container.cradle.applicantService.delete(command)
+    return { status: 200, data: null }
 }
 
 /** 지원자를 다른 단계로 옮긴다. */
