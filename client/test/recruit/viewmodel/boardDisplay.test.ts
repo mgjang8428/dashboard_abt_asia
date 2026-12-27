@@ -49,8 +49,8 @@ describe('boardDisplay', () => {
     expect(toPostingRow({ ...posting, status }).statusKind).toBe(kind)
   })
 
-  it('칸의 카드에 차수, 며칠째, 기다리는 사람, 주황 여부를 담는다', () => {
-    const columns = toCardColumns([applicant], ['면접관A'])
+  it('칸의 카드에 차수, 며칠째, 주황 여부를 담는다', () => {
+    const columns = toCardColumns([applicant])
 
     expect(columns).toHaveLength(6)
     expect(columns[2].cards).toEqual([
@@ -62,7 +62,6 @@ describe('boardDisplay', () => {
         round: '2차',
         stageLabel: null,
         daysText: '8일째',
-        waiting: '면접관A',
         overdue: true,
       },
     ])
@@ -72,14 +71,13 @@ describe('boardDisplay', () => {
     const stages = ['DOCUMENT', 'INTERVIEW_REQUEST', 'INTERVIEW_DONE', 'EVALUATION', 'OFFER', 'HIRED'] as const
     const columns = toCardColumns(
       stages.map((stage, index) => ({ ...applicant, applicant_id: index + 1, stage, interview_round: 1 })),
-      [],
     )
 
     expect(columns.map(({ cards }) => cards[0].round)).toEqual([null, '1차', '1차', null, null, null])
   })
 
   it('저장 중인 카드와 상세에는 차수를 보여주지 않는다', () => {
-    expect(toCardColumns([applicant], [], { 1: 'INTERVIEW_DONE' })[2].cards[0]).toMatchObject({
+    expect(toCardColumns([applicant], { 1: 'INTERVIEW_DONE' })[2].cards[0]).toMatchObject({
       saving: true,
       round: null,
     })
@@ -114,7 +112,7 @@ describe('boardDisplay', () => {
   })
 
   it('정보나 메모를 저장 중인 카드는 막되 차수는 그대로 보여준다', () => {
-    expect(toCardColumns([applicant], [], {}, [1])[2].cards[0]).toMatchObject({ saving: true, round: '2차' })
+    expect(toCardColumns([applicant], {}, [1])[2].cards[0]).toMatchObject({ saving: true, round: '2차' })
   })
 
   it('단계를 고르는 항목은 보류와 불합격까지 8개다', () => {
@@ -130,10 +128,9 @@ describe('boardDisplay', () => {
     ])
   })
 
-  it('보류와 불합격 카드에는 단계 이름을 담고 기다리는 사람이 없다', () => {
+  it('보류와 불합격 카드에는 단계 이름을 담는다', () => {
     expect(toClosedCard({ ...applicant, stage: 'ON_HOLD', is_overdue: false })).toMatchObject({
       stageLabel: '보류',
-      waiting: null,
       round: null,
       overdue: false,
     })

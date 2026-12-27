@@ -175,10 +175,3 @@ export function shiftRow(
     return { ...posting, stage_counts: shiftCounts(stage_counts, from, to), overdue_count: overdue_count + overdue }
   })
 }
-
-/** 지금 기다리는 사람. 정할 근거가 없는 단계는 null. */
-export function waitingFor({ stage }: Applicant, interviewers: string[]): string | null {
-  if (stage === 'DOCUMENT') return '관리자'
-  if (stage === 'INTERVIEW_DONE') return interviewers.length > 0 ? interviewers.join(', ') : '면접관 미지정'
-  return null
-}

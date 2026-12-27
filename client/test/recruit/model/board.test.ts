@@ -11,7 +11,6 @@ import {
   roundText,
   salaryText,
   toColumns,
-  waitingFor,
 } from '../../../src/recruit/model/board.ts'
 import type { Applicant, ApplicantStage } from '../../../src/recruit/model/postingApi.ts'
 
@@ -159,16 +158,5 @@ describe('board', () => {
     [undefined, null],
   ])('주황 개수가 %s이면 문구는 %s', (count, text) => {
     expect(overdueText(count)).toBe(text)
-  })
-
-  it.each([
-    ['DOCUMENT', ['면접관A'], '관리자'],
-    ['INTERVIEW_DONE', ['면접관A', '면접관B'], '면접관A, 면접관B'],
-    ['INTERVIEW_DONE', [], '면접관 미지정'],
-    ['INTERVIEW_REQUEST', ['면접관A'], null],
-    ['EVALUATION', ['면접관A'], null],
-    ['ON_HOLD', ['면접관A'], null],
-  ] as const)('%s 단계, 면접관 %j이면 기다리는 사람은 %s', (stage, interviewers, expected) => {
-    expect(waitingFor(applicant(1, stage), [...interviewers])).toBe(expected)
   })
 })

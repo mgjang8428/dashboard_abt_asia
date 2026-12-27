@@ -44,7 +44,7 @@ const render = (canMove: boolean) =>
       board={board}
       interviewerChips={[]}
       canInvite={false}
-      columns={toCardColumns(board.applicants, [])}
+      columns={toCardColumns(board.applicants)}
       closed={[]}
       names={['지원자A']}
       selectedId={1}

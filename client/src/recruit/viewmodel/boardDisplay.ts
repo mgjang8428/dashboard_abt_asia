@@ -8,7 +8,6 @@ import {
   salaryText,
   STAGE_LABELS,
   toColumns,
-  waitingFor,
   type Moves,
 } from '../model/board.ts'
 import { isMemoChanged, MAX_LENGTHS } from '../model/applicantForm.ts'
@@ -42,8 +41,6 @@ export interface Card {
   /** 여러 단계를 묶은 칸에서만 있다. */
   stageLabel: string | null
   daysText: string
-  /** 기다리는 사람. 없으면 셋째 줄을 보여주지 않는다. */
-  waiting: string | null
   overdue: boolean
 }
 
@@ -143,7 +140,6 @@ function toCard(
   applicant: Applicant,
   moves: Moves,
   savingIds: number[],
-  waiting: string | null,
   stageLabel: string | null,
 ): Card {
   const moving = applicant.applicant_id in moves
@@ -157,7 +153,6 @@ function toCard(
     round: moving ? null : roundText(applicant),
     stageLabel,
     daysText: cardDaysText(applicant),
-    waiting,
     overdue: applicant.is_overdue ?? false,
   }
 }
@@ -165,7 +160,6 @@ function toCard(
 /** 6칸과 각 칸의 카드. */
 export function toCardColumns(
   applicants: Applicant[],
-  interviewers: string[],
   moves: Moves = {},
   savingIds: number[] = [],
 ): Column[] {
@@ -174,14 +168,14 @@ export function toCardColumns(
     label,
     description,
     cards: inStage.map((applicant) =>
-      toCard(applicant, moves, savingIds, waitingFor(applicant, interviewers), null),
+      toCard(applicant, moves, savingIds, null),
     ),
   }))
 }
 
 /** 보류와 불합격 카드. 어느 쪽인지 표시한다. */
 export function toClosedCard(applicant: Applicant, moves: Moves = {}, savingIds: number[] = []): Card {
-  return toCard(applicant, moves, savingIds, null, STAGE_LABELS[applicant.stage])
+  return toCard(applicant, moves, savingIds, STAGE_LABELS[applicant.stage])
 }
 
 /** 관리자는 초대 정보로, 그 외에는 이름만으로 만든다. */

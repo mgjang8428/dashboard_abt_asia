@@ -63,7 +63,7 @@ export function useRecruitPage() {
     interviewerChips: board ? toInterviewerChips(board) : [],
     /** 관리자는 마감 공고에도 면접관을 초대한다. */
     canInvite: isAdmin,
-    columns: board ? toCardColumns(applicants, board.interviewers, pendingMoves, savingIds) : [],
+    columns: board ? toCardColumns(applicants, pendingMoves, savingIds) : [],
     closed: closedApplicants(applicants).map((applicant) => toClosedCard(applicant, pendingMoves, savingIds)),
     names: applicants.map(({ name }) => name),
     selectedId,

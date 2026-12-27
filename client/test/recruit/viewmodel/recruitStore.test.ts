@@ -10,7 +10,6 @@ import {
   type NewApplicant,
 } from '../../../src/recruit/model/applicantApi.ts'
 import { cancelInvitation, createInvitation, type InterviewerList } from '../../../src/recruit/model/invitationApi.ts'
-import { toCardColumns } from '../../../src/recruit/viewmodel/boardDisplay.ts'
 import { getBoard, getPostingBody, getPostings, type Applicant, type Board, type PostingListItem } from '../../../src/recruit/model/postingApi.ts'
 import { useRecruitStore } from '../../../src/recruit/viewmodel/recruitStore.ts'
 
@@ -640,7 +639,6 @@ describe('recruitStore', () => {
       ...list(...names),
       applicants: [waiting],
     })
-    const waitingText = () => toCardColumns(state().board!.applicants, state().board!.interviewers)[2].cards[0].waiting
     const failure = new ApiError(400, 'X', '초대할 수 없는 사람입니다')
 
     beforeEach(async () => {
@@ -648,7 +646,7 @@ describe('recruitStore', () => {
       await state().open()
     })
 
-    it('초대와 취소 뒤 보드를 다시 부르지 않고 이름과 기다리는 사람을 바꾼다', async () => {
+    it('초대와 취소 뒤 보드를 다시 부르지 않고 이름을 바꾼다', async () => {
       vi.mocked(createInvitation).mockResolvedValue(list('면접관A', '면접관B'))
       vi.mocked(cancelInvitation).mockResolvedValue(list())
       state().toggleApplicant(1)
@@ -656,12 +654,10 @@ describe('recruitStore', () => {
       await expect(state().inviteInterviewer('A', 12)).resolves.toBe(true)
       expect(createInvitation).toHaveBeenCalledWith('A', 12)
       expect(state().board).toMatchObject(list('면접관A', '면접관B'))
-      expect(waitingText()).toBe('면접관A, 면접관B')
 
       await state().cancelInterviewer(1)
       expect(cancelInvitation).toHaveBeenCalledWith(1)
       expect(state().board).toMatchObject(list())
-      expect(waitingText()).toBe('면접관 미지정')
       expect(state()).toMatchObject({ selectedId: 1, savingInvitation: false })
       expect(getBoard).toHaveBeenCalledTimes(1)
     })
