@@ -161,6 +161,15 @@ export function recount(postings: PostingListItem[], postingId: string, board: B
   )
 }
 
+/** 그 공고 줄의 인원 수와 주황 개수를 지운다. */
+export function withoutCounts(postings: PostingListItem[], postingId: string): PostingListItem[] {
+  return postings.map((posting) => {
+    if (posting.posting_id !== postingId) return posting
+    const { stage_counts: _counts, overdue_count: _overdue, ...rest } = posting
+    return rest
+  })
+}
+
 /** 그 공고 줄에서 한 명을 다른 단계로 옮겨 센다. */
 export function shiftRow(
   postings: PostingListItem[],

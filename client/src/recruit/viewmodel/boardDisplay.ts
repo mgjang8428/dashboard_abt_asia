@@ -135,7 +135,7 @@ export function toPostingRow(posting: PostingListItem): PostingRow {
   }
 }
 
-/** 저장 중인 이동과, 정보나 메모를 저장 중인 지원자. */
+/** 지원자 카드. 저장 중이면 막힌 것으로 표시한다. savingIds는 정보나 메모를 저장 중인 지원자다. */
 function toCard(
   applicant: Applicant,
   moves: Moves,
@@ -158,18 +158,12 @@ function toCard(
 }
 
 /** 6칸과 각 칸의 카드. */
-export function toCardColumns(
-  applicants: Applicant[],
-  moves: Moves = {},
-  savingIds: number[] = [],
-): Column[] {
+export function toCardColumns(applicants: Applicant[], moves: Moves = {}, savingIds: number[] = []): Column[] {
   return toColumns(applicants).map(({ stage, label, description, applicants: inStage }) => ({
     stage,
     label,
     description,
-    cards: inStage.map((applicant) =>
-      toCard(applicant, moves, savingIds, null),
-    ),
+    cards: inStage.map((applicant) => toCard(applicant, moves, savingIds, null)),
   }))
 }
 

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { ApiError } from '../../api/apiError.ts'
 import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
 import type { ApplicantProfile, NewApplicant } from '../model/applicantApi.ts'
-import type { Moves } from '../model/board.ts'
+import { withoutCounts, type Moves } from '../model/board.ts'
 import { cancelInvitation, createInvitation, type InterviewerList } from '../model/invitationApi.ts'
 import {
   getBoard,
@@ -83,15 +83,6 @@ export interface RecruitState {
   leave: () => void
   /** 펼친 상태까지 지운다. */
   reset: () => void
-}
-
-/** 그 공고 줄의 인원 수와 주황 개수를 지운다. */
-function withoutCounts(postings: PostingListItem[], postingId: string): PostingListItem[] {
-  return postings.map((posting) => {
-    if (posting.posting_id !== postingId) return posting
-    const { stage_counts: _counts, overdue_count: _overdue, ...rest } = posting
-    return rest
-  })
 }
 
 const emptyBoard = {

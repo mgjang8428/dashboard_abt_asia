@@ -624,7 +624,7 @@ describe('recruitStore', () => {
       interviewers: names,
       invitations: names.map((name, index) => invitation(index + 1, name)),
     })
-    const waiting: Applicant = {
+    const applicant: Applicant = {
       applicant_id: 1,
       name: '지원자A',
       stage: 'INTERVIEW_DONE',
@@ -637,7 +637,7 @@ describe('recruitStore', () => {
     const adminBoard = (postingId: string, ...names: string[]): Board => ({
       ...board(postingId),
       ...list(...names),
-      applicants: [waiting],
+      applicants: [applicant],
     })
     const failure = new ApiError(400, 'X', '초대할 수 없는 사람입니다')
 

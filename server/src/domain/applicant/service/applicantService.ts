@@ -128,7 +128,7 @@ export class ApplicantService {
             return saved
         })
         this.logger.info(`지원자 등록: 지원자 ${applicant.applicant_id}번`)
-        return toApplicantResult(applicant as Applicant & { stage: ApplicantStage }, 'FULL', this.now())
+        return this.toAdminResult(applicant)
     }
 
     /**
@@ -210,7 +210,7 @@ export class ApplicantService {
         if (message) {
             this.logger.info(message)
         }
-        return toApplicantResult(applicant as Applicant & { stage: ApplicantStage }, 'FULL', this.now())
+        return this.toAdminResult(applicant)
     }
 
     /** 지원자의 정보를 고친다. 바뀐 것이 없으면 아무것도 쓰지 않는다. 마감 공고의 지원자도 고칠 수 있다. */
@@ -252,6 +252,12 @@ export class ApplicantService {
         if (changed.length > 0) {
             this.logger.info(`지원자 수정: 지원자 ${applicantId}번, ${changed.map((field) => PROFILE_LABELS[field]).join(', ')}`)
         }
+        return this.toAdminResult(applicant)
+    }
+
+    /** 관리자가 보드에서 받는 모양으로 바꾼다. */
+    private toAdminResult(applicant: Applicant): ApplicantResult {
+        // 등록은 서류접수, 이동은 고른 단계이고 수정은 단계가 null이면 엔티티가 막으므로 여기서는 null이 아니다
         return toApplicantResult(applicant as Applicant & { stage: ApplicantStage }, 'FULL', this.now())
     }
 

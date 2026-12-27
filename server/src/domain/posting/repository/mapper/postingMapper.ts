@@ -32,17 +32,4 @@ export class PostingMapper {
             deleted_at: record[POSTING_COLUMNS.deleted_at],
         })
     }
-
-    /** 공고를 시트 행으로 바꾼다. */
-    toRecord(posting: Posting): SheetRecord {
-        return {
-            [POSTING_COLUMNS.posting_id]: posting.posting_id,
-            [POSTING_COLUMNS.title]: posting.title,
-            [POSTING_COLUMNS.status]: posting.status,
-            [POSTING_COLUMNS.link]: posting.link,
-            [POSTING_COLUMNS.created_at]: posting.created_at,
-            [POSTING_COLUMNS.updated_at]: posting.updated_at,
-            [POSTING_COLUMNS.deleted_at]: posting.deleted_at,
-        }
-    }
 }
