@@ -7,11 +7,14 @@
 브랜치 `refact/jmg/client-structure`. 화면의 동작은 바꾸지 않는다. 구조와 이유는 [결정 기록](../decisions.md)의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔"에 있다.
 
 - [x] 1단계: `App`, `routes/`, `layouts/`, `store/navigationStore.ts`, `auth`, `dashboard`. 전체 검사 통과 (2026-12-27)
-- [ ] 2단계: `components/`와 `admin`
-- [ ] 3단계: `recruit`. `kjw`의 동의를 받은 뒤 시작
+- [x] 2단계: `components/`와 `admin`, 레이아웃을 `Header`, `MenuTabs`, `Content`로 나누기. 전체 검사 통과 (2026-12-27)
+- [ ] 2, 3단계를 `jmg` 웹앱에 배포하고 확인
+- [x] 모든 단계의 컴포넌트와 훅을 `components/`, `hooks/`로 통일 (2026-12-27)
+- [x] 3단계: `recruit`를 `posting`, `applicant`, `invitation`으로 나눠 이동. 전체 검사 통과 (2026-12-27)
+- [ ] `develop`에 합치기 전에 `kjw`에게 `recruit` 파일 위치가 바뀐 것을 알리고 순서 맞추기
 - [ ] 4단계: `recruitStore`와 `RecruitPage`의 props 정리
-- [ ] GitHub 설정: `refact/jmg/` push를 관리자로 제한하고, `feature` environment의 허용 브랜치에 `refact/jmg/*` 추가. 하기 전에는 push해도 배포가 거부된다
-- [ ] 웹앱에서 확인: 로그인, 로그아웃 뒤 다시 로그인하면 처음 화면이 열리는지, 메뉴 이동
+- [x] GitHub 설정: `refact/jmg/` push를 관리자로 제한하고, `feature` environment의 허용 브랜치에 `refact/jmg/*` 추가 (2026-12-27)
+- [x] 1단계를 `jmg` 웹앱에 배포하고 확인 (사용자, 2026-12-27)
 - [ ] 완료된 명세(0002, 0003, 0004, 0009)에 적힌 예전 client 경로를 고칠지 정하기 (구현 완료 명세라 확인받아야 함)
 
 ## fix 0002 일반 권한 번호를 3으로 변경 (완료)

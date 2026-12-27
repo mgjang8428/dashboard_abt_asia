@@ -18,7 +18,7 @@
 
 ### 2026-12-27 client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔
 
-- 상태: 결정 (`refact/jmg/client-structure`에서 단계별로 옮기는 중. `recruit`는 `kjw`와 맞춘 뒤 옮긴다)
+- 상태: 결정 (`refact/jmg/client-structure`에서 옮김)
 - 결정: `client/src/`를 아래처럼 나눈다. MVVM과 의존 방향은 그대로다.
 
 ```
@@ -26,20 +26,29 @@ client/src/
   main.tsx
   App.tsx       <AppRoutes /> 하나만 그린다
   routes/       로그인 상태와 고른 메뉴로 화면을 정한다
-  layouts/      MainLayout, AdminLayout, AuthLayout
+  layouts/      MainLayout, AdminLayout, AuthLayout. 레이아웃의 조각(Header, MenuTabs, Content)은 layouts/components/
   components/   두 도메인 이상이 쓰는 컴포넌트
-  pages/        화면. <도메인>/<화면>/
+  hooks/        두 도메인 이상이 쓰는 훅 (필요할 때 만든다)
+  pages/        화면. <도메인>/<화면>/XxxPage.tsx
   store/        Zustand store. 공통은 바로 아래, 나머지는 <도메인>/
   model/        타입, 서버 통신, 계산 함수. 공통은 바로 아래, 나머지는 <도메인>/
   api/          google.script.run 호출, 토큰
 ```
 
-    - View는 컴포넌트, ViewModel은 `useXxx` 훅과 store, Model은 `model/`이다. 훅은 쓰는 화면 폴더에 함께 둔다.
-    - 컴포넌트는 한 화면에서만 쓰면 그 화면 폴더에, 한 도메인의 여러 화면이 쓰면 그 도메인 폴더 바로 아래에, 두 도메인 이상이 쓰면 `components/`에 둔다. 처음에는 화면 폴더에 두고, 다른 곳에서도 쓰게 되면 옮긴다.
-    - `components/`는 store와 `model/`을 쓰지 않고 props로만 값을 받는다.
+    - View는 컴포넌트, ViewModel은 `useXxx` 훅과 store, Model은 `model/`이다.
+    - 컴포넌트는 `components/`, `useXxx` 훅은 `hooks/`에 둔다. 어느 단계에서나 같고, 파일이 하나뿐이어도 폴더에 넣는다. 화면 폴더, `layouts/`, `routes/` 바로 아래에는 각각 페이지, 레이아웃, 라우트 파일만 둔다.
+    - 어느 단계에 둘지는 쓰는 범위로 정한다. 쓰는 곳이 늘면 한 단계 위의 같은 이름 폴더로 옮긴다.
+        - 두 도메인 이상: `src/components/`, `src/hooks/`
+        - 한 도메인의 여러 화면: `pages/<도메인>/components/`, `pages/<도메인>/hooks/`
+        - 한 화면: `pages/<도메인>/<화면>/components/`, `pages/<도메인>/<화면>/hooks/`
+        - 한 컴포넌트: 그 컴포넌트를 폴더로 만들어 안에 둔다 (예: `components/UserFormDialog/UserFormDialog.tsx`, `components/UserFormDialog/hooks/useUserForm.ts`). 폴더는 한 단계까지만 만든다. 그 안의 하위 컴포넌트가 쓰는 훅은 바깥 컴포넌트의 `hooks/`에 둔다
+    - 화면이 하나인 도메인은 `pages/<도메인>/XxxPage.tsx`로 둔다. 그 화면이 크면 내용별 폴더로 나누고, 그 안에도 `components/`, `hooks/`를 둔다 (예: `pages/recruit/`의 `posting/`, `applicant/`, `invitation/`).
+    - 훅이나 컴포넌트가 아닌 도우미와 타입은 쓰는 파일 옆에 둔다.
+    - 루트 `components/`는 store와 `model/`을 쓰지 않고 props로만 값을 받는다.
+    - 머리글, 메뉴 탭, 내용 영역(`<main>`과 여백)은 레이아웃이 맡고, `pages/`의 화면은 내용만 그린다.
     - 화면은 라우터 라이브러리 없이 상태(`store/navigationStore.ts`)로 바꾼다.
-- 이유: 사용자 결정. `recruit/`와 `admin/` 폴더 하나에 여러 화면의 파일이 섞여 있고, 함께 쓰는 컴포넌트를 둘 곳이 없어 `recruit`가 `admin`의 것을 가져다 쓰고 있었다. 라우터를 쓰지 않는 것은 화면이 적고, GAS 웹앱이 iframe 안에서 돌아가 주소로 화면을 나누는 장점이 적기 때문이다.
-- 대안: 기능 폴더를 그대로 두고 그 안을 한 번 더 나누기(`recruit/posting/view/` 등). `layouts/`, `components/`를 `pages/` 안에 두기.
+- 이유: 사용자 결정. `recruit/`와 `admin/` 폴더 하나에 여러 화면의 파일이 섞여 있고, 함께 쓰는 컴포넌트를 둘 곳이 없어 `recruit`가 `admin`의 것을 가져다 쓰고 있었다. 라우터를 쓰지 않는 것은 화면이 적고, GAS 웹앱이 iframe 안에서 돌아가 주소로 화면을 나누는 장점이 적기 때문이다. 파일 수와 상관없이 `components/`, `hooks/`로 통일하는 것은 AI로 많은 작업을 하므로 사람이 볼 때 어디를 열어도 같은 모양이어야 찾기 쉽기 때문이다.
+- 대안: 기능 폴더를 그대로 두고 그 안을 한 번 더 나누기(`recruit/posting/view/` 등). `layouts/`, `components/`를 `pages/` 안에 두기. 훅을 화면 파일 옆에 두거나 파일이 많은 화면만 폴더로 나누기.
 
 ### 2026-12-26 이력서 PDF는 희망 연봉과 같은 사람에게만 보냄
 
