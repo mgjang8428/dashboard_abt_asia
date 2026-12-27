@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/jmg/**
+      - refact/jmg/**
 jobs:
   deploy:
     runs-on: ubuntu-latest
