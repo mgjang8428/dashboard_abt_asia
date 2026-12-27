@@ -8,7 +8,7 @@
 
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
-| [`jmg`](progress/jmg.md) | `refact/jmg/client-structure` | client 폴더 구조 개편. 구조는 `docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔" | 1~3단계(폴더 이동)는 `jmg` 웹앱에서 확인함, 4단계(`recruitStore`와 props 정리)까지 구현함(2026-12-27). 4단계의 웹앱 확인이 남음. 확인하면 `develop`에 합친다. 앞 작업인 0009, fix 0001, fix 0002, 0003은 `develop`에 합침(2026-12-26, 0003의 사번 앞자리 0은 보류) |
+| [`jmg`](progress/jmg.md) | `refact/jmg/client-structure` | client 폴더 구조 개편. 구조는 `docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔" | 1~4단계(폴더 이동, `recruitStore`와 props 정리)를 모두 `jmg` 웹앱에서 확인함(2026-12-27). 12-28 시연 뒤 `develop`에 합친다. 앞 작업인 0009, fix 0001, fix 0002, 0003은 `develop`에 합침(2026-12-26, 0003의 사번 앞자리 0은 보류) |
 | [`kjw`](progress/kjw.md) | `feature-fin/kjw/applicant-detail` | [0007](specs/0007_applicant-manage.md) 지원자 상세 칸 디자인. 앞 작업은 `feature-fin/kjw/applicant-edit`의 [fix 0003](fixes/0003_resume-pdf-access.md) 이력서 PDF 열람 권한, 0007 지원자 수정·삭제 | 상세 칸 디자인과 앞 작업 모두 feature 웹앱에 배포하고 주요 동작을 확인함 (2026-12-27). `develop`에 합침(#7, 2026-12-27). 0006~0008은 `develop`에 합침(#5, 2026-12-26). 0006의 공고 원문 편집은 승인 대기 |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |

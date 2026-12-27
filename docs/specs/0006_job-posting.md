@@ -315,7 +315,7 @@ domain/invitation/   entity/ dto/ repository/(mapper/) service/   공고 단위 
 
 - 관리자 여부는 이미 있는 `context.account.is_admin`을 쓴다. 관리자의 번호 `1`은 `account.ts`에 상수로 있고, C레벨 `2`와 일반 `3`은 `domain/invitation/entity/`에 상수로 둔다.
 - 초대 여부는 공고마다 달라 필터가 아니라 service에서 확인한다.
-- client에서는 로그인한 뒤의 화면인 `client/src/main/`에 탭을 추가한다(5장). 다른 기능의 화면도 이 탭으로 들어가게 된다. 관리 버튼과 관리 화면의 동작은 그대로다.
+- client에서는 로그인한 뒤의 화면인 `client/src/layouts/MainLayout.tsx`에 탭을 추가한다(5장). 다른 기능의 화면도 이 탭으로 들어가게 된다. 관리 버튼과 관리 화면의 동작은 그대로다.
 
 ## 4. API
 
@@ -473,19 +473,22 @@ domain/invitation/   entity/ dto/ repository/(mapper/) service/   공고 단위 
 ### client 구조 (제안)
 
 ```
-client/src/main/
-  viewmodel/   useMainPage.ts   화면 'dashboard' | 'recruit' | 'admin' (지금의 'home'을 바꿈)
-  view/        MainPage.tsx(탭 추가), DashboardPage.tsx(준비 중 안내)
-client/src/recruit/
-  model/       postingApi.ts(타입과 통신), board.ts(칸 나누기, 카드 문구, 공고 줄의 인원 수 문구)
-  viewmodel/   recruitStore.ts, useRecruitPage.ts
-  view/        RecruitPage, PostingList(공고 줄과 펼치기), PostingBoard(펼친 내용), PostingLink,
-               StageBoard, ApplicantCard, ClosedApplicants, ApplicantDetail
+client/src/
+  store/navigationStore.ts          화면 'dashboard' | 'recruit' | 'admin' (지금의 'home'을 바꿈)
+  layouts/                          MainLayout.tsx(탭 추가), hooks/useMainLayout.ts(머리글과 탭의 상태)
+  routes/MainRoutes.tsx             고른 메뉴로 화면을 정함
+  pages/dashboard/                  DashboardPage.tsx(준비 중 안내)
+  model/recruit/                    postingApi.ts(타입과 통신), board.ts(칸 나누기, 카드 문구, 공고 줄의 인원 수 문구)
+  store/recruit/                    recruitStore.ts
+  pages/recruit/                    RecruitPage.tsx, hooks/useRecruitPage.ts, components/PostingBoard.tsx(펼친 내용)
+    posting/components/             PostingList/PostingList.tsx(공고 줄과 펼치기), PostingLink.tsx
+    applicant/components/           ApplicantDetail/ApplicantDetail.tsx
+      BoardCards/components/        StageBoard.tsx, ApplicantCard.tsx, ClosedApplicants.tsx
 ```
 
 `PostingPicker`는 지운다. 공고 줄의 짧은 단계 이름은 서류, 면접요청, 면접완료, 평가, 오퍼, 입사다.
 
-칸 이름과 설명, 카드 문구는 `model/board.ts`의 순수 함수로 두어 화면 없이 테스트한다.
+칸 이름과 설명, 카드 문구는 `model/recruit/board.ts`의 순수 함수로 두어 화면 없이 테스트한다.
 
 ## 6. 완료 기준
 
@@ -592,6 +595,7 @@ feature 웹앱에서 직접 확인 (가짜 데이터)
 | 2026-12-27 | 상세 패널의 모양을 바꾸고 관리자의 지원자 응답에 `memo_updated_at` 추가. 서류 링크의 글자를 "이력서", "포트폴리오"로 바꿈. 바뀌는 곳에 `[상세 칸]` 표시. 작업 단계는 0007의 9~12단계 | 상세 칸 디자인 변경. [0007](0007_applicant-manage.md) (작업자 승인) |
 | 2026-12-27 | 카드 셋째 줄의 "대기: ..."를 모든 단계에서 뺌. 기다리는 사람은 칸 설명으로 보여줌. API는 그대로임. 9장 6번에 답을 적음 | PM의 예시 그림(2026-12-24)의 카드에 없고, 칸 설명이 이미 누구 차례인지 알려 줌 (작업자 승인) |
 | 2026-12-27 | 면접 차수 표시, 지원자의 `email`과 `updated_at`, 카드 옮기기의 설명을 구현된 동작에 맞춤. 자동 테스트로 확인한 완료 기준에 체크함. 동작은 바뀌지 않음 | 0007과 0008에서 바뀐 내용이 이 문서에 빠져 있었음 |
+| 2026-12-27 | client 파일 경로를 지금 폴더 구조에 맞춤. 동작은 바뀌지 않음 | client 폴더 구조 개편(`docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔") (사용자 승인) |
 
 ## 9. 확인 필요
 
@@ -703,9 +707,12 @@ Google Sheets의 셀 하나에는 50,000자까지만 들어간다.
 ```
 server  api/controller/admin/postingController.ts, api/dto/admin/postingDto.ts, api/route/admin/postingRoute.ts
         domain/posting/entity/postingBody.ts   본문 정리, 길이 확인, 값이 바뀌었는지 판단
-client  recruit/model/        postingApi.ts(본문 읽기·저장), postingBody.ts(srcdoc 만들기, 이미지 태그), copyText.ts
-        recruit/viewmodel/    usePostingEditor.ts, shareStore.ts(공유 버튼의 상태)
-        recruit/view/         PostingEditorDialog, PostingBody(불러온 상태 표시), PostingBodyFrame, ShareButton
+client  model/recruit/        postingApi.ts(본문 읽기·저장), postingBody.ts(srcdoc 만들기, 이미지 태그), copyText.ts
+        store/recruit/        shareStore.ts(공유 버튼의 상태)
+        pages/recruit/posting/components/
+          PostingEditorDialog/  PostingEditorDialog.tsx, hooks/usePostingEditor.ts
+          PostingBody/          PostingBody.tsx(불러온 상태 표시), components/PostingBodyFrame.tsx
+          PostingList/          components/ShareButton.tsx
 ```
 
 - `postingService`가 관리자 확인에 `accountService.findById`를 쓴다. `accountService`는 공고를 부르지 않으므로 서로 부르게 되지 않고, 로그인과 권한 코드는 바꾸지 않는다.

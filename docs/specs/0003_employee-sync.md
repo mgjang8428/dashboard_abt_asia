@@ -333,7 +333,7 @@ common/sheet/   rawSheetClient.ts(RAW 읽기 전용), sheetClient.ts에 일괄 �
 | `EmployeeService`, `AccountService`와 두 repository | 여러 행을 실제로 지우는 함수를 추가한다. 초기화에서만 쓴다 | 지금은 소프트 삭제만 있음 |
 | `InvitationService`, `InvitationRepository` | service에 `findAllForReset`, `deleteForReset`을, repository에 행 번호로 실제로 지우는 `deleteRows`를 추가한다. 초기화에서만 쓴다 | 지금은 소프트 삭제만 있음 |
 
-client는 `client/src/admin/`의 `model/`, `viewmodel/`, `view/`에 둔다.
+client의 화면과 훅은 `client/src/pages/admin/sync/`, store는 `client/src/store/admin/`, 타입과 통신은 `client/src/model/admin/`에 둔다.
 
 ### 다른 명세에 미치는 영향
 
@@ -640,3 +640,4 @@ RAW를 바꾸는 확인은 사용자가 직접 한다.
 | 2026-12-26 | 현황을 불러올 때 두 시트를 미리 비교함. RAW 직원 수를 동기화하면 정제 시트에 있게 될 수로 바꾸고, `raw.skipped_count`와 `pending`, `건너뜀` 표시를 추가함. 직원 수가 다를 때의 안내를 없애고 `pending`으로 동기화할 내용이 있는지 알림. 완료 기준 수정, 추가 | RAW 직원 수에 건너뛸 직원이 들어 있어 동기화를 마쳐도 정제 직원 수와 달랐음. 동기화되지 않은 내용이 있는지 관리자가 미리 알 수 있게 하기 위해 (사용자 요청) |
 | 2026-12-26 | 초기화할 때 면접관 초대도 실제로 지움(구현함, 배포 확인 전). `GET /admin/syncs/reset`과 응답의 `invitations`, 경고 창의 초대 건수, 직원 번호를 되돌릴 때 초대자 번호 피하기, 완료 기준, 12~14단계 추가 | 직원 번호를 다시 쓰므로, 남은 초대가 같은 번호를 받은 다른 사람에게 이어지는 것을 막기 위해 (사용자 승인) |
 | 2026-12-26 | 새 계정에 주는 일반의 권한 번호를 4에서 3으로 바꿈 | [fix 0002](../fixes/0002_renumber-general-role.md) (사용자 결정) |
+| 2026-12-27 | client 파일 경로를 지금 폴더 구조에 맞춤. 동작은 바뀌지 않음 | client 폴더 구조 개편(`docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔") (사용자 승인) |
