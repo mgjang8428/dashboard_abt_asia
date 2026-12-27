@@ -1,4 +1,3 @@
-import type { ApplicantProfile } from '../../../../../model/recruit/applicantApi.ts'
 import type { ApplicantStage } from '../../../../../model/recruit/postingApi.ts'
 import type { Detail, DetailItem } from '../../../hooks/boardDisplay.ts'
 import DeleteApplicant from './components/DeleteApplicant.tsx'
@@ -6,6 +5,7 @@ import DetailIcon from './components/DetailIcon.tsx'
 import EditApplicant from './components/EditApplicant.tsx'
 import MemoField from './components/MemoField.tsx'
 import MoveStage from './components/MoveStage.tsx'
+import { useApplicantDetail, type ApplicantEditing } from './hooks/useApplicantDetail.ts'
 
 function itemValue({ value, links }: DetailItem) {
   if (!links) return value || '없음'
@@ -28,15 +28,6 @@ function itemValue({ value, links }: DetailItem) {
   )
 }
 
-/** 지원자를 고치는 동작. */
-export interface ApplicantEditing {
-  onSave: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) => Promise<void>
-  onMemoChange: (applicantId: number, value: string) => void
-  onMemoCancel: (applicantId: number) => void
-  onMemoSave: (applicantId: number) => void
-  onDelete: (applicantId: number) => void
-}
-
 interface Props {
   detail: Detail
   /** 옮길 수 없는 사람에게는 없다. */
@@ -45,8 +36,7 @@ interface Props {
   editing?: ApplicantEditing
 }
 
-/** 고른 지원자의 상세 패널. 응답에 없는 값은 이름표도 보여주지 않는다. */
-function ApplicantDetail({ detail, onMove, editing }: Props) {
+function DetailPanel({ detail, onMove, editing }: Props) {
   const memo = editing && detail.memo
 
   return (
@@ -114,6 +104,14 @@ function ApplicantDetail({ detail, onMove, editing }: Props) {
       </div>
     </section>
   )
+}
+
+/** 고른 지원자의 상세 패널. 응답에 없는 값은 이름표도 보여주지 않는다. */
+function ApplicantDetail() {
+  const { detail, onMove, editing } = useApplicantDetail()
+  if (!detail) return null
+  // 다른 지원자를 고르면 열린 창 같은 하위 상태를 처음으로 돌린다
+  return <DetailPanel key={detail.applicant_id} detail={detail} onMove={onMove} editing={editing} />
 }
 
 export default ApplicantDetail

@@ -1,10 +1,9 @@
 import ConfirmDialog from '../../../../../components/ConfirmDialog.tsx'
-import type { InterviewerChip } from '../../../hooks/boardDisplay.ts'
 import { useInterviewers } from './hooks/useInterviewers.ts'
 
 /** 면접관 이름. 초대 번호가 있는 면접관(관리자에게만 온다)은 ✕로 취소한다. */
-function InterviewerChips({ chips }: { chips: InterviewerChip[] }) {
-  const { saving, error, asking, ask, dismiss, confirm } = useInterviewers()
+function InterviewerChips() {
+  const { chips, saving, error, asking, ask, dismiss, confirm } = useInterviewers()
 
   return (
     <>

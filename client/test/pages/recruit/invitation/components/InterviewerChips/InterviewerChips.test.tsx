@@ -1,15 +1,23 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Board } from '../../../../../../src/model/recruit/postingApi.ts'
 import InterviewerChips from '../../../../../../src/pages/recruit/invitation/components/InterviewerChips/InterviewerChips.tsx'
-import { toInterviewerChips } from '../../../../../../src/pages/recruit/hooks/boardDisplay.ts'
+
+// 서버 렌더링은 store의 처음 값만 읽으므로 store를 가짜로 바꾼다
+const recruit = vi.hoisted(() => ({ state: {} as object }))
+vi.mock('../../../../../../src/store/recruit/recruitStore.ts', () => ({
+  useRecruitStore: (selector: (state: object) => unknown) => selector(recruit.state),
+}))
 
 const board: Board = {
   posting: { posting_id: 'P-1', title: '공고', status: '진행', link: null },
   interviewers: ['면접관A'],
   applicants: [],
 }
-const render = (value: Board) => renderToStaticMarkup(<InterviewerChips chips={toInterviewerChips(value)} />)
+const render = (value: Board) => {
+  recruit.state = { board: value, savingInvitation: false, cancelError: null }
+  return renderToStaticMarkup(<InterviewerChips />)
+}
 
 describe('InterviewerChips', () => {
   it('초대 정보가 있는 관리자에게만 ✕와 읽기용 이름이 있다', () => {

@@ -1,16 +1,11 @@
-import type { NewApplicant } from '../../../../../model/recruit/applicantApi.ts'
 import { useDisclosure } from '../../../hooks/useDisclosure.ts'
 import ApplicantFormDialog from './components/ApplicantFormDialog.tsx'
-
-interface Props {
-  postingId: string
-  names: string[]
-  onSave: (applicant: NewApplicant) => Promise<void>
-}
+import { useRegisterApplicant } from './hooks/useRegisterApplicant.ts'
 
 /** 지원자 등록 버튼과 창. 보드를 다시 불러오면 함께 사라진다. */
-function RegisterApplicant({ postingId, names, onSave }: Props) {
+function RegisterApplicant({ postingId }: { postingId: string }) {
   const { isOpen, open, close } = useDisclosure()
+  const { names, onSave } = useRegisterApplicant()
 
   return (
     <>

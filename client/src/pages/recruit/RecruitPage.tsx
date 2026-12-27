@@ -3,40 +3,7 @@ import PostingBoard from './components/PostingBoard.tsx'
 import PostingList from './posting/components/PostingList/PostingList.tsx'
 
 function RecruitPage() {
-  const {
-    listState,
-    listError,
-    postings,
-    canViewAny,
-    expandedId,
-    expanded,
-    canRegister,
-    addApplicant,
-    bodyOpen,
-    bodyState,
-    bodyError,
-    bodySrcDoc,
-    retryBody,
-    toggleBody,
-    boardState,
-    boardError,
-    board,
-    interviewerChips,
-    canInvite,
-    columns,
-    closed,
-    names,
-    selectedId,
-    detail,
-    canMove,
-    moveError,
-    moveApplicant,
-    editing,
-    refresh,
-    retryBoard,
-    togglePosting,
-    toggleApplicant,
-  } = useRecruitPage()
+  const { listState, listError, postings, expandedId, expanded, refresh, togglePosting } = useRecruitPage()
 
   return (
     <>
@@ -72,34 +39,7 @@ function RecruitPage() {
       {listState === 'ready' && postings.length > 0 && (
         <PostingList postings={postings} expandedId={expandedId} onToggle={togglePosting}>
           {expanded && (
-            <PostingBoard
-              posting={expanded}
-              canViewAny={canViewAny}
-              canRegister={canRegister}
-              onAddApplicant={addApplicant}
-              bodyOpen={bodyOpen}
-              bodyState={bodyState}
-              bodyError={bodyError}
-              bodySrcDoc={bodySrcDoc}
-              onRetryBody={retryBody}
-              onToggleBody={toggleBody}
-              boardState={boardState}
-              boardError={boardError}
-              board={board}
-              interviewerChips={interviewerChips}
-              canInvite={canInvite}
-              columns={columns}
-              closed={closed}
-              names={names}
-              selectedId={selectedId}
-              detail={detail}
-              canMove={canMove}
-              moveError={moveError}
-              onMove={moveApplicant}
-              editing={editing}
-              onRetry={retryBoard}
-              onToggle={toggleApplicant}
-            />
+            <PostingBoard posting={expanded} />
           )}
         </PostingList>
       )}

@@ -1,118 +1,28 @@
 import { create } from 'zustand'
-import { ApiError } from '../../api/apiError.ts'
 import { useAuthStore } from '../auth/authStore.ts'
-import type { ApplicantProfile, NewApplicant } from '../../model/recruit/applicantApi.ts'
-import { withoutCounts, type Moves } from '../../model/recruit/board.ts'
-import { cancelInvitation, createInvitation, type InterviewerList } from '../../model/recruit/invitationApi.ts'
-import {
-  getBoard,
-  getPostingBody,
-  getPostings,
-  type ApplicantStage,
-  type Board,
-  type PostingListItem,
-} from '../../model/recruit/postingApi.ts'
-import { createApplicantActions } from './applicantActions.ts'
-import { reason } from './errorReason.ts'
+import { createApplicantActions, type ApplicantSlice } from './applicantActions.ts'
+import { createBoardActions, emptyBoard, type BoardSlice } from './boardActions.ts'
+import { createInvitationActions, type InvitationSlice } from './invitationActions.ts'
+import { createPostingActions, emptyBody, type PostingSlice } from './postingActions.ts'
 
-export interface RecruitState {
-  listState: 'loading' | 'error' | 'ready'
-  listError: string | null
-  postings: PostingListItem[]
-  /** 펼친 공고. 화면을 떠나도 남기고, 로그아웃하면 지운다. */
-  expandedId: string | null
-  /** 직접 모두 접었는지. 화면을 떠나도 남기고, 로그아웃하면 지운다. */
-  collapsedAll: boolean
-  /** idle: 부르지 않음, forbidden: 볼 권한이 없음 */
-  boardState: 'idle' | 'loading' | 'error' | 'forbidden' | 'ready'
-  boardError: string | null
-  board: Board | null
-  /** 상세 패널에 보여줄 지원자. */
-  selectedId: number | null
-  /** 지원자를 볼 수 있는 공고에서 공고 내용을 열었는지. 볼 수 없는 공고는 펼치면 바로 보인다. */
-  bodyOpen: boolean
-  bodyState: 'idle' | 'loading' | 'error' | 'ready'
-  bodyError: string | null
-  bodyHtml: string | null
-  /** 화면을 열 때 공고 목록과 펼친 공고의 내용을 불러온다. 새로고침에도 쓴다. */
-  open: () => Promise<void>
-  /** 펼친 공고의 보드를 불러온다. 볼 수 없는 공고면 부르지 않는다. */
-  loadBoard: () => Promise<void>
-  /** 펼친 공고의 본문을 불러온다. 보여주지 않을 때는 부르지 않는다. */
-  loadBody: () => Promise<void>
-  /** 공고 내용을 열고 닫는다. */
-  toggleBody: () => Promise<void>
-  /** 공고를 펼치고 먼저 것은 접는다. 펼친 공고를 다시 고르면 접는다. */
-  togglePosting: (postingId: string) => Promise<void>
-  /** 같은 카드를 다시 고르면 닫는다. */
-  toggleApplicant: (applicantId: number) => void
-  /** 지원자를 등록하고 보드와 공고 줄의 수를 고친다. 실패하면 에러를 던진다. */
-  addApplicant: (applicant: NewApplicant) => Promise<void>
-  /** 저장 중인 이동. 보드는 확정된 값을 두고 이것을 겹쳐 보여준다. */
-  pendingMoves: Moves
-  /** 옮기지 못한 이유. 보드를 다시 불러오면 지운다. */
-  moveError: string | null
-  /** 지원자를 옮긴다. 바로 옮겨 보이고, 실패하면 되돌린다. 저장 중인 지원자는 옮기지 않는다. */
-  moveApplicant: (applicantId: number, stage: ApplicantStage) => Promise<void>
-  /** 정보나 메모를 저장 중인 지원자 번호. 저장 중인 지원자는 옮기기를 포함해 다시 저장할 수 없다. */
-  savingIds: number[]
-  /** 지원자 번호마다 저장하지 않은 메모. 보드를 다시 불러오면 지운다. */
-  memoDrafts: Record<number, string>
-  /** 지원자 번호마다 메모를 저장하지 못한 이유. */
-  memoErrors: Record<number, string>
-  /** 지원자 정보를 고친다. 실패하면 에러를 던진다. */
-  editApplicant: (applicantId: number, updatedAt: string, changes: Partial<ApplicantProfile>) => Promise<void>
-  changeMemo: (applicantId: number, value: string) => void
-  /** 저장하지 않은 메모와 이유를 버린다. 저장 중이면 그대로 둔다. */
-  cancelMemo: (applicantId: number) => void
-  /** 적은 메모를 저장한다. 실패하면 적은 값을 두고 이유를 보여준다. */
-  saveMemo: (applicantId: number) => Promise<void>
-  /** 지원자 번호마다 삭제하지 못한 이유. 보드를 다시 불러오면 지운다. */
-  deleteErrors: Record<number, string>
-  /** 지원자를 삭제하고 보드와 공고 줄의 수를 고친다. 실패하면 카드를 두고 이유를 보여준다. */
-  removeApplicant: (applicantId: number) => Promise<void>
-  /** 초대나 취소를 저장하는 중. 그동안 다시 초대하거나 취소할 수 없다. */
-  savingInvitation: boolean
-  /** 초대를 취소하지 못한 이유. 보드를 다시 불러오면 지운다. */
-  cancelError: string | null
-  /** 면접관을 초대하고 면접관만 바꾼다. 저장 중이라 보내지 않았으면 false, 실패하면 에러를 던진다. */
-  inviteInterviewer: (postingId: string, employeeId: number) => Promise<boolean>
-  /** 펼친 공고의 초대를 취소하고 면접관만 바꾼다. */
-  cancelInterviewer: (invitationId: number) => Promise<void>
+export interface RecruitState extends PostingSlice, BoardSlice, InvitationSlice, ApplicantSlice {
   /** 화면을 떠날 때 받아 둔 공고 목록과 지원자 정보를 지운다. 펼친 상태는 남긴다. */
   leave: () => void
   /** 펼친 상태까지 지운다. */
   reset: () => void
 }
 
-const emptyBoard = {
-  boardState: 'idle',
-  boardError: null,
-  board: null,
-  selectedId: null,
-  moveError: null,
-  cancelError: null,
-  memoDrafts: {} as Record<number, string>,
-  memoErrors: {} as Record<number, string>,
-  deleteErrors: {} as Record<number, string>,
-} as const
-const emptyBody = { bodyState: 'idle', bodyError: null, bodyHtml: null } as const
+/** 늦게 온 이전 응답을 버리려고 요청마다 매기는 가장 최근의 번호. */
+export interface Requests {
+  list: number
+  board: number
+  body: number
+}
 
 /** 채용 공고 화면의 상태와 동작. 화면을 떠나도 펼친 상태를 유지하려고 하나만 둔다. */
 export const useRecruitStore = create<RecruitState>()((set, get) => {
-  // 늦게 온 이전 응답을 버리려고 요청마다 번호를 매긴다
-  let listRequest = 0
-  let boardRequest = 0
-  let bodyRequest = 0
-
-  /** 초대나 취소의 결과를 그 공고의 보드에 넣는다. 보드는 다시 부르지 않는다. */
-  function showInterviewers(postingId: string, { interviewers, invitations }: InterviewerList) {
-    const { board, boardState, expandedId } = get()
-    if (expandedId !== postingId) return
-    if (board?.invitations) set({ board: { ...board, interviewers, invitations } })
-    // 저장하기 전에 읽기 시작한 보드는 옛 값일 수 있어 다시 읽는다
-    else if (boardState === 'loading') void get().loadBoard()
-  }
+  // 영역별 동작이 함께 쓰므로 객체 하나를 넘긴다
+  const requests: Requests = { list: 0, board: 0, body: 0 }
 
   return {
     listState: 'loading',
@@ -127,119 +37,15 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     ...emptyBoard,
     ...emptyBody,
 
-    async open() {
-      const request = ++listRequest
-      boardRequest++
-      bodyRequest++
-      set({ listState: 'loading', listError: null, postings: [], ...emptyBoard, ...emptyBody })
-      try {
-        const postings = await getPostings()
-        if (request !== listRequest) return
-        const { expandedId, collapsedAll } = get()
-        const first = postings.find((posting) => posting.can_view_applicants)
-        // 처음에는 볼 수 있는 맨 위 공고를 펼치고, 없으면 모두 접어 둔다
-        const opened = collapsedAll ? undefined : (postings.find((posting) => posting.posting_id === expandedId) ?? first)
-        const openedId = opened?.posting_id ?? null
-        set({ listState: 'ready', postings, expandedId: openedId, ...(openedId !== expandedId && { bodyOpen: false }) })
-      } catch (error) {
-        if (request !== listRequest) return
-        console.error(error)
-        set({ listState: 'error', listError: reason(error, '공고를 불러오지 못했습니다') })
-        return
-      }
-      await Promise.all([get().loadBoard(), get().loadBody()])
-    },
-
-    async loadBoard() {
-      const { postings, expandedId } = get()
-      const request = ++boardRequest
-      set(emptyBoard)
-      const posting = postings.find((item) => item.posting_id === expandedId)
-      if (!posting?.can_view_applicants) return
-      set({ boardState: 'loading' })
-      try {
-        const board = await getBoard(posting.posting_id)
-        if (request !== boardRequest) return
-        set({ boardState: 'ready', board })
-      } catch (error) {
-        if (request !== boardRequest) return
-        console.error(error)
-        const forbidden = error instanceof ApiError && error.status === 403
-        set({
-          boardState: forbidden ? 'forbidden' : 'error',
-          boardError: reason(error, '지원자를 불러오지 못했습니다'),
-          ...(forbidden && { postings: withoutCounts(get().postings, posting.posting_id) }),
-        })
-      }
-    },
-
-    async loadBody() {
-      const { postings, expandedId, bodyOpen } = get()
-      const request = ++bodyRequest
-      set(emptyBody)
-      const posting = postings.find((item) => item.posting_id === expandedId)
-      if (!posting || (posting.can_view_applicants && !bodyOpen)) return
-      set({ bodyState: 'loading' })
-      try {
-        const bodyHtml = await getPostingBody(posting.posting_id)
-        if (request !== bodyRequest) return
-        set({ bodyState: 'ready', bodyHtml })
-      } catch (error) {
-        if (request !== bodyRequest) return
-        console.error(error)
-        set({ bodyState: 'error', bodyError: reason(error, '공고 내용을 불러오지 못했습니다') })
-      }
-    },
-
-    async toggleBody() {
-      set({ bodyOpen: !get().bodyOpen })
-      await get().loadBody()
-    },
-
-    async togglePosting(postingId) {
-      const collapse = postingId === get().expandedId
-      set({ expandedId: collapse ? null : postingId, collapsedAll: collapse, bodyOpen: false })
-      await Promise.all([get().loadBoard(), get().loadBody()])
-    },
-
-    toggleApplicant(applicantId) {
-      set({ selectedId: get().selectedId === applicantId ? null : applicantId })
-    },
-
-    ...createApplicantActions(set, get, { list: () => listRequest, board: () => boardRequest }),
-
-    async inviteInterviewer(postingId, employeeId) {
-      if (get().savingInvitation) return false
-      set({ savingInvitation: true, cancelError: null })
-      try {
-        showInterviewers(postingId, await createInvitation(postingId, employeeId))
-        return true
-      } finally {
-        set({ savingInvitation: false })
-      }
-    },
-
-    async cancelInterviewer(invitationId) {
-      const { expandedId: postingId, savingInvitation } = get()
-      if (!postingId || savingInvitation) return
-      const list = listRequest
-      set({ savingInvitation: true, cancelError: null })
-      try {
-        showInterviewers(postingId, await cancelInvitation(invitationId))
-      } catch (error) {
-        console.error(error)
-        if (list === listRequest && get().expandedId === postingId) {
-          set({ cancelError: reason(error, '초대를 취소하지 못했습니다. 다시 시도해 주세요') })
-        }
-      } finally {
-        set({ savingInvitation: false })
-      }
-    },
+    ...createPostingActions(set, get, requests),
+    ...createBoardActions(set, get, requests),
+    ...createApplicantActions(set, get, requests),
+    ...createInvitationActions(set, get, requests),
 
     leave() {
-      listRequest++
-      boardRequest++
-      bodyRequest++
+      requests.list++
+      requests.board++
+      requests.body++
       set({ listState: 'loading', listError: null, postings: [], bodyOpen: false, ...emptyBoard, ...emptyBody })
     },
 

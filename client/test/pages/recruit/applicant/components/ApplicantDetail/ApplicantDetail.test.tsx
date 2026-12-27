@@ -1,10 +1,20 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Applicant } from '../../../../../../src/model/recruit/postingApi.ts'
 import ApplicantDetail from '../../../../../../src/pages/recruit/applicant/components/ApplicantDetail/ApplicantDetail.tsx'
 import ApplicantEditDialog from '../../../../../../src/pages/recruit/applicant/components/ApplicantDetail/components/ApplicantEditDialog.tsx'
 import StagePopup from '../../../../../../src/pages/recruit/applicant/components/ApplicantDetail/components/StagePopup.tsx'
-import { toDetail } from '../../../../../../src/pages/recruit/hooks/boardDisplay.ts'
+import type { RecruitState } from '../../../../../../src/store/recruit/recruitStore.ts'
+
+// 서버 렌더링은 store의 처음 값만 읽으므로 store를 가짜로 바꾼다
+const auth = vi.hoisted(() => ({ me: { is_admin: false } }))
+const recruit = vi.hoisted(() => ({ state: {} as object }))
+vi.mock('../../../../../../src/store/auth/authStore.ts', () => ({
+  useAuthStore: (selector: (state: typeof auth) => unknown) => selector(auth),
+}))
+vi.mock('../../../../../../src/store/recruit/recruitStore.ts', () => ({
+  useRecruitStore: (selector: (state: object) => unknown) => selector(recruit.state),
+}))
 
 const applicant: Applicant = {
   applicant_id: 1,
@@ -17,17 +27,53 @@ const applicant: Applicant = {
   resume_link: 'https://example.com/resume',
 }
 
-const editing = {
-  onSave: async () => {},
-  onMemoChange: () => {},
-  onMemoCancel: () => {},
-  onMemoSave: () => {},
-  onDelete: () => {},
+interface Options {
+  /** 관리자만 옮기고 고칠 수 있다. */
+  admin?: boolean
+  saving?: boolean
+  memoDraft?: string
+  memoError?: string
+  deleteError?: string
+}
+
+/** 그 지원자를 고른 상태로 만든다. */
+function select(source: Applicant, { admin = false, saving, memoDraft, memoError, deleteError }: Options = {}) {
+  const state: Partial<RecruitState> = {
+    board: { posting: { posting_id: 'A', title: '공고', status: '진행', link: null }, interviewers: [], applicants: [source] },
+    selectedId: source.applicant_id,
+    pendingMoves: {},
+    savingIds: saving ? [source.applicant_id] : [],
+    memoDrafts: memoDraft === undefined ? {} : { [source.applicant_id]: memoDraft },
+    memoErrors: memoError === undefined ? {} : { [source.applicant_id]: memoError },
+    deleteErrors: deleteError === undefined ? {} : { [source.applicant_id]: deleteError },
+  }
+  auth.me = { is_admin: admin }
+  recruit.state = state
+}
+
+const render = (source: Applicant, options?: Options) => {
+  select(source, options)
+  return renderToStaticMarkup(<ApplicantDetail />)
 }
 
 describe('ApplicantDetail', () => {
+  it('지원자마다 key가 달라 다른 지원자를 고르면 하위 상태가 처음으로 돌아간다', () => {
+    const keys: (string | null | undefined)[] = []
+    function Probe() {
+      keys.push(ApplicantDetail()?.key)
+      return null
+    }
+
+    for (const applicant_id of [1, 2]) {
+      select({ ...applicant, applicant_id })
+      renderToStaticMarkup(<Probe />)
+    }
+
+    expect(keys).toEqual(['1', '2'])
+  })
+
   it('응답에 없는 값은 이름표도 만들지 않는다', () => {
-    const html = renderToStaticMarkup(<ApplicantDetail detail={toDetail(applicant)} />)
+    const html = render(applicant)
 
     expect(html).not.toContain('일째')
     expect(html).not.toContain('희망 연봉')
@@ -36,21 +82,19 @@ describe('ApplicantDetail', () => {
   })
 
   it('관리자에게 온 이메일을 보여주고, 희망 연봉은 만원으로 보여준다', () => {
-    const html = renderToStaticMarkup(
-      <ApplicantDetail detail={toDetail({ ...applicant, email: 'a@example.com', desired_salary: '4500' })} />,
-    )
+    const html = render({ ...applicant, email: 'a@example.com', desired_salary: '4500' })
 
     expect(html).toMatch(/이메일<\/dt><dd[^>]*>a@example.com<\/dd>/)
     expect(html).toMatch(/희망 연봉<\/dt><dd[^>]*>4,500만원<\/dd>/)
   })
 
   it('옮길 수 있는 사람에게만 단계 칩이 버튼이다', () => {
-    const viewer = renderToStaticMarkup(<ApplicantDetail detail={toDetail(applicant)} />)
+    const viewer = render(applicant)
 
     expect(viewer).toContain('오퍼레터</span>')
     expect(viewer).not.toContain('<button')
 
-    const html = renderToStaticMarkup(<ApplicantDetail detail={toDetail(applicant)} onMove={() => {}} />)
+    const html = render(applicant, { admin: true })
 
     expect(html).toMatch(/<button type="button" aria-expanded="false" aria-haspopup="dialog"[^>]*>오퍼레터 /)
     expect(html).not.toContain('type="radio"')
@@ -70,46 +114,41 @@ describe('ApplicantDetail', () => {
   })
 
   it('며칠째 칩은 오래 멈췄을 때만 주황이고, 값이 응답에 없으면 없다', () => {
-    const render = (changes: Partial<Applicant>) =>
-      renderToStaticMarkup(<ApplicantDetail detail={toDetail({ ...applicant, ...changes })} />)
+    const changed = (changes: Partial<Applicant>) => render({ ...applicant, ...changes })
 
-    expect(render({ days_in_stage: 4, is_overdue: true })).toMatch(/bg-orange-100[^>]*>4일째</)
-    expect(render({ days_in_stage: 4, is_overdue: false })).toMatch(/bg-gray-100[^>]*>4일째</)
-    expect(render({ days_in_stage: null, is_overdue: false })).toMatch(/bg-gray-100[^>]*>날짜 없음</)
-    expect(render({})).not.toContain('일째')
+    expect(changed({ days_in_stage: 4, is_overdue: true })).toMatch(/bg-orange-100[^>]*>4일째</)
+    expect(changed({ days_in_stage: 4, is_overdue: false })).toMatch(/bg-gray-100[^>]*>4일째</)
+    expect(changed({ days_in_stage: null, is_overdue: false })).toMatch(/bg-gray-100[^>]*>날짜 없음</)
+    expect(changed({})).not.toContain('일째')
   })
 
   it('차수는 면접요청과 면접완료에서만 보여준다', () => {
-    const render = (stage: Applicant['stage']) =>
-      renderToStaticMarkup(<ApplicantDetail detail={toDetail({ ...applicant, stage })} />)
+    const staged = (stage: Applicant['stage']) => render({ ...applicant, stage })
 
-    expect(render('INTERVIEW_DONE')).toContain('1차')
-    expect(render('EVALUATION')).not.toContain('1차')
+    expect(staged('INTERVIEW_DONE')).toContain('1차')
+    expect(staged('EVALUATION')).not.toContain('1차')
   })
 
   it('값이 비어 있으면 "없음"으로, 글은 일반 텍스트로 보여준다', () => {
-    const html = renderToStaticMarkup(<ApplicantDetail detail={toDetail({ ...applicant, desired_salary: '' })} />)
+    const html = render({ ...applicant, desired_salary: '' })
 
     expect(html).toMatch(/희망 연봉<\/dt><dd[^>]*>없음<\/dd>/)
     expect(html).toContain('&lt;b&gt;경력&lt;/b&gt;')
   })
 
   it('서류는 "이력서"와 "포트폴리오"를 새 탭 링크로 보여준다', () => {
-    const html = renderToStaticMarkup(
-      <ApplicantDetail detail={toDetail({ ...applicant, portfolio_link: 'https://example.com/portfolio' })} />,
-    )
+    const html = render({ ...applicant, portfolio_link: 'https://example.com/portfolio' })
 
     expect(html).toMatch(/href="https:\/\/example\.com\/resume" target="_blank" rel="noopener noreferrer"[^>]*>.*?이력서<\/a>/)
     expect(html).toMatch(/href="https:\/\/example\.com\/portfolio" target="_blank"[^>]*>.*?포트폴리오<\/a>/)
   })
 
   it('열 수 있는 서류만 보여주고, 하나도 없으면 "없음"이다', () => {
-    const render = (changes: Partial<Applicant>) =>
-      renderToStaticMarkup(<ApplicantDetail detail={toDetail({ ...applicant, ...changes })} />)
+    const changed = (changes: Partial<Applicant>) => render({ ...applicant, ...changes })
 
-    expect(render({})).not.toContain('포트폴리오')
+    expect(changed({})).not.toContain('포트폴리오')
     for (const resume_link of [null, '', undefined]) {
-      const html = render({ resume_link, portfolio_link: null })
+      const html = changed({ resume_link, portfolio_link: null })
 
       expect(html).toMatch(/서류<\/dt><dd[^>]*>없음<\/dd>/)
       expect(html).not.toContain('<a ')
@@ -117,14 +156,14 @@ describe('ApplicantDetail', () => {
   })
 
   it('고칠 수 있는 사람에게만 정보 수정, 삭제, 글로 된 메모를 보여준다', () => {
-    const detail = toDetail({ ...applicant, memo: '한 줄 메모', memo_updated_at: '2026-12-23T15:30:00Z' })
-    const viewer = renderToStaticMarkup(<ApplicantDetail detail={detail} />)
+    const source = { ...applicant, memo: '한 줄 메모', memo_updated_at: '2026-12-23T15:30:00Z' }
+    const viewer = render(source)
 
     for (const text of ['정보 수정', '메모', '<input', '삭제', '<button']) {
       expect(viewer).not.toContain(text)
     }
 
-    const html = renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)
+    const html = render(source, { admin: true })
 
     expect(html).toContain('정보 수정</button>')
     expect(html).toContain('삭제</button>')
@@ -135,8 +174,7 @@ describe('ApplicantDetail', () => {
   })
 
   it('메모가 없으면 "메모가 없습니다"이고 날짜를 보여주지 않는다', () => {
-    const detail = toDetail({ ...applicant, memo: '', memo_updated_at: '2026-12-24T10:00:00+09:00' })
-    const html = renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)
+    const html = render({ ...applicant, memo: '', memo_updated_at: '2026-12-24T10:00:00+09:00' }, { admin: true })
 
     expect(html).toContain('메모가 없습니다')
     expect(html).not.toContain('12/24')
@@ -144,16 +182,15 @@ describe('ApplicantDetail', () => {
 
   it('저장하는 동안에는 단계 칩, 정보 수정, 삭제, 메모를 모두 막는다', () => {
     for (const memoDraft of [undefined, '새 메모']) {
-      const detail = toDetail({ ...applicant, memo: '' }, { saving: true, memoDraft })
-      const html = renderToStaticMarkup(<ApplicantDetail detail={detail} onMove={() => {}} editing={editing} />)
+      const html = render({ ...applicant, memo: '' }, { admin: true, saving: true, memoDraft })
 
       expect(html.match(/<(button|input)[^>]*>/g)!.every((tag) => tag.includes('disabled=""'))).toBe(true)
     }
   })
 
   it('메모를 저장하지 못하면 적은 값과 이유를 보여준다', () => {
-    const detail = toDetail({ ...applicant, memo: '' }, { memoDraft: '새 메모', memoError: '다른 사람이 먼저 바꿨습니다' })
-    const html = renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)
+    const options = { admin: true, memoDraft: '새 메모', memoError: '다른 사람이 먼저 바꿨습니다' }
+    const html = render({ ...applicant, memo: '' }, options)
 
     expect(html).toMatch(/<input[^>]*maxLength="200"[^>]*value="새 메모"/)
     expect(html).toContain('다른 사람이 먼저 바꿨습니다')
@@ -164,7 +201,7 @@ describe('ApplicantDetail', () => {
   it('정보 수정 창은 지금 값을 채우고, 메모 칸이 없으며, 읽을 수 없는 칸을 알린다', () => {
     const source = { ...applicant, applied_on: '12월 1일', resume_link: null, portfolio_link: 'https://example.com/p' }
     const html = renderToStaticMarkup(
-      <ApplicantEditDialog applicant={source} onSave={editing.onSave} onClose={() => {}} />,
+      <ApplicantEditDialog applicant={source} onSave={async () => {}} onClose={() => {}} />,
     )
 
     expect(html).toContain('value="지원자A"')
@@ -175,8 +212,6 @@ describe('ApplicantDetail', () => {
   })
 
   it('삭제하지 못한 이유를 보여준다', () => {
-    const detail = toDetail(applicant, { deleteError: '지원자가 없습니다' })
-
-    expect(renderToStaticMarkup(<ApplicantDetail detail={detail} editing={editing} />)).toContain('지원자가 없습니다')
+    expect(render(applicant, { admin: true, deleteError: '지원자가 없습니다' })).toContain('지원자가 없습니다')
   })
 })
