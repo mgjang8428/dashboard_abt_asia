@@ -10,11 +10,13 @@ interface Props<K extends string> {
   children: ReactNode
 }
 
-/** 관리 화면의 틀. 위쪽 관리 메뉴 아래에 내용을 둔다. */
+/** 관리 화면의 틀. 관리 메뉴는 고정된 머리글과 탭 바로 아래에 고정하고, 그 아래에 내용을 둔다. */
 function AdminLayout<K extends string>({ menus, selected, onSelect, children }: Props<K>) {
   return (
     <>
-      <MenuTabs label="관리 메뉴" menus={menus} selected={selected} onSelect={onSelect} color="gray" />
+      <div className="sticky top-(--top-height) z-20">
+        <MenuTabs label="관리 메뉴" menus={menus} selected={selected} onSelect={onSelect} color="gray" />
+      </div>
       <Content>{children}</Content>
     </>
   )

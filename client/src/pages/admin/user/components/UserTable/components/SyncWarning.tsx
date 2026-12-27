@@ -65,7 +65,7 @@ function SyncWarning({ reason }: { reason: string }) {
         <span
           ref={tooltipRef}
           aria-hidden="true"
-          className="fixed top-0 left-0 z-10 w-max max-w-[min(18rem,calc(100vw-1rem))] rounded-md bg-gray-900 px-3 py-2 text-xs font-normal break-words whitespace-normal text-white shadow-lg"
+          className="fixed top-0 left-0 z-30 w-max max-w-[min(18rem,calc(100vw-1rem))] rounded-md bg-gray-900 px-3 py-2 text-xs font-normal break-words whitespace-normal text-white shadow-lg"
         >
           {reason}
         </span>
