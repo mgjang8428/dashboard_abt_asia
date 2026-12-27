@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { ApiError } from '../../api/apiError.ts'
-import { clearSession, getAuthUrl, getMe, hasSession, login, logout, onSessionEnd, type Me } from '../model/authApi.ts'
-import { createLoginState, takeLoginRedirect } from '../model/loginRedirect.ts'
+import { clearSession, getAuthUrl, getMe, hasSession, login, logout, onSessionEnd, type Me } from '../../model/auth/authApi.ts'
+import { createLoginState, takeLoginRedirect } from '../../model/auth/loginRedirect.ts'
 
 const EXPIRED_MESSAGE = '다시 로그인해 주세요'
 

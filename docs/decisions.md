@@ -16,6 +16,31 @@
 
 ---
 
+### 2026-12-27 client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔
+
+- 상태: 결정 (`refact/jmg/client-structure`에서 단계별로 옮기는 중. `recruit`는 `kjw`와 맞춘 뒤 옮긴다)
+- 결정: `client/src/`를 아래처럼 나눈다. MVVM과 의존 방향은 그대로다.
+
+```
+client/src/
+  main.tsx
+  App.tsx       <AppRoutes /> 하나만 그린다
+  routes/       로그인 상태와 고른 메뉴로 화면을 정한다
+  layouts/      MainLayout, AdminLayout, AuthLayout
+  components/   두 도메인 이상이 쓰는 컴포넌트
+  pages/        화면. <도메인>/<화면>/
+  store/        Zustand store. 공통은 바로 아래, 나머지는 <도메인>/
+  model/        타입, 서버 통신, 계산 함수. 공통은 바로 아래, 나머지는 <도메인>/
+  api/          google.script.run 호출, 토큰
+```
+
+    - View는 컴포넌트, ViewModel은 `useXxx` 훅과 store, Model은 `model/`이다. 훅은 쓰는 화면 폴더에 함께 둔다.
+    - 컴포넌트는 한 화면에서만 쓰면 그 화면 폴더에, 한 도메인의 여러 화면이 쓰면 그 도메인 폴더 바로 아래에, 두 도메인 이상이 쓰면 `components/`에 둔다. 처음에는 화면 폴더에 두고, 다른 곳에서도 쓰게 되면 옮긴다.
+    - `components/`는 store와 `model/`을 쓰지 않고 props로만 값을 받는다.
+    - 화면은 라우터 라이브러리 없이 상태(`store/navigationStore.ts`)로 바꾼다.
+- 이유: 사용자 결정. `recruit/`와 `admin/` 폴더 하나에 여러 화면의 파일이 섞여 있고, 함께 쓰는 컴포넌트를 둘 곳이 없어 `recruit`가 `admin`의 것을 가져다 쓰고 있었다. 라우터를 쓰지 않는 것은 화면이 적고, GAS 웹앱이 iframe 안에서 돌아가 주소로 화면을 나누는 장점이 적기 때문이다.
+- 대안: 기능 폴더를 그대로 두고 그 안을 한 번 더 나누기(`recruit/posting/view/` 등). `layouts/`, `components/`를 `pages/` 안에 두기.
+
 ### 2026-12-26 이력서 PDF는 희망 연봉과 같은 사람에게만 보냄
 
 - 상태: 결정 (세부 사항은 `docs/fixes/0003_resume-pdf-access.md`)
@@ -132,7 +157,7 @@
 
 ### 2026-12-24 관리자용 화면과 API는 admin에 모음
 
-- 상태: 결정
+- 상태: 결정 (client의 위치는 2026-12-27 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔"에서 `pages/admin/`, `store/admin/`, `model/admin/`으로 바뀜)
 - 결정: 관리자용 API의 controller, dto, route는 `server/src/api/` 아래 각 폴더의 `admin/`에, 화면은 `client/src/admin/`에 둔다. 주소는 `/admin/`으로 시작하고 관리자만 부를 수 있다. 직원 수동 동기화도 여기에 둔다. 업무 규칙은 다루는 데이터의 도메인(`account`, `sync` 등)에 두고 `domain/admin`은 만들지 않는다.
 - 이유: 관리자 기능을 한곳에서 찾고 주소로 한 번에 막을 수 있다. 규칙을 도메인에 두면 자동 동기화처럼 관리자를 거치지 않는 실행에서도 같은 로직을 쓴다.
 
@@ -348,7 +373,7 @@
 
 ### 2026-12-22 폴더 구조는 개발하면서 정함
 
-- 상태: 변경됨 (server는 "server 폴더는 도메인별로 나눔"에서 결정, client는 보류)
+- 상태: 변경됨 (server는 "server 폴더는 도메인별로 나눔"에서 결정, client는 2026-12-27 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔"에서 결정)
 - 결정: DDD, server의 controller-service-repository, client의 MVVM은 따르되, 구체적인 폴더 구조와 파일 이름 규칙은 아직 정하지 않는다.
 - 이유: 실제 기능을 만들어 보면서 맞는 구조를 정하기 위해서.
 

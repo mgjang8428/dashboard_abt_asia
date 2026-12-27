@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
-import { MENUS, type MenuKey } from '../../main/model/menu.ts'
+import { MENUS, type MenuKey } from '../../model/menu.ts'
 import type { RoleMenuAccess } from '../model/menuAccessApi.ts'
 import { createMenuAccessStore } from './menuAccessStore.ts'
 

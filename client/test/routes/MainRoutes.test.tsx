@@ -1,31 +1,42 @@
 import { useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Me } from '../../../src/auth/model/authApi.ts'
-import MainPage from '../../../src/main/view/MainPage.tsx'
-import { useMainPage } from '../../../src/main/viewmodel/useMainPage.ts'
+import type { StateCreator } from 'zustand'
+import { useMainLayout } from '../../src/layouts/useMainLayout.ts'
+import type { Me } from '../../src/model/auth/authApi.ts'
+import MainRoutes from '../../src/routes/MainRoutes.tsx'
+import { useNavigationStore } from '../../src/store/navigationStore.ts'
 
-// 서버 렌더링은 store의 처음 값만 읽으므로 store를 가짜로 바꾼다
+// 서버 렌더링은 store의 처음 값만 읽으므로, 로그인 store는 가짜로 바꾸고 다른 store는 지금 값을 읽게 한다
 const auth = vi.hoisted(() => ({ me: null as unknown, logout: () => {} }))
-vi.mock('../../../src/auth/viewmodel/authStore.ts', () => ({
-  useAuthStore: (selector: (state: typeof auth) => unknown) => selector(auth),
+vi.mock('../../src/store/auth/authStore.ts', () => ({
+  useAuthStore: Object.assign((selector: (state: typeof auth) => unknown) => selector(auth), { subscribe: () => () => {} }),
 }))
+vi.mock('zustand', async () => {
+  const { createStore } = await import('zustand/vanilla')
+  return {
+    create: () => <T,>(initializer: StateCreator<T>) => {
+      const store = createStore<T>()(initializer)
+      return Object.assign((selector: (state: T) => unknown) => selector(store.getState()), store)
+    },
+  }
+})
 // 공고 API는 채용 공고 화면만 부른다. 그 화면이 열리는지로 확인한다
-vi.mock('../../../src/recruit/view/RecruitPage.tsx', () => ({ default: () => <p>공고 화면</p> }))
-vi.mock('../../../src/admin/view/AdminPage.tsx', () => ({ default: () => <p>관리 화면</p> }))
+vi.mock('../../src/recruit/view/RecruitPage.tsx', () => ({ default: () => <p>공고 화면</p> }))
+vi.mock('../../src/admin/view/AdminPage.tsx', () => ({ default: () => <p>관리 화면</p> }))
 
 const signIn = (menus: string[], is_admin = false) => {
   const me: Me = { email: 'a@example.com', is_admin, role_name: null, menus, employee: null }
   auth.me = me
 }
 
-type MainPageHook = ReturnType<typeof useMainPage>
+type MainLayoutHook = ReturnType<typeof useMainLayout>
 
 /** 동작을 차례로 하고, 처음과 각 동작 뒤에 보이는 화면을 돌려준다. */
-function visit(...actions: ((hook: MainPageHook) => void)[]) {
-  const pages: MainPageHook['page'][] = []
+function visit(...actions: ((hook: MainLayoutHook) => void)[]) {
+  const pages: MainLayoutHook['page'][] = []
   function Probe() {
-    const hook = useMainPage()
+    const hook = useMainLayout()
     const [step, setStep] = useState(0)
     pages[step] = hook.page
     if (step < actions.length) {
@@ -38,19 +49,12 @@ function visit(...actions: ((hook: MainPageHook) => void)[]) {
   return pages
 }
 
-const render = () => renderToStaticMarkup(<MainPage />)
-const tabs = (html: string) =>
-  [...(html.match(/<nav aria-label="화면".*?<\/nav>/)?.[0] ?? '').matchAll(/>([^<>]+)<\/button>/g)].map(([, label]) => label)
+const render = () => renderToStaticMarkup(<MainRoutes />)
 
-describe('MainPage', () => {
-  beforeEach(() => signIn(['recruit', 'dashboard']))
-
-  it('menus에 있는 탭만 정해진 순서로 보여주고, 모르는 이름은 무시한다', () => {
-    signIn(['unknown', 'dashboard', 'recruit'])
-    expect(tabs(render())).toEqual(['채용 공고', '대시보드'])
-
-    signIn(['recruit', 'unknown'])
-    expect(tabs(render())).toEqual(['채용 공고'])
+describe('MainRoutes', () => {
+  beforeEach(() => {
+    signIn(['recruit', 'dashboard'])
+    useNavigationStore.getState().goHome()
   })
 
   it('첫 화면은 볼 수 있는 첫 메뉴다', () => {
@@ -81,6 +85,17 @@ describe('MainPage', () => {
     expect(html).toContain('볼 수 있는 메뉴가 없습니다. 담당자에게 문의해 주세요')
     expect(html).toContain('로그아웃')
     expect(html).not.toContain('<nav')
+    expect(html).not.toContain('공고 화면')
+  })
+
+  it('관리 화면은 관리자에게만 그린다', () => {
+    useNavigationStore.getState().openPage('admin')
+    signIn(['recruit'], true)
+    expect(render()).toContain('관리 화면')
+
+    signIn(['recruit'])
+    const html = render()
+    expect(html).not.toContain('관리 화면')
     expect(html).not.toContain('공고 화면')
   })
 })

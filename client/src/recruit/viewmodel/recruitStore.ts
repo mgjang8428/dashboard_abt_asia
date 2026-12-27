@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { ApiError } from '../../api/apiError.ts'
-import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
+import { useAuthStore } from '../../store/auth/authStore.ts'
 import type { ApplicantProfile, NewApplicant } from '../model/applicantApi.ts'
 import { withoutCounts, type Moves } from '../model/board.ts'
 import { cancelInvitation, createInvitation, type InterviewerList } from '../model/invitationApi.ts'

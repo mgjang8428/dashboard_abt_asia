@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { visibleMenus } from '../../../src/main/model/menu.ts'
+import { visibleMenus } from '../../src/model/menu.ts'
 
 describe('visibleMenus', () => {
   it.each([

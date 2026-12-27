@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
 import type { ApiRequest, ApiResponse } from '../../../src/api/types.ts'
-import { createLoginState, takeLoginRedirect } from '../../../src/auth/model/loginRedirect.ts'
-import { useAuthStore } from '../../../src/auth/viewmodel/authStore.ts'
+import { createLoginState, takeLoginRedirect } from '../../../src/model/auth/loginRedirect.ts'
+import { useAuthStore } from '../../../src/store/auth/authStore.ts'
 
 vi.mock('../../../src/api/callServer.ts')
-vi.mock('../../../src/auth/model/loginRedirect.ts')
+vi.mock('../../../src/model/auth/loginRedirect.ts')
 
 const me = { email: 'fred@example.com', is_admin: false, role_name: '일반', menus: ['recruit'], employee: null }
 const tokens = { accessToken: 'a', refreshToken: 'r' }

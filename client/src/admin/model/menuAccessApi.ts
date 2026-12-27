@@ -1,5 +1,5 @@
 import { api } from '../../api/api.ts'
-import type { MenuKey } from '../../main/model/menu.ts'
+import type { MenuKey } from '../../model/menu.ts'
 
 /** 권한 하나의 메뉴 설정. true면 그 권한이 메뉴를 본다. */
 export interface RoleMenuAccess {

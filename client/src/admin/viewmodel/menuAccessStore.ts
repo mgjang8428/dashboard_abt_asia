@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla'
-import type { MenuKey } from '../../main/model/menu.ts'
+import type { MenuKey } from '../../model/menu.ts'
 import { getMenuAccess, updateMenuAccess, type RoleMenuAccess } from '../model/menuAccessApi.ts'
 import { toErrorMessage } from './errorMessage.ts'
 

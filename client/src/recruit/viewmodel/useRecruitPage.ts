@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useAuthStore } from '../../auth/viewmodel/authStore.ts'
+import { useAuthStore } from '../../store/auth/authStore.ts'
 import type { ApplicantProfile, NewApplicant } from '../model/applicantApi.ts'
 import type { ApplicantStage } from '../model/postingApi.ts'
 import { applyMoves, closedApplicants, isClosedPosting } from '../model/board.ts'

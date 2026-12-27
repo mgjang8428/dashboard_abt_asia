@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../src/api/apiError.ts'
-import { useAuthStore } from '../../../src/auth/viewmodel/authStore.ts'
+import { useAuthStore } from '../../../src/store/auth/authStore.ts'
 import {
   createApplicant,
   deleteApplicant,

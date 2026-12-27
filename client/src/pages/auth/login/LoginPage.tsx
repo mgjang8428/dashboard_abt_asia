@@ -1,5 +1,5 @@
-import { useAuthStore } from '../viewmodel/authStore.ts'
-import AuthCard from './AuthCard.tsx'
+import { useAuthStore } from '../../../store/auth/authStore.ts'
+import AuthLayout from '../../../layouts/AuthLayout.tsx'
 import GoogleIcon from './GoogleIcon.tsx'
 
 function LoginPage() {
@@ -7,7 +7,7 @@ function LoginPage() {
   const message = useAuthStore((state) => state.message)
 
   return (
-    <AuthCard footer={<small>로그인 불가 시 담당자에게 문의 바랍니다.</small>}>
+    <AuthLayout footer={<small>로그인 불가 시 담당자에게 문의 바랍니다.</small>}>
       <div className="flex w-full flex-col gap-6">
         {message ? (
           <p role="alert" className="text-sm break-words text-red-600">{message}</p>
@@ -25,7 +25,7 @@ function LoginPage() {
           Google로 로그인
         </a>
       </div>
-    </AuthCard>
+    </AuthLayout>
   )
 }
 

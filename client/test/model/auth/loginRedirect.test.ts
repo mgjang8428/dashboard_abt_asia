@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createLoginState, takeLoginRedirect } from '../../../src/auth/model/loginRedirect.ts'
+import { createLoginState, takeLoginRedirect } from '../../../src/model/auth/loginRedirect.ts'
 
 describe('loginRedirect', () => {
   let parameter: Record<string, string>

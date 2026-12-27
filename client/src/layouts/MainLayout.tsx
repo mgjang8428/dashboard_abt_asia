@@ -1,12 +1,10 @@
-import AdminPage from '../../admin/view/AdminPage.tsx'
-import logo from '../../images/logo.avif'
-import RecruitPage from '../../recruit/view/RecruitPage.tsx'
-import { useMainPage } from '../viewmodel/useMainPage.ts'
-import DashboardPage from './DashboardPage.tsx'
+import type { ReactNode } from 'react'
+import logo from '../images/logo.avif'
+import { useMainLayout } from './useMainLayout.ts'
 
-/** 로그인하면 보이는 화면. 위쪽 탭으로 내용을 바꾸고, 처음에는 볼 수 있는 첫 메뉴가 열린다. */
-function MainPage() {
-  const { me, logout, tabs, page, openPage, goHome, openAdmin } = useMainPage()
+/** 로그인하면 보이는 화면의 틀. 머리글과 탭 아래에 내용을 둔다. */
+function MainLayout({ children }: { children: ReactNode }) {
+  const { me, logout, tabs, page, openPage, goHome, openAdmin } = useMainLayout()
 
   return (
     <>
@@ -65,16 +63,9 @@ function MainPage() {
           ))}
         </nav>
       )}
-      {page === 'recruit' && <RecruitPage />}
-      {page === 'dashboard' && <DashboardPage />}
-      {page === 'admin' && me?.is_admin && <AdminPage />}
-      {page === null && (
-        <main className="p-6">
-          <p className="text-sm text-gray-500">볼 수 있는 메뉴가 없습니다. 담당자에게 문의해 주세요</p>
-        </main>
-      )}
+      {children}
     </>
   )
 }
 
-export default MainPage
+export default MainLayout
