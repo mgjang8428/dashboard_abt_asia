@@ -1,6 +1,6 @@
 import { useAuthStore } from '../../../store/auth/authStore.ts'
 import AuthLayout from '../../../layouts/AuthLayout.tsx'
-import GoogleIcon from './GoogleIcon.tsx'
+import GoogleIcon from './components/GoogleIcon.tsx'
 
 function LoginPage() {
   const loginUrl = useAuthStore((state) => state.loginUrl)

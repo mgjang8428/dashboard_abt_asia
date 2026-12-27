@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
-import { useMainLayout } from '../../src/layouts/useMainLayout.ts'
+import { useMainLayout } from '../../src/layouts/hooks/useMainLayout.ts'
 import type { Me } from '../../src/model/auth/authApi.ts'
 import MainRoutes from '../../src/routes/MainRoutes.tsx'
 import { useNavigationStore } from '../../src/store/navigationStore.ts'
@@ -22,8 +22,8 @@ vi.mock('zustand', async () => {
   }
 })
 // 공고 API는 채용 공고 화면만 부른다. 그 화면이 열리는지로 확인한다
-vi.mock('../../src/recruit/view/RecruitPage.tsx', () => ({ default: () => <p>공고 화면</p> }))
-vi.mock('../../src/admin/view/AdminPage.tsx', () => ({ default: () => <p>관리 화면</p> }))
+vi.mock('../../src/pages/recruit/RecruitPage.tsx', () => ({ default: () => <p>공고 화면</p> }))
+vi.mock('../../src/routes/AdminRoutes.tsx', () => ({ default: () => <p>관리 화면</p> }))
 
 const signIn = (menus: string[], is_admin = false) => {
   const me: Me = { email: 'a@example.com', is_admin, role_name: null, menus, employee: null }
@@ -50,6 +50,7 @@ function visit(...actions: ((hook: MainLayoutHook) => void)[]) {
 }
 
 const render = () => renderToStaticMarkup(<MainRoutes />)
+const mainCount = (html: string) => html.match(/<main[ >]/g)?.length ?? 0
 
 describe('MainRoutes', () => {
   beforeEach(() => {
@@ -58,7 +59,10 @@ describe('MainRoutes', () => {
   })
 
   it('첫 화면은 볼 수 있는 첫 메뉴다', () => {
-    expect(render()).toContain('공고 화면')
+    const html = render()
+
+    expect(html).toContain('공고 화면')
+    expect(mainCount(html)).toBe(1)
   })
 
   it('menus가 dashboard뿐이면 대시보드가 열리고 공고 화면을 열지 않는다', () => {
@@ -67,6 +71,7 @@ describe('MainRoutes', () => {
 
     expect(html).toContain('준비 중입니다')
     expect(html).not.toContain('공고 화면')
+    expect(mainCount(html)).toBe(1)
   })
 
   it.each([
@@ -85,6 +90,7 @@ describe('MainRoutes', () => {
     expect(html).toContain('볼 수 있는 메뉴가 없습니다. 담당자에게 문의해 주세요')
     expect(html).toContain('로그아웃')
     expect(html).not.toContain('<nav')
+    expect(mainCount(html)).toBe(1)
     expect(html).not.toContain('공고 화면')
   })
 
@@ -92,6 +98,8 @@ describe('MainRoutes', () => {
     useNavigationStore.getState().openPage('admin')
     signIn(['recruit'], true)
     expect(render()).toContain('관리 화면')
+    // 관리 화면의 <main>은 AdminLayout이 가지므로 여기서 감싸지 않는다
+    expect(mainCount(render())).toBe(0)
 
     signIn(['recruit'])
     const html = render()
