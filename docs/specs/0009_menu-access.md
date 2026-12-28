@@ -190,8 +190,8 @@ domain/setting/repository/settingRepository.ts, dto/settingDto.ts   메뉴 읽�
 |---|---|---|
 | secure 필터 (`securityConfig.ts`) | controller마다 확인하면 새 API에서 빠뜨릴 수 있음 | **앞으로 `/admin/` 밖에 API를 만드는 사람은 `menuRoutes`나 `openRoutes`에 적어야 한다.** 적지 않으면 C레벨과 일반에게 403이다 |
 | `GET /me` | 화면이 볼 수 있는 메뉴를 알아야 함 | `menus`가 늘어난다. 기존 값은 그대로다 |
-| client의 `Me` 타입 (`auth/model/authApi.ts`) | 위와 같음 | 타입만 늘어난다. 로그인, 토큰, 갱신, 로그아웃은 바꾸지 않는다 |
-| client의 `main/` | 탭을 권한에 맞게 보여줌 | 새 탭을 만들 때 메뉴 목록에 추가한다 |
+| client의 `Me` 타입 (`model/auth/authApi.ts`) | 위와 같음 | 타입만 늘어난다. 로그인, 토큰, 갱신, 로그아웃은 바꾸지 않는다 |
+| client의 `layouts/MainLayout.tsx`, `layouts/hooks/useMainLayout.ts` | 탭을 권한에 맞게 보여줌 | 새 탭을 만들 때 메뉴 목록에 추가한다 |
 
 권한 번호가 1, 2, 3이 아닌 계정은 지금 공고 목록과 본문을 볼 수 있지만, 앞으로는 403이다. [fix 0002](../fixes/0002_renumber-general-role.md)의 시트 작업(권한 4 → 3)을 하지 않은 시트에 배포하면 **일반 직원이 모두 막히므로**, 시트 작업과 배포를 이어서 한다.
 
@@ -282,11 +282,14 @@ C레벨
 ### client 구조 (제안)
 
 ```
-main/model/menu.ts              메뉴의 key와 이름. 탭과 관리 화면이 함께 쓴다 (지금의 MAIN_TABS를 옮김)
-main/viewmodel/useMainPage.ts   볼 수 있는 탭, 처음 여는 메뉴
-main/view/MainPage.tsx          탭 거르기, 메뉴가 없을 때 안내
-auth/model/authApi.ts           Me에 menus 추가
-admin/model/menuAccessApi.ts, admin/viewmodel/menuAccessStore.ts·useMenuAccess.ts, admin/view/MenuAccessPage.tsx
+model/menu.ts                    메뉴의 key와 이름. 탭과 관리 화면이 함께 쓴다 (지금의 MAIN_TABS를 옮김)
+layouts/hooks/useMainLayout.ts   볼 수 있는 탭
+store/navigationStore.ts         처음 여는 메뉴
+layouts/MainLayout.tsx           탭 거르기
+routes/MainRoutes.tsx            메뉴가 없을 때 안내
+model/auth/authApi.ts            Me에 menus 추가
+model/admin/menuAccessApi.ts, store/admin/menuAccessStore.ts
+pages/admin/menu-access/         MenuAccessPage.tsx, hooks/useMenuAccess.ts
 ```
 
 ### 새 메뉴를 추가하는 방법
@@ -378,6 +381,7 @@ feature 웹앱에서 직접 확인 (가짜 데이터)
 |---|---|---|
 | 2026-12-26 | 400은 값의 형식, 권한, 메뉴 순서로 확인. 저장하기 전에 `권한` 탭을 읽고, 읽지 못하면 저장하지 않음. 고칠 기존 테스트와 문서 목록 보완 | 구현하면서 정한 것을 명세에 맞춤 |
 | 2026-12-26 | 9장의 이력서 설명을 고침. 이 명세의 동작은 바뀌지 않음 | [fix 0003](../fixes/0003_resume-pdf-access.md)에서 이력서 PDF의 열람 범위가 바뀜 (작업자 확인) |
+| 2026-12-27 | client 파일 경로를 지금 폴더 구조에 맞춤. 동작은 바뀌지 않음 | client 폴더 구조 개편(`docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔") (사용자 승인) |
 
 ## 9. 정한 것과 알려진 제한
 

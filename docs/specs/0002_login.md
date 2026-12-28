@@ -117,7 +117,7 @@ RefreshToken은 `<세션 키>.<비밀 값>` 형태다. 세션 키는 로그인�
 ### client 보관
 
 - 두 토큰은 Zustand의 `persist`로 `sessionStorage`에 보관한다(`client/src/api/tokenStore.ts`, React에 의존하지 않는 `createStore`). 새로고침하면 유지되고, 탭을 닫으면 로그아웃된다.
-- 내 정보와 로그인 상태는 토큰과 나눠 `auth/viewmodel/`의 store에 둔다. View는 토큰을 쓰지 않는다.
+- 내 정보와 로그인 상태는 토큰과 나눠 `client/src/store/auth/`의 store에 둔다. View는 토큰을 쓰지 않는다.
 - 401을 받으면 갱신하고 원래 요청을 한 번만 다시 보낸다. 여러 요청이 동시에 401을 받아도 갱신은 한 번만 한다. 갱신도 401이면 토큰을 지우고 로그인 화면으로 간다.
 - 화면의 스크립트는 토큰을 읽을 수 있다. 사용자가 입력한 HTML을 그대로 화면에 넣지 않는다.
 
@@ -210,7 +210,7 @@ Google 토큰 교환과 AccessToken 저장은 인터페이스를 두고 테스�
 | Google에서 취소, `state` 불일치 | 로그인 화면에 "로그인하지 못했습니다. 다시 시도해 주세요" |
 | 그 외 에러 | "불러오지 못했습니다"와 다시 시도 버튼 |
 
-client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아래 `model/`, `viewmodel/`, `view/`.
+화면은 `client/src/pages/auth/`, 로그인 카드 틀은 `client/src/layouts/AuthLayout.tsx`, store는 `client/src/store/auth/`, 타입과 통신은 `client/src/model/auth/`에 둔다.
 
 ## 6. 완료 기준
 
@@ -280,3 +280,4 @@ client 코드는 server처럼 도메인별로 나눈다: `client/src/auth/` 아�
 | 2026-12-24 | `GET /me`에 `role_name` 추가, 머리글의 이름 오른쪽에 권한 이름 표시 | 사용자 요청 |
 | 2026-12-24 | 테스트 사용자를 등록하지 않아도 된다고 정정 | feature 웹앱에서 등록하지 않은 계정도 Google 화면을 통과하는 것을 확인 |
 | 2026-12-26 | `GET /me`에 `menus`, 필터 체인에 메뉴 필터 추가 | [0009](0009_menu-access.md) 권한별 메뉴 접근 제한 (사용자 승인) |
+| 2026-12-27 | client 파일 경로를 지금 폴더 구조에 맞춤. 동작은 바뀌지 않음 | client 폴더 구조 개편(`docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔") (사용자 승인) |

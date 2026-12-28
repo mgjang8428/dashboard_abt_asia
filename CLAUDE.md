@@ -16,7 +16,7 @@ React 화면(`client/`)과 TypeScript 서버 코드(`server/`)를 빌드해 Goog
 - **새 라이브러리는 임의로 추가하지 않는다.** `npm install`로 의존성(dependencies, devDependencies 모두)을 추가하거나 버전을 바꾸기 전에 무엇을, 왜 추가하는지 사용자에게 설명하고 확인을 받는다. 기존 라이브러리나 표준 API로 해결할 수 있으면 그쪽을 먼저 쓴다.
 - **작업량이 많으면 한 번에 다 하지 않는다.** 먼저 작업을 단계로 나눠 무엇을 어떤 순서로 할지 사용자에게 알리고, 한 단계씩 진행한다. 각 단계가 끝나면 결과를 공유하고 다음 단계로 넘어간다.
 - **push는 곧 배포다.** 원격 저장소로 push하면 GitHub Actions가 빌드해서 GAS에 자동 배포한다. 사용자가 요청하지 않으면 push하지 않는다.
-  - `feature/jmg/**` 브랜치 push → `feature` environment 웹앱에 배포 (`.github/workflows/deploy-feature-jmg.yml`)
+  - `feature/jmg/**`, `refact/jmg/**` 브랜치 push → `feature` environment 웹앱에 배포 (`.github/workflows/deploy-feature-jmg.yml`)
   - `feature/kjw/**` 브랜치 push → `feature-kjw` environment 웹앱에 배포 (`.github/workflows/deploy-feature-kjw.yml`). 다른 사람은 자기 배포 설정(`deploy-feature-[이름].yml`)을 추가해야 배포된다
   - `develop` 브랜치 push → `develop` environment 웹앱에 배포 (`.github/workflows/deploy-develop.yml`)
 - **`develop`에는 PR로만 합친다.** `main`, `develop`에서 직접 커밋하거나 push하지 않는다. GitHub 설정이 허용하더라도 하지 않는다. PR의 base는 `develop`이고, 사용자가 요청할 때만 만들고 합친다.
@@ -202,8 +202,34 @@ serverApi(request)
 - **ViewModel**: View에 필요한 상태와 동작을 제공한다. 한 화면에서만 쓰는 상태는 커스텀 훅 안의 `useState`, 여러 화면이 공유하는 상태는 Zustand store에 둔다. store 값은 selector로 하나씩 꺼낸다(`useXxxStore((s) => s.value)`).
 - **Model**: 도메인 타입과 서버 통신을 담당한다. React에 의존하지 않는다.
 - 의존 방향은 `View → ViewModel → Model → api` 한 방향이다.
-- 폴더는 기능별로 나누고 그 안에 `model/`, `viewmodel/`, `view/`를 둔다. (예: `client/src/auth/view/LoginPage.tsx`)
-- 로그인 토큰은 `client/src/api/`와 `client/src/auth/model/`에서만 다룬다. `api`가 토큰을 담고, 401이면 갱신해 한 번 다시 보낸다. 로그인 없이 부르는 API에만 `{ anonymous: true }`를 넘긴다.
+- 폴더는 역할별로 나누고 그 안을 도메인별로 나눈다. (예: `client/src/pages/auth/login/LoginPage.tsx`, `client/src/store/auth/authStore.ts`)
+
+  ```
+  client/src/
+    main.tsx
+    App.tsx       <AppRoutes /> 하나만 그린다
+    routes/       로그인 상태와 고른 메뉴로 화면을 정한다
+    layouts/      MainLayout, AdminLayout, AuthLayout. 레이아웃의 조각(Header, MenuTabs, Content)은 layouts/components/
+    components/   두 도메인 이상이 쓰는 컴포넌트
+    hooks/        두 도메인 이상이 쓰는 훅 (필요할 때 만든다)
+    pages/        화면. <도메인>/<화면>/XxxPage.tsx
+    store/        Zustand store. 공통은 바로 아래, 나머지는 <도메인>/
+    model/        타입, 서버 통신, 계산 함수. 공통은 바로 아래, 나머지는 <도메인>/
+    api/          google.script.run 호출, 토큰
+  ```
+
+  - 컴포넌트는 `components/`, `useXxx` 훅은 `hooks/`에 둔다. 어느 단계에서나 같고, 파일이 하나뿐이어도 폴더에 넣는다. 화면 폴더, `layouts/`, `routes/` 바로 아래에는 각각 페이지, 레이아웃, 라우트 파일만 둔다.
+  - 어느 단계에 둘지는 쓰는 범위로 정한다. 쓰는 곳이 늘면 한 단계 위의 같은 이름 폴더로 옮긴다.
+    - 두 도메인 이상: `src/components/`, `src/hooks/`
+    - 한 도메인의 여러 화면: `pages/<도메인>/components/`, `pages/<도메인>/hooks/`
+    - 한 화면: `pages/<도메인>/<화면>/components/`, `pages/<도메인>/<화면>/hooks/`
+    - 한 컴포넌트: 그 컴포넌트를 폴더로 만들어 안에 둔다 (예: `components/UserFormDialog/UserFormDialog.tsx`, `components/UserFormDialog/hooks/useUserForm.ts`). 폴더는 한 단계까지만 만든다. 그 안의 하위 컴포넌트가 쓰는 훅은 바깥 컴포넌트의 `hooks/`에 둔다
+  - 화면이 하나인 도메인은 `pages/<도메인>/XxxPage.tsx`로 둔다. 그 화면이 크면 내용별 폴더로 나누고, 그 안에도 `components/`, `hooks/`를 둔다 (예: `pages/recruit/`의 `posting/`, `applicant/`, `invitation/`).
+  - 훅이나 컴포넌트가 아닌 도우미와 타입은 쓰는 파일 옆에 둔다.
+  - 루트 `components/`는 store와 `model/`을 쓰지 않고 props로만 값을 받는다.
+  - 내용 영역의 `<main>`과 바깥 여백은 `layouts/components/Content.tsx`가 맡는다. `pages/`의 화면은 `<main>`을 만들지 않고 내용만 그린다.
+  - 화면은 라우터 라이브러리 없이 `store/navigationStore.ts`의 상태로 바꾼다.
+- 로그인 토큰은 `client/src/api/`와 `client/src/model/auth/`에서만 다룬다. `api`가 토큰을 담고, 401이면 갱신해 한 번 다시 보낸다. 로그인 없이 부르는 API에만 `{ anonymous: true }`를 넘긴다.
 - 스타일은 Tailwind 클래스를 `className`에 쓴다.
 
 ## 데이터 저장소: Google Sheets

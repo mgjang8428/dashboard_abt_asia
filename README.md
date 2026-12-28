@@ -537,7 +537,7 @@ npx clasp push --force
 
 | 브랜치 | 배포되는 때 | environment | 설정 파일 |
 |---|---|---|---|
-| `feature/jmg/**` | 브랜치를 push할 때마다 | `feature` | `.github/workflows/deploy-feature-jmg.yml` |
+| `feature/jmg/**`, `refact/jmg/**` | 브랜치를 push할 때마다 | `feature` | `.github/workflows/deploy-feature-jmg.yml` |
 | `feature/kjw/**` | 브랜치를 push할 때마다 | `feature-kjw` | `.github/workflows/deploy-feature-kjw.yml` |
 | `develop` | PR이 합쳐질 때 | `develop` | `.github/workflows/deploy-develop.yml` |
 

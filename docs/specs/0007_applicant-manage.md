@@ -304,15 +304,15 @@ feature 웹앱에서 직접 확인 (가짜 데이터)
 **고칠 기존 테스트** (9, 10단계) [상세 칸]
 
 - `server/test/api/controller/postingController.test.ts`: 관리자의 지원자 응답 전체를 비교하는 곳에 `memo_updated_at`을 더함. C레벨의 응답에 이 필드가 없는 것도 확인함
-- `client/test/recruit/view/ApplicantDetail.test.tsx`: 단계를 고르는 `<select>`, "PDF 이력서 열기"와 "열기", `null`인 이력서의 "없음", 며칠째 항목, 처음부터 보이는 메모 입력 칸, 저장 중에 막히는 `<select>`와 입력 칸, 관리자가 아닌 사람의 화면
-- `client/test/recruit/view/PostingBoard.test.tsx`: 관리자 화면에 `<input`과 "옮길 단계"가 있다고 적은 것
-- `client/test/recruit/viewmodel/boardDisplay.test.ts`: 상세 항목의 이름과 순서, 며칠째와 이력서·포트폴리오를 항목으로 확인하는 것, 메모의 모양
-- `client/test/recruit/viewmodel/recruitStore.test.ts`: 저장 동작이 그대로이므로 고칠 것이 없다. 메모 취소의 테스트만 더한다
+- `client/test/pages/recruit/applicant/components/ApplicantDetail/ApplicantDetail.test.tsx`: 단계를 고르는 `<select>`, "PDF 이력서 열기"와 "열기", `null`인 이력서의 "없음", 며칠째 항목, 처음부터 보이는 메모 입력 칸, 저장 중에 막히는 `<select>`와 입력 칸, 관리자가 아닌 사람의 화면
+- `client/test/pages/recruit/components/PostingBoard.test.tsx`: 관리자 화면에 `<input`과 "옮길 단계"가 있다고 적은 것
+- `client/test/pages/recruit/hooks/boardDisplay.test.ts`: 상세 항목의 이름과 순서, 며칠째와 이력서·포트폴리오를 항목으로 확인하는 것, 메모의 모양
+- `client/test/store/recruit/recruitStore.test.ts`: 저장 동작이 그대로이므로 고칠 것이 없다. 메모 취소의 테스트만 더한다
 
 **고칠 기존 테스트** (6, 7단계) [변경]
 
-- `client/test/recruit/view/ApplicantDetail.test.tsx`, `client/test/recruit/viewmodel/boardDisplay.test.ts`: 메모를 읽기용 항목으로 확인하는 것 → 입력 칸
-- `client/test/recruit/model/applicantForm.test.ts`, `client/test/recruit/viewmodel/applicantFormStore.test.ts`: 등록 창의 코드를 수정 창과 함께 쓰도록 바꾸면 고친다. 등록의 동작은 그대로여야 한다
+- `client/test/pages/recruit/applicant/components/ApplicantDetail/ApplicantDetail.test.tsx`, `client/test/pages/recruit/hooks/boardDisplay.test.ts`: 메모를 읽기용 항목으로 확인하는 것 → 입력 칸
+- `client/test/model/recruit/applicantForm.test.ts`, `client/test/store/recruit/applicantFormStore.test.ts`: 등록 창의 코드를 수정 창과 함께 쓰도록 바꾸면 고친다. 등록의 동작은 그대로여야 한다
 - server의 기존 테스트는 등록과 옮기기가 그대로이므로 고칠 것이 없다. 새 테스트만 더한다
 
 ## 8. 변경 이력
@@ -328,6 +328,7 @@ feature 웹앱에서 직접 확인 (가짜 데이터)
 | 2026-12-27 | 정보 수정 창에서 원래 빈 칸인 링크와 읽을 수 없는 링크를 구분함 | 링크를 적지 않은 지원자에게도 "시트의 값을 읽을 수 없습니다"가 보임 (작업자 승인) |
 | 2026-12-27 | 상세 칸 디자인을 바꿈. 단계 칩을 눌러 옮기기, 서류를 버튼 모양 링크로, 메모를 글로 보여주고 수정을 눌러 고치기. 관리자의 지원자 응답에 `memo_updated_at` 추가. 작업 단계 9~12 추가. 바뀌는 곳에 `[상세 칸]` 표시 | 정보 수정과 삭제 버튼이 왼쪽에 몰려 보기 불편함 (작업자 승인) |
 | 2026-12-27 | 단계를 옮기는 창이 닫히는 조건에 "Tab으로 창 밖에 나가기"를 적음. 끝난 작업 단계의 설명도 맞춤 | 키보드로 창을 벗어나도 창이 남던 것을 고침. 설명을 구현된 동작에 맞춤 |
+| 2026-12-27 | client 파일 경로를 지금 폴더 구조에 맞춤. 동작은 바뀌지 않음 | client 폴더 구조 개편(`docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔") (사용자 승인) |
 
 ## 9. 확인 필요
 

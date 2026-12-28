@@ -1,0 +1,122 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Applicant, Board, PostingListItem } from '../../../../src/model/recruit/postingApi.ts'
+import PostingBoard from '../../../../src/pages/recruit/components/PostingBoard.tsx'
+import { toPostingRow } from '../../../../src/pages/recruit/hooks/boardDisplay.ts'
+import type { RecruitState } from '../../../../src/store/recruit/recruitStore.ts'
+
+// 서버 렌더링은 store의 처음 값만 읽으므로 store를 가짜로 바꾼다
+const auth = vi.hoisted(() => ({ me: { is_admin: false } }))
+const recruit = vi.hoisted(() => ({ state: {} as object }))
+vi.mock('../../../../src/store/auth/authStore.ts', () => ({
+  useAuthStore: (selector: (state: typeof auth) => unknown) => selector(auth),
+}))
+vi.mock('../../../../src/store/recruit/recruitStore.ts', () => ({
+  useRecruitStore: (selector: (state: object) => unknown) => selector(recruit.state),
+}))
+
+const posting: PostingListItem = {
+  posting_id: 'A',
+  title: '공고 A',
+  status: '진행',
+  link: null,
+  can_view_applicants: true,
+}
+
+const applicant: Applicant = {
+  applicant_id: 1,
+  name: '지원자A',
+  stage: 'DOCUMENT',
+  interview_round: 1,
+  applied_on: '2026-12-01',
+  career_summary: '경력',
+  portfolio_link: null,
+  memo: '한 줄 메모',
+}
+
+const board: Board = { posting, interviewers: [], applicants: [applicant] }
+
+/** 지원자 한 명의 보드를 받아 그 지원자를 고른 상태. */
+function setState(changes: Partial<RecruitState> = {}) {
+  const state: Partial<RecruitState> = {
+    postings: [posting],
+    bodyOpen: false,
+    bodyState: 'idle',
+    bodyError: null,
+    bodyHtml: null,
+    boardState: 'ready',
+    boardError: null,
+    board,
+    selectedId: 1,
+    pendingMoves: {},
+    moveError: null,
+    savingIds: [],
+    memoDrafts: {},
+    memoErrors: {},
+    deleteErrors: {},
+    savingInvitation: false,
+    cancelError: null,
+    ...changes,
+  }
+  recruit.state = state
+}
+
+const render = (isAdmin: boolean, source: PostingListItem = posting) => {
+  auth.me = { is_admin: isAdmin }
+  return renderToStaticMarkup(<PostingBoard posting={toPostingRow(source)} />)
+}
+
+/** 상세 패널부터 끝까지. 상세 패널이 없으면 빈 문자열. */
+const detailOf = (html: string) => html.match(/<section aria-label="지원자 상세".*$/)?.[0] ?? ''
+
+describe('PostingBoard', () => {
+  beforeEach(() => setState())
+
+  it('관리자가 아니면 상세 패널에 정보 수정, 메모, 삭제, 단계 칩 버튼이 없다', () => {
+    const viewer = render(false)
+
+    expect(viewer).toContain('aria-label="지원자 상세"')
+    for (const text of ['정보 수정', '삭제', '메모', 'aria-haspopup="dialog"']) {
+      expect(viewer).not.toContain(text)
+    }
+
+    const admin = detailOf(render(true))
+    for (const text of ['정보 수정', '삭제', '메모', 'aria-haspopup="dialog"']) {
+      expect(admin).toContain(text)
+    }
+  })
+
+  it('지원자 등록과 면접관 초대는 관리자에게만 있고, 마감 공고에는 초대만 있다', () => {
+    const closed = { ...posting, status: '마감' }
+
+    expect(render(true)).toContain('+ 지원자 등록')
+    expect(render(true)).toContain('+ 면접관 초대')
+    expect(render(true, closed)).not.toContain('+ 지원자 등록')
+    expect(render(true, closed)).toContain('+ 면접관 초대')
+    for (const source of [posting, closed]) {
+      expect(render(false, source)).not.toContain('+ 지원자 등록')
+      expect(render(false, source)).not.toContain('+ 면접관 초대')
+    }
+  })
+
+  it('고른 지원자가 없으면 상세 패널을 그리지 않는다', () => {
+    for (const selectedId of [null, 99]) {
+      setState({ selectedId })
+      const html = render(true)
+
+      expect(html).toContain('지원자A')
+      expect(html).not.toContain('지원자 상세')
+    }
+  })
+
+  it('저장 중인 이동은 카드와 상세 패널에 함께 반영한다', () => {
+    setState({ pendingMoves: { 1: 'OFFER' } })
+    const html = render(true)
+    const column = (label: string) => html.match(new RegExp(`<section aria-label="${label}".*?</section>`))![0]
+
+    expect(column('오퍼레터')).toContain('지원자A')
+    expect(column('오퍼레터')).toContain('저장 중...')
+    expect(column('서류접수')).not.toContain('지원자A')
+    expect(detailOf(html)).toMatch(/<button[^>]*disabled=""[^>]*aria-haspopup="dialog"[^>]*>오퍼레터 /)
+  })
+})

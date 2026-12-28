@@ -104,7 +104,7 @@ domain/account/   사용자 목록, 임의 사용자 등록·수정·삭제, 상
 
 - 화면의 "사용자"는 계정과 그 직원을 합친 것이다. `accountService`가 `employeeService`, `roleService`를 불러 만든다.
 - 관리자용 API와 화면은 `admin` 폴더에 모으고, 업무 규칙은 다루는 데이터의 도메인(`account`)에 둔다. `domain/admin`은 만들지 않는다. 직원 수동 동기화(0003)도 같은 방식이다.
-- client는 `client/src/admin/`의 `model/`, `viewmodel/`, `view/`에 둔다.
+- client의 화면과 훅은 `client/src/pages/admin/user/`, store는 `client/src/store/admin/`, 타입과 통신은 `client/src/model/admin/`에 둔다.
 - 직원과 계정을 함께 저장하거나 삭제하는 동작은 잠금 하나로 처리한다. 잠금 안에서 다른 service가 잠금을 또 걸면 새로 걸지 않고 바깥 잠금을 그대로 쓴다.
 
 ## 4. API
@@ -204,3 +204,4 @@ feature 웹앱에서 직접 확인
 | 2026-12-25 | 0003에서 추가할 내용을 적음(구현 전): 응답의 `sync_warning`, `GET /admin/users/deleted`, 직원 목록의 경고 아이콘, **삭제된 직원** 탭 | 0003 직원 데이터 수동 동기화 (사용자 승인) |
 | 2026-12-26 | 권한을 나열한 문장에서 면접관을 뺌. 이 명세의 동작은 바뀌지 않음 | [fix 0001](../fixes/0001_remove-interviewer-role.md) (사용자 승인) |
 | 2026-12-26 | `GET /me`의 `menus`와 0009 링크를 적음. 사용자 관리의 동작은 바뀌지 않음 | [0009](0009_menu-access.md) (사용자 승인) |
+| 2026-12-27 | client 파일 경로를 지금 폴더 구조에 맞춤. 동작은 바뀌지 않음 | client 폴더 구조 개편(`docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔") (사용자 승인) |

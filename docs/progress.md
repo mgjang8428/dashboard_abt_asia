@@ -8,8 +8,8 @@
 
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
-| [`jmg`](progress/jmg.md) | `feature-fin/jmg/menu-access` | [0009](specs/0009_menu-access.md) 권한별 메뉴 접근 제한, [fix 0002](fixes/0002_renumber-general-role.md) 일반 권한 번호를 3으로 변경 | 0009 `구현 완료`, fix 0002 완료(2026-12-26, 웹앱에서 확인). 앞 작업인 fix 0001 면접관 권한 삭제는 완료(2026-12-26, develop 웹앱에서 확인), 0003 직원 데이터 수동 동기화는 `develop`에 합침(2026-12-26, 사번 앞자리 0은 보류) |
-| [`kjw`](progress/kjw.md) | `feature/kjw/applicant-detail` | [0007](specs/0007_applicant-manage.md) 지원자 상세 칸 디자인. 앞 작업은 `feature/kjw/applicant-edit`의 [fix 0003](fixes/0003_resume-pdf-access.md) 이력서 PDF 열람 권한, 0007 지원자 수정·삭제 | 상세 칸 디자인과 앞 작업 모두 feature 웹앱에 배포하고 주요 동작을 확인함 (2026-12-27). `develop`에는 아직 합치지 않음. 0006~0008은 `develop`에 합침(#5, 2026-12-26). 0006의 공고 원문 편집은 승인 대기 |
+| [`jmg`](progress/jmg.md) | `refact/jmg/client-structure` | client 폴더 구조 개편. 구조는 `docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔" | 1~4단계(폴더 이동, `recruitStore`와 props 정리)를 모두 `jmg` 웹앱에서 확인함(2026-12-27). 12-28 시연 뒤 `develop`에 합친다. 앞 작업인 0009, fix 0001, fix 0002, 0003은 `develop`에 합침(2026-12-26, 0003의 사번 앞자리 0은 보류) |
+| [`kjw`](progress/kjw.md) | `feature-fin/kjw/applicant-detail` | [0007](specs/0007_applicant-manage.md) 지원자 상세 칸 디자인. 앞 작업은 `feature-fin/kjw/applicant-edit`의 [fix 0003](fixes/0003_resume-pdf-access.md) 이력서 PDF 열람 권한, 0007 지원자 수정·삭제 | 상세 칸 디자인과 앞 작업 모두 feature 웹앱에 배포하고 주요 동작을 확인함 (2026-12-27). `develop`에 합침(#7, 2026-12-27). 0006~0008은 `develop`에 합침(#5, 2026-12-26). 0006의 공고 원문 편집은 승인 대기 |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
 
@@ -24,9 +24,10 @@
 
 담당자가 정해지면 끝에 이름을 적는다.
 
+- [ ] client 폴더 구조 개편. `recruit`의 파일 위치가 모두 바뀌므로 `develop`에 합치기 전에 `kjw`에게 알리고, `recruit`를 고치는 브랜치와 순서를 맞춘다 (`jmg`)
 - [x] [fix 0001](fixes/0001_remove-interviewer-role.md) 면접관 권한 삭제. 배포하고 develop 웹앱에서 확인함 (`jmg`, 2026-12-26)
 - [x] [fix 0002](fixes/0002_renumber-general-role.md) 일반 권한 번호를 4에서 3으로 변경. 배포하고 웹앱에서 확인함 (`jmg`, 2026-12-26)
-- [ ] 권한 번호 변경([fix 0002](fixes/0002_renumber-general-role.md))과 0006·0008 명세가 바뀐 것을 `kjw`에게 알리기. `kjw` 웹앱은 최신 `develop`을 받아 배포해야 새 번호와 맞음 (`jmg`)
+- [x] 권한 번호 변경([fix 0002](fixes/0002_renumber-general-role.md))과 0006·0008 명세가 바뀐 것을 `kjw`에게 알리기. `kjw` 웹앱은 최신 `develop`을 받아 배포해야 새 번호와 맞음 (`jmg`)
 - [x] 0003(직원 데이터 수동 동기화)을 `develop`에 합치기 (`jmg`, 2026-12-26)
 - [x] 합칠 때 할 일(2026-12-26): 0003의 동기화 초기화가 면접관 초대(`면접관_초대`)도 **반드시** 정리하고(직원 번호를 다시 써서 다른 사람에게 연결될 수 있음) 경고 창에 건수를 보여준다. 실제로 지우기로 정함(2026-12-26). `feature/kjw/interviewer-invite`에 `develop`을 반영했고(2026-12-26), `kjw`의 동의를 받아 `jmg`가 그 브랜치에서 고친다. 방법은 0003 명세의 "초기화"와 12~14단계에 있다 (`jmg`)
 - [ ] 동기화로 소프트 삭제된 직원의 면접관 초대를 어떻게 할지 정하기. 지금은 그대로 두므로, 재입사해 계정을 다시 `활성`으로 바꾸면 예전 초대도 살아난다

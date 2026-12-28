@@ -5,6 +5,11 @@
  * base 레이어에 있으므로 className의 Tailwind 클래스가 항상 우선한다.
  */
 @layer base {
+  /* 보이는 곳으로 스크롤할 때 고정된 머리글과 메뉴에 가리지 않게 한다 */
+  html {
+    scroll-padding-top: calc(var(--top-height, 0px) + 4rem);
+  }
+
   body {
     @apply bg-gray-50 text-base text-gray-700 antialiased;
     word-break: keep-all; /* 한글을 단어 단위로 줄바꿈 */
