@@ -135,14 +135,19 @@ npm test        # 테스트 (Vitest)
 
 | 위치 | 역할 |
 |---|---|
-| `src/App.tsx` | 로그인 상태에 따라 보여줄 화면을 고름 |
-| `src/<기능>/view/` | 화면. 기능은 `auth`(로그인), `main`(로그인 후 화면), `recruit`(채용 공고), `admin`(관리) |
-| `src/<기능>/viewmodel/` | 화면에 필요한 상태와 동작 |
-| `src/<기능>/model/` | 타입과 서버 통신. React를 쓰지 않음 |
+| `src/App.tsx` | 시작 화면. `AppRoutes`만 그림 |
+| `src/routes/` | 로그인 상태와 고른 메뉴에 따라 보여줄 화면을 고름 |
+| `src/layouts/` | 화면의 틀. 머리글, 메뉴 탭, 내용 영역은 `layouts/components/` |
+| `src/pages/<도메인>/` | 화면. 도메인은 `auth`(로그인), `dashboard`(대시보드), `recruit`(채용), `admin`(관리). 화면에서 쓰는 컴포넌트는 `components/`, 훅은 `hooks/`에 둠 |
+| `src/components/` | 두 도메인 이상이 함께 쓰는 컴포넌트 |
+| `src/store/<도메인>/` | 여러 화면이 함께 쓰는 상태와 동작 (Zustand). 고른 메뉴는 `store/navigationStore.ts` |
+| `src/model/<도메인>/` | 타입, 서버 통신, 계산 함수. React를 쓰지 않음 |
 | `src/api/` | 서버 호출. `google.script`는 `gas.ts`를 통해서만 사용 |
 | `src/api/tokenStore.ts` | 로그인 토큰 보관. View와 ViewModel에서 직접 쓰지 않음 |
 | `src/index.css` | 태그 기본 스타일. `className`의 Tailwind 클래스가 우선 |
 | `test/` | 테스트. `src/`와 같은 폴더 구조 |
+
+파일을 어느 폴더에 둘지 정하는 규칙은 [`CLAUDE.md`](CLAUDE.md)의 "client: MVVM"에 있습니다.
 
 ### API 호출
 
@@ -162,7 +167,7 @@ await api.delete('/projects', { id: '1' })
 
 ### 상태 관리
 
-한 컴포넌트에서만 쓰는 값은 `useState`, 여러 화면이 함께 쓰는 값은 `<기능>/viewmodel/xxxStore.ts`에 둡니다.
+한 화면에서만 쓰는 값은 그 화면의 훅(`hooks/useXxx.ts`) 안에서 `useState`로, 여러 화면이 함께 쓰는 값은 `src/store/<도메인>/xxxStore.ts`에 둡니다.
 
 store의 값은 하나씩 꺼내 씁니다.
 

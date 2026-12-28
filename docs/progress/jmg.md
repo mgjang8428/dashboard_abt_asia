@@ -2,16 +2,17 @@
 
 `jmg`의 세부 진행 상황을 적는다. 팀 전체가 알아야 하는 것은 [`docs/progress.md`](../progress.md)에도 적는다.
 
-## client 폴더 구조 개편 (진행 중)
+## client 폴더 구조 개편 (완료)
 
-브랜치 `refact/jmg/client-structure`. 화면의 동작은 바꾸지 않는다. 구조와 이유는 [결정 기록](../decisions.md)의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔"에 있다.
+브랜치 `feature-fin/jmg/client-structure`(`develop`에 합침, #8, 2026-12-28). 화면의 동작은 바꾸지 않는다. 구조와 이유는 [결정 기록](../decisions.md)의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔"에 있다.
 
 - [x] 1단계: `App`, `routes/`, `layouts/`, `store/navigationStore.ts`, `auth`, `dashboard`. 전체 검사 통과 (2026-12-27)
 - [x] 2단계: `components/`와 `admin`, 레이아웃을 `Header`, `MenuTabs`, `Content`로 나누기. 전체 검사 통과 (2026-12-27)
 - [x] 2, 3단계를 `jmg` 웹앱에 배포하고 확인 (사용자, 2026-12-27)
 - [x] 모든 단계의 컴포넌트와 훅을 `components/`, `hooks/`로 통일 (2026-12-27)
 - [x] 3단계: `recruit`를 `posting`, `applicant`, `invitation`으로 나눠 이동. 전체 검사 통과 (2026-12-27)
-- [ ] `develop`에 합치기 전에 `kjw`에게 `recruit` 파일 위치가 바뀐 것을 알리고 순서 맞추기
+- [x] `develop`에 합치기 전에 `kjw`에게 `recruit` 파일 위치가 바뀐 것을 알리기 (사용자, 2026-12-28)
+- [x] `develop`에 합치고 배포 (#8, 2026-12-28)
 - [x] 4단계: `recruitStore`를 영역별 파일로 나누고(`useRecruitStore`는 하나로 유지), `PostingBoard`의 props를 각 컴포넌트의 훅으로 옮김. 바꾸기 전후 빌드를 Chrome에서 같은 순서로 조작해 화면과 요청이 같은 것을 확인 (2026-12-27)
 - [x] 4단계를 `jmg` 웹앱에 배포하고 확인 (사용자, 2026-12-27)
 - [x] 내용 영역 80% 너비, 머리글과 메뉴 고정 (2026-12-27)
