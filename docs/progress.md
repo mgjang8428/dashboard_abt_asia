@@ -9,7 +9,7 @@
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
 | [`jmg`](progress/jmg.md) | `refact/jmg/client-structure` | client 폴더 구조 개편. 구조는 `docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔" | 1~4단계(폴더 이동, `recruitStore`와 props 정리)를 모두 `jmg` 웹앱에서 확인함(2026-12-27). 12-28 시연 뒤 `develop`에 합친다. 앞 작업인 0009, fix 0001, fix 0002, 0003은 `develop`에 합침(2026-12-26, 0003의 사번 앞자리 0은 보류) |
-| [`kjw`](progress/kjw.md) | `feature/kjw/board-columns` | PM 피드백(2026-12-28) 반영: 보드 5칸, 이메일로 면접관 추가, PDF 연락처 자동 입력 | 보드 5칸 작업 중 (2026-12-28). 앞 작업인 0006~0008, [fix 0003](fixes/0003_resume-pdf-access.md), 0007 지원자 수정·삭제와 상세 칸 디자인은 `develop`에 합침(#5, #7). 속도 개선은 명세 초안까지 씀. 0006의 공고 원문 편집은 승인 대기 |
+| [`kjw`](progress/kjw.md) | `feature/kjw/board-columns` | PM 피드백(2026-12-28) 반영: 보드 5칸, 이메일로 면접관 추가, PDF 연락처 자동 입력 | 보드 5칸 구현 완료, 작업자 확인과 배포 대기 (2026-12-28). 앞 작업인 0006~0008, [fix 0003](fixes/0003_resume-pdf-access.md), 0007 지원자 수정·삭제와 상세 칸 디자인은 `develop`에 합침(#5, #7). 속도 개선은 명세 초안까지 씀. 0006의 공고 원문 편집은 승인 대기 |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
 
