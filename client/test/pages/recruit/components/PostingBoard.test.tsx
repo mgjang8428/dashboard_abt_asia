@@ -106,6 +106,13 @@ describe('PostingBoard', () => {
     expect(html).not.toContain('보류')
   })
 
+  it('칸 머리는 칸 이름 옆에 인원 수를 쓰고 설명은 아래 줄에 둔다', () => {
+    const html = render(true)
+
+    expect(html).toMatch(/<h5[^>]*>서류 접수 <span[^>]*>1<\/span><\/h5><p[^>]*>관리자 차례<\/p>/)
+    expect(html).toMatch(/<h5[^>]*>불합격 <span[^>]*>0<\/span><\/h5><p[^>]*>전형 종료<\/p>/)
+  })
+
   it('관리자가 아니면 상세 패널에 정보 수정, 메모, 삭제, 단계 칩 버튼이 없다', () => {
     const viewer = render(false)
 

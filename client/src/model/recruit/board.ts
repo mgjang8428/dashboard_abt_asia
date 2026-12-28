@@ -56,10 +56,20 @@ export function daysLabel(days: number): string {
   return days === 0 ? '오늘' : `${days}일째`
 }
 
-/** 카드의 둘째 줄. 며칠째 값이 없는 것은 초대받은 일반이 보는 입사 프로세스 단계다. */
-export function cardDaysText({ days_in_stage }: Applicant): string {
+/**
+ * 카드의 둘째 줄. 불합격은 며칠째 대신 옮긴 날짜를 보여준다.
+ * 며칠째 값이 없는 것은 초대받은 일반이 보는 입사 프로세스 단계다.
+ */
+export function cardDaysText({ stage, days_in_stage }: Applicant): string {
   if (days_in_stage === undefined) return '입사 프로세스 중'
-  return days_in_stage === null ? '날짜 없음' : daysLabel(days_in_stage)
+  if (days_in_stage === null) return '날짜 없음'
+  return stage === 'REJECTED' ? koreanDaysAgo(days_in_stage) : daysLabel(days_in_stage)
+}
+
+/** 한국 날짜로 오늘부터 며칠 전의 `12/24`. 서버가 센 며칠째를 옮긴 날짜로 되돌린다. */
+function koreanDaysAgo(days: number): string {
+  // 한국은 서머타임이 없어 하루가 항상 24시간이다
+  return koreanMonthDay(new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString())!
 }
 
 /** 차수는 면접요청과 면접완료에서만 1차부터 표시한다. */

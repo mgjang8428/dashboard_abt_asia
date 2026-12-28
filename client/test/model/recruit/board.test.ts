@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   cardDaysText,
   applyMoves,
@@ -32,6 +32,10 @@ function applicant(applicant_id: number, stage: ApplicantStage, fields: Partial<
 const ids = (applicants: Applicant[]) => applicants.map(({ applicant_id }) => applicant_id)
 
 describe('board', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   const applicants = [
     applicant(1, 'REJECTED'),
     applicant(2, 'DOCUMENT'),
@@ -67,6 +71,29 @@ describe('board', () => {
     [undefined, '입사 프로세스 중'],
   ])('며칠째가 %s이면 "%s"로 보여준다', (days_in_stage, text) => {
     expect(cardDaysText(applicant(1, 'ONBOARDING', { days_in_stage }))).toBe(text)
+  })
+
+  it.each([
+    ['2026-12-28T12:00:00+09:00', 0, '12/28'],
+    ['2026-12-28T12:00:00+09:00', 8, '12/20'],
+    // 한국 자정 앞뒤
+    ['2026-12-20T23:59:59+09:00', 0, '12/20'],
+    ['2026-12-21T00:00:00+09:00', 0, '12/21'],
+    ['2026-12-21T00:00:00+09:00', 1, '12/20'],
+    // 달과 해가 바뀐다
+    ['2026-03-01T00:30:00+09:00', 1, '2/28'],
+    ['2027-01-01T00:00:00+09:00', 0, '1/1'],
+    ['2027-01-01T00:00:00+09:00', 1, '12/31'],
+    ['2027-01-03T08:00:00+09:00', 5, '12/29'],
+  ])('지금이 %s이고 며칠째가 %i인 불합격은 옮긴 날짜 "%s"로 보여준다', (now, days_in_stage, text) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(now))
+
+    expect(cardDaysText(applicant(1, 'REJECTED', { days_in_stage }))).toBe(text)
+  })
+
+  it('옮긴 날짜를 모르는 불합격은 "날짜 없음"으로 보여준다', () => {
+    expect(cardDaysText(applicant(1, 'REJECTED', { days_in_stage: null }))).toBe('날짜 없음')
   })
 
   it.each(['INTERVIEW_REQUEST', 'INTERVIEW_DONE'] as const)('%s 단계는 1차부터 차수를 표시한다', (stage) => {

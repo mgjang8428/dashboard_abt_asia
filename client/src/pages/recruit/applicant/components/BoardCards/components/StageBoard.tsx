@@ -23,8 +23,10 @@ function StageBoard({ columns, selectedId, drag, onToggle }: Props) {
             className={`flex flex-col gap-2 rounded-md p-2 ${dropStyle(drag, column.stage, 'bg-gray-100')}`}
           >
             <div className="px-1">
-              <h5 className="font-bold">{column.label}</h5>
-              <p className="text-3xl font-bold text-gray-900 tabular-nums">{column.cards.length}</p>
+              <h5 className="font-bold">
+                {column.label}{' '}
+                <span className="text-sm font-normal text-gray-500 tabular-nums">{column.cards.length}</span>
+              </h5>
               <p className="text-xs text-gray-500">{column.description}</p>
             </div>
             {column.cards.map((card) => (
