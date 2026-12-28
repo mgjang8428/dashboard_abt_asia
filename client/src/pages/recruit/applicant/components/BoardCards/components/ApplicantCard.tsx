@@ -10,10 +10,10 @@ interface Props {
 }
 
 function ApplicantCard({ card, selected, drag, onToggle }: Props) {
-  const { applicant_id, name, round, daysText, overdue, saving } = card
+  const { applicant_id, stage, name, round, daysText, overdue, saving } = card
   const tone = overdue
     ? 'bg-orange-100 text-amber-900 hover:bg-orange-200'
-    : 'bg-white text-gray-700 hover:bg-gray-50'
+    : `bg-white hover:bg-gray-50 ${stage === 'REJECTED' ? 'text-gray-500' : 'text-gray-700'}`
   const border = selected ? 'border-[#9E1F24] ring-1 ring-[#9E1F24]' : 'border-gray-200'
 
   return (
