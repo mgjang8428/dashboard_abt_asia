@@ -9,9 +9,9 @@
 | 0003 | [직원 데이터 수동 동기화](0003_employee-sync.md) | 관리자가 RAW 직원 데이터를 동기화하고 직원 수, 최근 동기화, 로그, 삭제된 직원을 확인. 동기화 초기화 | 구현 완료 | 2026-12-25 | `feature-fin/jmg/employee-sync` |
 | 0004 | [사용자 관리](0004_admin-user-manage.md) | 관리자가 직원과 임의 사용자의 접근·권한을 관리. **0003보다 먼저 구현** | 구현 완료 | 2026-12-24 | `feature-fin/jmg/admin-user-manage` |
 | 0005 | [시스템 로그와 시스템 설정](0005_system-log.md) | server 로그를 날짜별로 저장해 레벨별로 보고, `DEBUG`·`INFO` 기록을 켜고 끔 | 구현 완료 | 2026-12-24 | `feature-fin/jmg/system-log` |
-| 0006 | [공고별 채용 보드 보기](0006_job-posting.md) | 상단 탭(채용 공고, 대시보드), 오래 멈춘 순의 공고 목록, 공고를 누르면 펼쳐지는 5칸 지원자 보드를 권한에 맞게 봄. 공고 내용 보기와 공유, 공고 원문 편집 (채용 화면 1단계) | 승인 (공고 원문 편집만 승인 대기) | 2026-12-24 | `feature-fin/kjw/job-posting` |
+| 0006 | [공고별 채용 보드 보기](0006_job-posting.md) | 상단 탭(채용 공고, 대시보드), 오래 멈춘 순의 공고 목록, 공고를 누르면 펼쳐지는 5칸 지원자 보드를 권한에 맞게 봄. 공고 내용 보기와 공유, 공고 원문 편집 (채용 화면 1단계) | 승인 (공고 원문 편집은 승인 대기) | 2026-12-24 | `feature-fin/kjw/job-posting` |
 | 0007 | [지원자 관리](0007_applicant-manage.md) | 관리자가 지원자를 등록·수정·삭제하고 단계를 옮김. 한 줄 메모, 면접 차수 자동 계산, 상세 칸 디자인 (채용 화면 2단계) | 승인 | 2026-12-25 (상세 칸 디자인은 2026-12-27) | 등록·옮기기 `feature-fin/kjw/applicant-manage`, 수정·삭제 `feature/kjw/applicant-edit`, 상세 칸 디자인 `feature/kjw/applicant-detail` |
-| 0008 | [면접관 초대](0008_interviewer-invite.md) | 관리자가 공고마다 면접관을 찾아 초대하고 취소함. 초대받은 일반도 그 공고의 지원자를 봄 (채용 화면 3단계). 이메일로 초대하고 멤버로 함께 등록하는 변경안 | 초안 (이메일 초대 변경은 승인 대기, 그 전 내용은 승인받아 구현함) | 2026-12-25 (이메일 초대는 없음) | `feature-fin/kjw/interviewer-invite`, 이메일 초대 `feature/kjw/board-columns` |
+| 0008 | [면접관 초대](0008_interviewer-invite.md) | 관리자가 공고마다 면접관을 찾아 초대하고 취소함. 초대받은 일반도 그 공고의 지원자를 봄 (채용 화면 3단계). 이메일로 초대하면서 멤버 등록이나 차단 해제도 함께 함 | 승인 | 2026-12-25 (이름 검색 방식) | `feature-fin/kjw/interviewer-invite`, 이메일 초대 `feature/kjw/board-columns` |
 | 0009 | [권한별 메뉴 접근 제한](0009_menu-access.md) | 관리자가 C레벨과 일반의 메뉴(채용 공고, 대시보드)를 켜고 끔. 꺼진 메뉴의 API는 server가 거부 | 구현 완료 | 2026-12-26 | `feature-fin/jmg/menu-access` |
 
 ## 예정
