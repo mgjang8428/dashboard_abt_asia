@@ -4,7 +4,7 @@ const GENERAL_ROLE_ID = 3
 
 /**
  * 공고 하나의 지원자를 어디까지 볼 수 있는지.
- * FULL: 전부, WITH_SALARY: 메모 제외, WITHOUT_SALARY: 연봉·메모·오퍼레터 기간 제외, NONE: 볼 수 없음.
+ * FULL: 전부, WITH_SALARY: 메모 제외, WITHOUT_SALARY: 연봉·메모·입사 프로세스 기간 제외, NONE: 볼 수 없음.
  */
 export type ViewScope = 'FULL' | 'WITH_SALARY' | 'WITHOUT_SALARY' | 'NONE'
 

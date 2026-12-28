@@ -100,8 +100,8 @@ export function toApplicantResult(
     scope: Exclude<ViewScope, 'NONE'>,
     today: Date,
 ): ApplicantResult {
-    // 연봉을 볼 수 없는 사람에게는 오퍼레터 단계의 기간도 보내지 않는다
-    const hidesPeriod = scope === 'WITHOUT_SALARY' && applicant.stage === 'OFFER'
+    // 연봉을 볼 수 없는 사람에게는 입사 프로세스 단계의 기간도 보내지 않는다
+    const hidesPeriod = scope === 'WITHOUT_SALARY' && applicant.stage === 'ONBOARDING'
     return {
         applicant_id: applicant.applicant_id!,
         name: applicant.name,

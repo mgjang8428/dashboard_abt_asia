@@ -53,7 +53,7 @@ function ExpandableRow({ posting, expanded, onToggle, children }: RowProps) {
           <span className="justify-self-start">
             <StatusBadge posting={posting} />
           </span>
-          <span className="col-span-3 col-start-2 row-start-2 grid grid-cols-3 gap-y-1 tabular-nums sm:grid-cols-[repeat(3,6.5rem)] md:grid-cols-[4rem_5.75rem_5.75rem_4rem_4rem_4rem] xl:col-span-1 xl:col-start-4 xl:row-start-1">
+          <span className="col-span-3 col-start-2 row-start-2 grid grid-cols-2 gap-y-1 tabular-nums sm:grid-cols-[repeat(2,6.5rem)] md:grid-cols-[4rem_5.75rem_5.75rem_4rem] xl:col-span-1 xl:col-start-4 xl:row-start-1">
             {posting.counts.map(({ stage, label, count }, index) => (
               <span
                 key={stage}

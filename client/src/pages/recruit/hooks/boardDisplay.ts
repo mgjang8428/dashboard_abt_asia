@@ -38,8 +38,6 @@ export interface Card {
   saving: boolean
   name: string
   round: string | null
-  /** 여러 단계를 묶은 칸에서만 있다. */
-  stageLabel: string | null
   daysText: string
   overdue: boolean
 }
@@ -110,7 +108,7 @@ export interface Detail {
   applicant: Applicant
 }
 
-/** 단계를 고르는 칸의 항목. 보류와 불합격까지 8개다. */
+/** 단계를 고르는 칸의 항목. 불합격까지 5개다. */
 export const STAGE_OPTIONS = (Object.keys(STAGE_LABELS) as Applicant['stage'][]).map((value) => ({
   value,
   label: STAGE_LABELS[value],
@@ -136,12 +134,7 @@ export function toPostingRow(posting: PostingListItem): PostingRow {
 }
 
 /** 지원자 카드. 저장 중이면 막힌 것으로 표시한다. savingIds는 정보나 메모를 저장 중인 지원자다. */
-function toCard(
-  applicant: Applicant,
-  moves: Moves,
-  savingIds: number[],
-  stageLabel: string | null,
-): Card {
+function toCard(applicant: Applicant, moves: Moves, savingIds: number[]): Card {
   const moving = applicant.applicant_id in moves
   const saving = moving || savingIds.includes(applicant.applicant_id)
   return {
@@ -151,25 +144,19 @@ function toCard(
     name: applicant.name,
     // 옮긴 뒤의 차수는 서버가 정하므로 저장하는 동안에는 보여주지 않는다
     round: moving ? null : roundText(applicant),
-    stageLabel,
     daysText: cardDaysText(applicant),
     overdue: applicant.is_overdue ?? false,
   }
 }
 
-/** 6칸과 각 칸의 카드. */
+/** 5칸과 각 칸의 카드. */
 export function toCardColumns(applicants: Applicant[], moves: Moves = {}, savingIds: number[] = []): Column[] {
   return toColumns(applicants).map(({ stage, label, description, applicants: inStage }) => ({
     stage,
     label,
     description,
-    cards: inStage.map((applicant) => toCard(applicant, moves, savingIds, null)),
+    cards: inStage.map((applicant) => toCard(applicant, moves, savingIds)),
   }))
-}
-
-/** 보류와 불합격 카드. 어느 쪽인지 표시한다. */
-export function toClosedCard(applicant: Applicant, moves: Moves = {}, savingIds: number[] = []): Card {
-  return toCard(applicant, moves, savingIds, STAGE_LABELS[applicant.stage])
 }
 
 /** 관리자는 초대 정보로, 그 외에는 이름만으로 만든다. */

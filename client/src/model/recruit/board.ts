@@ -2,23 +2,19 @@ import type { Applicant, ApplicantStage, Board, PostingListItem, StageCounts } f
 
 /** 보드에 나란히 두는 칸. 보드의 순서대로 둔다. */
 const COLUMNS: { stage: ApplicantStage; description: string }[] = [
+  { stage: 'REJECTED', description: '전형 종료' },
   { stage: 'DOCUMENT', description: '관리자 차례' },
   { stage: 'INTERVIEW_REQUEST', description: '시간 잡는 중' },
   { stage: 'INTERVIEW_DONE', description: '면접관 차례' },
-  { stage: 'EVALUATION', description: '최종 결정 대기' },
-  { stage: 'OFFER', description: '지원자와 협의' },
-  { stage: 'HIRED', description: '입사 준비' },
+  { stage: 'ONBOARDING', description: '협의·입사 준비' },
 ]
 
 export const STAGE_LABELS: Record<ApplicantStage, string> = {
-  DOCUMENT: '서류접수',
-  INTERVIEW_REQUEST: '면접요청',
-  INTERVIEW_DONE: '면접완료',
-  EVALUATION: '평가',
-  OFFER: '오퍼레터',
-  HIRED: '입사확정',
-  ON_HOLD: '보류',
   REJECTED: '불합격',
+  DOCUMENT: '서류 접수',
+  INTERVIEW_REQUEST: '면접 요청',
+  INTERVIEW_DONE: '면접 완료',
+  ONBOARDING: '입사 프로세스',
 }
 
 /** 공고 줄에 쓰는 짧은 단계 이름. 보드의 칸 순서대로 둔다. */
@@ -26,9 +22,7 @@ const SHORT_LABELS: [stage: keyof StageCounts, label: string][] = [
   ['DOCUMENT', '서류'],
   ['INTERVIEW_REQUEST', '면접요청'],
   ['INTERVIEW_DONE', '면접완료'],
-  ['EVALUATION', '평가'],
-  ['OFFER', '오퍼'],
-  ['HIRED', '입사'],
+  ['ONBOARDING', '입사'],
 ]
 
 /** 공고 줄의 단계별 인원 수. 인원 수를 받지 못한 공고는 비어 있다. */
@@ -48,7 +42,7 @@ export interface BoardColumn {
   applicants: Applicant[]
 }
 
-/** 지원자를 6칸으로 나눈다. 받은 순서를 유지한다. */
+/** 지원자를 5칸으로 나눈다. 받은 순서를 유지한다. */
 export function toColumns(applicants: Applicant[]): BoardColumn[] {
   return COLUMNS.map(({ stage, description }) => ({
     stage,
@@ -58,18 +52,13 @@ export function toColumns(applicants: Applicant[]): BoardColumn[] {
   }))
 }
 
-/** 보드 아래 한 칸에 묶는 보류와 불합격. 받은 순서를 유지한다. */
-export function closedApplicants(applicants: Applicant[]): Applicant[] {
-  return applicants.filter(({ stage }) => stage === 'ON_HOLD' || stage === 'REJECTED')
-}
-
 export function daysLabel(days: number): string {
   return days === 0 ? '오늘' : `${days}일째`
 }
 
-/** 카드의 둘째 줄. 며칠째 값이 없는 것은 초대받은 일반이 보는 오퍼레터 단계다. */
+/** 카드의 둘째 줄. 며칠째 값이 없는 것은 초대받은 일반이 보는 입사 프로세스 단계다. */
 export function cardDaysText({ days_in_stage }: Applicant): string {
-  if (days_in_stage === undefined) return '오퍼레터 중'
+  if (days_in_stage === undefined) return '입사 프로세스 중'
   return days_in_stage === null ? '날짜 없음' : daysLabel(days_in_stage)
 }
 
@@ -126,7 +115,7 @@ export function replaceApplicant(applicants: Applicant[], saved: Applicant): App
   return insertApplicant(applicants.filter(({ applicant_id }) => applicant_id !== saved.applicant_id), saved)
 }
 
-/** 한 명이 다른 단계로 갔을 때의 인원 수. 6칸에 없는 보류와 불합격은 세지 않는다. */
+/** 한 명이 다른 단계로 갔을 때의 인원 수. 불합격은 세지 않는다. */
 export function shiftCounts(counts: StageCounts, from: ApplicantStage, to: ApplicantStage): StageCounts {
   const shifted: Record<string, number> = { ...counts }
   if (from in shifted) shifted[from]--

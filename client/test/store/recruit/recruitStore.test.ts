@@ -175,7 +175,7 @@ describe('recruitStore', () => {
   })
 
   describe('지원자 옮기기', () => {
-    const counts = { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 }
+    const counts = { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 }
     const person = (applicant_id: number, fields: Partial<Applicant> = {}): Applicant => ({
       applicant_id,
       name: `지원자${applicant_id}`,
@@ -244,18 +244,19 @@ describe('recruitStore', () => {
       vi.mocked(moveStage).mockReturnValue(deferred<Applicant>().promise)
 
       await state().moveApplicant(1, 'DOCUMENT')
-      void state().moveApplicant(1, 'OFFER')
-      await state().moveApplicant(1, 'HIRED')
+      void state().moveApplicant(1, 'ONBOARDING')
+      await state().moveApplicant(1, 'INTERVIEW_DONE')
 
       expect(moveStage).toHaveBeenCalledTimes(1)
     })
 
-    it('보류로 옮기면 6칸의 수에서만 빠진다', async () => {
+    it('불합격으로 옮기면 REJECTED로 저장하고 공고 줄의 수에서만 빠진다', async () => {
       await state().open()
-      vi.mocked(moveStage).mockResolvedValueOnce(saved(1, 'ON_HOLD'))
+      vi.mocked(moveStage).mockResolvedValueOnce(saved(1, 'REJECTED'))
 
-      await state().moveApplicant(1, 'ON_HOLD')
+      await state().moveApplicant(1, 'REJECTED')
 
+      expect(moveStage).toHaveBeenCalledExactlyOnceWith({ applicant_id: 1, updated_at: 'u1', stage: 'REJECTED' })
       expect(row()).toMatchObject(rowOf(1, 0, 1))
     })
 
@@ -351,7 +352,7 @@ describe('recruitStore', () => {
   })
 
   describe('지원자 등록', () => {
-    const counts = { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 }
+    const counts = { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 }
     const input = { posting_id: 'A', name: '지원자A' } as NewApplicant
     const added: Applicant = {
       applicant_id: 7,
@@ -478,7 +479,7 @@ describe('recruitStore', () => {
   })
 
   it('보드가 403이면 보던 지원자 정보와 그 줄의 인원 수를 지우고 서버의 안내를 남긴다', async () => {
-    const counts = { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 }
+    const counts = { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 }
     vi.mocked(getPostings).mockResolvedValue(
       ['A', 'B'].map((id) => ({ ...posting(id), stage_counts: counts, overdue_count: 1 })),
     )
@@ -759,7 +760,7 @@ describe('recruitStore', () => {
       vi.mocked(getPostings).mockResolvedValue(
         ['A', 'B'].map((id) => ({
           ...posting(id),
-          stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 },
+          stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 },
           overdue_count: 1,
         })),
       )
@@ -825,7 +826,7 @@ describe('recruitStore', () => {
 
       const first = state().saveMemo(1)
       await state().saveMemo(1)
-      await state().moveApplicant(1, 'OFFER')
+      await state().moveApplicant(1, 'ONBOARDING')
       await expect(state().editApplicant(1, 'u1', { name: '지원자B' })).rejects.toThrow()
 
       expect(state().savingIds).toEqual([1])
@@ -840,7 +841,7 @@ describe('recruitStore', () => {
     it('옮기는 동안에는 수정과 메모를 보내지 않는다', async () => {
       const slow = deferred<Applicant>()
       vi.mocked(moveStage).mockReturnValue(slow.promise)
-      const moving = state().moveApplicant(1, 'OFFER')
+      const moving = state().moveApplicant(1, 'ONBOARDING')
 
       state().changeMemo(1, '메모')
       await state().saveMemo(1)
@@ -848,7 +849,7 @@ describe('recruitStore', () => {
 
       expect(updateMemo).not.toHaveBeenCalled()
       expect(updateApplicant).not.toHaveBeenCalled()
-      slow.resolve(saved({ stage: 'OFFER' }))
+      slow.resolve(saved({ stage: 'ONBOARDING' }))
       await moving
     })
 
@@ -934,7 +935,7 @@ describe('recruitStore', () => {
 
       await state().removeApplicant(1)
       await state().saveMemo(1)
-      await state().moveApplicant(1, 'OFFER')
+      await state().moveApplicant(1, 'ONBOARDING')
       await expect(state().editApplicant(1, 'u1', { name: '지원자B' })).rejects.toThrow()
 
       expect(deleteApplicant).toHaveBeenCalledTimes(1)

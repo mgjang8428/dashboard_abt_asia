@@ -70,7 +70,7 @@ describe('Applicant', () => {
             expect(applicant.isOverdue(after(limit + 1))).toBe(true)
         })
 
-        it.each<ApplicantStage>(['EVALUATION', 'OFFER', 'HIRED', 'ON_HOLD', 'REJECTED'])('%s는 30일째여도 false다', (stage) => {
+        it.each<ApplicantStage>(['ONBOARDING', 'REJECTED'])('%s는 30일째여도 false다', (stage) => {
             expect(createApplicant({ stage, stage_changed_at: changedOn }).isOverdue(after(30))).toBe(false)
         })
     })
@@ -81,21 +81,19 @@ describe('Applicant', () => {
         it.each<[ApplicantStage | null, ApplicantStage, number | null, number | null, number | null]>([
             // 출발, 도착, 지금 차수, 이력의 차수, 옮긴 뒤 차수
             ['INTERVIEW_DONE', 'INTERVIEW_REQUEST', 1, null, 2],
+            ['INTERVIEW_DONE', 'INTERVIEW_REQUEST', null, 2, 3],
             ['INTERVIEW_DONE', 'INTERVIEW_REQUEST', null, null, 2],
-            ['EVALUATION', 'INTERVIEW_REQUEST', null, 2, 3],
-            ['EVALUATION', 'INTERVIEW_REQUEST', null, null, 2],
             ['DOCUMENT', 'INTERVIEW_REQUEST', null, null, 1],
-            ['ON_HOLD', 'INTERVIEW_REQUEST', null, 2, 2],
+            ['ONBOARDING', 'INTERVIEW_REQUEST', null, 2, 2],
+            ['REJECTED', 'INTERVIEW_REQUEST', null, 2, 2],
             [null, 'INTERVIEW_REQUEST', null, null, 1],
             ['INTERVIEW_REQUEST', 'INTERVIEW_DONE', 2, 1, 2],
             ['INTERVIEW_REQUEST', 'INTERVIEW_DONE', null, null, 1],
-            ['EVALUATION', 'INTERVIEW_DONE', null, 3, 3],
+            ['ONBOARDING', 'INTERVIEW_DONE', null, 3, 3],
             ['DOCUMENT', 'INTERVIEW_DONE', null, null, 1],
-            ['INTERVIEW_DONE', 'EVALUATION', 2, 2, null],
+            ['INTERVIEW_DONE', 'ONBOARDING', 2, 2, null],
             ['INTERVIEW_REQUEST', 'DOCUMENT', 2, 2, null],
-            ['INTERVIEW_REQUEST', 'OFFER', 2, 2, null],
-            ['INTERVIEW_REQUEST', 'HIRED', 2, 2, null],
-            ['INTERVIEW_DONE', 'ON_HOLD', 2, 2, null],
+            ['INTERVIEW_REQUEST', 'ONBOARDING', 2, 2, null],
             ['INTERVIEW_DONE', 'REJECTED', 2, 2, null],
         ])('%s → %s (지금 %s, 이력 %s)이면 차수는 %s다', (from, to, current, history, expected) => {
             const applicant = createApplicant({ stage: from, interview_round: current })
@@ -114,7 +112,7 @@ describe('Applicant', () => {
         it('다른 값이 등록 규칙에 맞지 않아도 옮긴다', () => {
             const applicant = createApplicant({ name: '', applied_on: '어제', resume_link: 'javascript:alert(1)', desired_salary: '협의' })
 
-            expect(applicant.moveTo('OFFER', null, AT)).toBe(true)
+            expect(applicant.moveTo('ONBOARDING', null, AT)).toBe(true)
         })
     })
 

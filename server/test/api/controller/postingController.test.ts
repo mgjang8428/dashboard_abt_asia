@@ -30,7 +30,7 @@ describe('postingController', () => {
             // 오늘은 2026-12-22(가짜 시계)
             addApplicant('1', '서류접수', '2026-12-19T10:00:00+09:00', { applied_on: '2026-12-10' })
             addApplicant('2', '오퍼레터', '2026-12-01T10:00:00+09:00', { applied_on: '2026-12-01', interview_round: '2' })
-            addApplicant('3', '보류', '', { applied_on: '2026-12-02', portfolio_link: 'javascript:alert(1)' })
+            addApplicant('3', '불합격', '', { applied_on: '2026-12-02', portfolio_link: 'javascript:alert(1)' })
             addApplicant('4', '모름', '')
             addApplicant('5', '평가', '2026-12-20T10:00:00+09:00', { deleted_at: '2026-12-21T00:00:00+09:00' })
             addApplicant('6', '평가', '2026-12-20T10:00:00+09:00', { posting_id: 'P-2' })
@@ -98,12 +98,12 @@ describe('postingController', () => {
                     postings: [
                         {
                             posting_id: 'P-1', title: '공고1', status: '진행', link: 'https://example.com/p1', can_view_applicants: true,
-                            stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 1, HIRED: 0 },
+                            stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 1 },
                             overdue_count: 1,
                         },
                         {
                             posting_id: 'P-2', title: '공고2', status: '', link: null, can_view_applicants: true,
-                            stage_counts: { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 1, OFFER: 0, HIRED: 0 },
+                            stage_counts: { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, ONBOARDING: 0 },
                             overdue_count: 0,
                         },
                     ],
@@ -183,7 +183,7 @@ describe('postingController', () => {
                 }
             })
 
-            it('초대받은 일반에게는 오퍼레터 단계의 며칠째·주황이 없고, 그 카드는 순서에서도 뒤에 둔다', () => {
+            it('초대받은 일반에게는 입사 프로세스 단계의 며칠째·주황이 없고, 그 카드는 순서에서도 뒤에 둔다', () => {
                 const data = board(login(3, ['P-1']))
 
                 expect(applicant(data, 2)).not.toHaveProperty('days_in_stage')
@@ -192,6 +192,31 @@ describe('postingController', () => {
                 expect(applicant(data, 3)).toMatchObject({ days_in_stage: null, is_overdue: false })
                 // 며칠째가 없는 카드끼리는 지원일 순
                 expect(data.applicants.map((item) => item.applicant_id)).toEqual([1, 2, 3])
+            })
+
+            it.each(['입사프로세스', '오퍼레터', '입사확정'])(
+                '시트의 값이 "%s"면 일반에게만 며칠째·주황을 빼고, 관리자와 C레벨에게는 보낸다', (stage) => {
+                    addApplicant('7', stage, '2026-12-20T10:00:00+09:00')
+
+                    const general = applicant(board(login(3, ['P-1'])), 7)
+                    expect(general.stage).toBe('ONBOARDING')
+                    expect(general).not.toHaveProperty('days_in_stage')
+                    expect(general).not.toHaveProperty('is_overdue')
+                    for (const token of [login(1), login(2, ['P-1'])]) {
+                        expect(applicant(board(token), 7)).toMatchObject({ stage: 'ONBOARDING', days_in_stage: 2, is_overdue: false })
+                    }
+                })
+
+            it('보류는 보드와 인원 수에서 빠지고 관리자의 excluded_count에 들어간다', () => {
+                addApplicant('7', '보류', '2026-12-20T10:00:00+09:00')
+                const token = login(1)
+
+                const data = board(token)
+
+                expect(data.excluded_count).toBe(2)
+                expect(applicant(data, 7)).toBeUndefined()
+                expect((getPostings(token).data as PostingListResponse).postings[0].stage_counts)
+                    .toEqual({ DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 1 })
             })
 
             it.each([
@@ -333,7 +358,7 @@ describe('postingController', () => {
         /** 오늘(가짜 시계)은 2026-12-22. */
         const daysAgo = (days: number) => `${new Date(Date.UTC(2026, 11, 22 - days)).toISOString().slice(0, 10)}T09:00:00+09:00`
 
-        const STAGES = ['DOCUMENT', 'INTERVIEW_REQUEST', 'INTERVIEW_DONE', 'EVALUATION', 'OFFER', 'HIRED']
+        const STAGES = ['DOCUMENT', 'INTERVIEW_REQUEST', 'INTERVIEW_DONE', 'ONBOARDING']
         const NO_APPLICANTS = Object.fromEntries(STAGES.map((stage) => [stage, 0]))
 
         let applicantCount: number
@@ -402,6 +427,7 @@ describe('postingController', () => {
             addApplicant('P-1', '평가', 30)
             addApplicant('P-1', '오퍼레터', 30)
             addApplicant('P-1', '입사확정', 30)
+            addApplicant('P-1', '입사 프로세스', 30)
             addApplicant('P-1', '보류', 30)
             addApplicant('P-1', '불합격', 30)
             addApplicant('P-1', '모름', 30)
@@ -415,9 +441,9 @@ describe('postingController', () => {
                 expect(first.posting_id).toBe('P-1')
                 expect(first.stage_counts).toEqual(Object.fromEntries(
                     STAGES.map((stage) => [stage, applicants.filter((applicant) => applicant.stage === stage).length])))
-                expect(first.stage_counts).toEqual({ DOCUMENT: 2, INTERVIEW_REQUEST: 1, INTERVIEW_DONE: 1, EVALUATION: 1, OFFER: 1, HIRED: 1 })
+                expect(first.stage_counts).toEqual({ DOCUMENT: 2, INTERVIEW_REQUEST: 1, INTERVIEW_DONE: 2, ONBOARDING: 3 })
                 expect(first.overdue_count).toBe(applicants.filter((applicant) => applicant.is_overdue).length)
-                expect(first.overdue_count).toBe(3)
+                expect(first.overdue_count).toBe(4)
                 expect(second).toMatchObject({ posting_id: 'P-2', stage_counts: NO_APPLICANTS, overdue_count: 0 })
             }
         })
@@ -464,7 +490,7 @@ describe('postingController', () => {
             addPosting('TWO', '진행', 4)
             addApplicant('ONE_SHORT', '서류접수', 5)
             // 주황이 아닌 카드의 날짜는 쓰지 않는다
-            addApplicant('ONE_SHORT', '평가', 30)
+            addApplicant('ONE_SHORT', '입사프로세스', 30)
             addApplicant('ONE_LONG', '서류접수', 9)
             addApplicant('TWO', '서류접수', 3)
             addApplicant('TWO', '서류접수', 3)
@@ -496,16 +522,16 @@ describe('postingController', () => {
                 .toEqual([['P-3', 'P-2', 'P-1'], ['P-3', 'P-2', 'P-1']])
         })
 
-        it('오퍼레터 지원자의 단계 변경 시각이 바뀌어도 초대받은 일반의 순서와 개수가 그대로다', () => {
+        it('입사 프로세스 지원자의 단계 변경 시각이 바뀌어도 초대받은 일반의 순서와 개수가 그대로다', () => {
             addPosting('P-1', '진행', 1)
             addPosting('P-2', '진행', 2)
-            const offer = addApplicant('P-1', '오퍼레터', 0)
+            const onboarding = addApplicant('P-1', '입사프로세스', 0)
             addApplicant('P-1', '서류접수', 5)
             addApplicant('P-2', '서류접수', 5)
             const token = login(3, ['P-1', 'P-2'])
             const before = list(token)
 
-            changeStageChangedAt(offer, 90)
+            changeStageChangedAt(onboarding, 90)
 
             expect(list(token)).toEqual(before)
         })

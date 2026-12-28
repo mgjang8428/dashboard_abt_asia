@@ -10,11 +10,11 @@ interface Props {
   onToggle: (applicantId: number) => void
 }
 
-/** 6칸 보드. 좁은 화면에서는 가로로 스크롤한다. */
+/** 5칸 보드. 좁은 화면에서는 가로로 스크롤한다. */
 function StageBoard({ columns, selectedId, drag, onToggle }: Props) {
   return (
     <div className="overflow-x-auto pb-1">
-      <div className="grid min-w-[60rem] grid-cols-6 gap-3">
+      <div className="grid min-w-[50rem] grid-cols-5 gap-3">
         {columns.map((column) => (
           <section
             key={column.stage}

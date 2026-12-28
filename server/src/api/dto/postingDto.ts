@@ -33,9 +33,9 @@ export interface ApplicantResponse {
     portfolio_link: string | null
     /** 관리자, C레벨에게만 있다. 빈 칸이면 빈 문자열, 웹 주소가 아니면 null. */
     resume_link?: string | null
-    /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
+    /** 초대받은 일반이 보는 입사 프로세스 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
     days_in_stage?: number | null
-    /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. */
+    /** 초대받은 일반이 보는 입사 프로세스 단계에는 없다. */
     is_overdue?: boolean
     /** 관리자, C레벨에게만 있다. */
     desired_salary?: string

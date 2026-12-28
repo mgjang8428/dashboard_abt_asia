@@ -30,14 +30,11 @@ const STATUS_ORDER: Record<PostingViewResult['status_group'], number> = { OPEN: 
 
 /** 로그에 적는 단계 이름. */
 const STAGE_LABELS: Record<ApplicantStage, string> = {
+    REJECTED: '불합격',
     DOCUMENT: '서류접수',
     INTERVIEW_REQUEST: '면접요청',
     INTERVIEW_DONE: '면접완료',
-    EVALUATION: '평가',
-    OFFER: '오퍼레터',
-    HIRED: '입사확정',
-    ON_HOLD: '보류',
-    REJECTED: '불합격',
+    ONBOARDING: '입사프로세스',
 }
 
 /** 로그에 적는 항목 이름. 값은 적지 않는다. */

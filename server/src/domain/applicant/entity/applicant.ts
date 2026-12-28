@@ -3,26 +3,21 @@ import { DomainError } from '../../../common/errors.ts'
 import type { Fields } from '../../../common/fields.ts'
 
 export const APPLICANT_STAGES = [
+    'REJECTED',
     'DOCUMENT',
     'INTERVIEW_REQUEST',
     'INTERVIEW_DONE',
-    'EVALUATION',
-    'OFFER',
-    'HIRED',
-    'ON_HOLD',
-    'REJECTED',
+    'ONBOARDING',
 ] as const
 
 export type ApplicantStage = typeof APPLICANT_STAGES[number]
 
-/** 보드의 6칸에 해당하는 단계. 보류와 불합격은 아니다. */
+/** 공고 목록에서 인원 수를 세는 단계. 보드의 5칸에서 불합격을 뺀 4칸이다. */
 export const BOARD_STAGES = [
     'DOCUMENT',
     'INTERVIEW_REQUEST',
     'INTERVIEW_DONE',
-    'EVALUATION',
-    'OFFER',
-    'HIRED',
+    'ONBOARDING',
 ] as const satisfies readonly ApplicantStage[]
 
 export type BoardStage = typeof BOARD_STAGES[number]
@@ -220,12 +215,12 @@ export class Applicant {
 
 /**
  * 옮긴 뒤의 면접 차수. 면접요청과 면접완료에만 차수가 있다.
- * 면접을 본 뒤(면접완료, 평가) 다시 면접요청으로 가면 다음 차수다. 마지막 차수를 모르면 1차로 본다.
+ * 면접을 본 뒤(면접완료) 다시 면접요청으로 가면 다음 차수다. 마지막 차수를 모르면 1차로 본다.
  */
 function nextInterviewRound(from: ApplicantStage | null, to: ApplicantStage, lastRound: number | null): number | null {
     const round = lastRound ?? 1
     if (to === 'INTERVIEW_REQUEST') {
-        return from === 'INTERVIEW_DONE' || from === 'EVALUATION' ? round + 1 : round
+        return from === 'INTERVIEW_DONE' ? round + 1 : round
     }
     return to === 'INTERVIEW_DONE' ? round : null
 }

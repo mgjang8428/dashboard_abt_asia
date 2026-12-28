@@ -8,6 +8,16 @@ import type { RecruitState } from '../../../../src/store/recruit/recruitStore.ts
 // 서버 렌더링은 store의 처음 값만 읽으므로 store를 가짜로 바꾼다
 const auth = vi.hoisted(() => ({ me: { is_admin: false } }))
 const recruit = vi.hoisted(() => ({ state: {} as object }))
+// 끄는 중의 화면을 보려고 끌기 상태와 놓을 자리의 표시를 가짜로 바꾼다
+const drag = vi.hoisted(() => ({ from: null as string | null }))
+vi.mock('../../../../src/pages/recruit/applicant/components/BoardCards/hooks/useCardDrag.ts', () => ({
+  useCardDrag: () => ({
+    from: drag.from,
+    over: null,
+    source: () => ({}),
+    target: (stage: string) => ({ 'data-drop': stage }),
+  }),
+}))
 vi.mock('../../../../src/store/auth/authStore.ts', () => ({
   useAuthStore: (selector: (state: typeof auth) => unknown) => selector(auth),
 }))
@@ -70,7 +80,31 @@ const render = (isAdmin: boolean, source: PostingListItem = posting) => {
 const detailOf = (html: string) => html.match(/<section aria-label="지원자 상세".*$/)?.[0] ?? ''
 
 describe('PostingBoard', () => {
-  beforeEach(() => setState())
+  beforeEach(() => {
+    drag.from = null
+    setState()
+  })
+
+  it('보드는 5칸이고, 끄는 동안에도 놓을 자리는 5칸뿐이며 불합격 칸에 놓을 수 있다', () => {
+    drag.from = 'DOCUMENT'
+    const html = render(true)
+
+    expect([...html.matchAll(/<section aria-label="([^"]+)" data-drop/g)].map(([, label]) => label)).toEqual([
+      '불합격',
+      '서류 접수',
+      '면접 요청',
+      '면접 완료',
+      '입사 프로세스',
+    ])
+    expect([...html.matchAll(/data-drop="([^"]+)"/g)].map(([, stage]) => stage)).toEqual([
+      'REJECTED',
+      'DOCUMENT',
+      'INTERVIEW_REQUEST',
+      'INTERVIEW_DONE',
+      'ONBOARDING',
+    ])
+    expect(html).not.toContain('보류')
+  })
 
   it('관리자가 아니면 상세 패널에 정보 수정, 메모, 삭제, 단계 칩 버튼이 없다', () => {
     const viewer = render(false)
@@ -110,13 +144,13 @@ describe('PostingBoard', () => {
   })
 
   it('저장 중인 이동은 카드와 상세 패널에 함께 반영한다', () => {
-    setState({ pendingMoves: { 1: 'OFFER' } })
+    setState({ pendingMoves: { 1: 'ONBOARDING' } })
     const html = render(true)
     const column = (label: string) => html.match(new RegExp(`<section aria-label="${label}".*?</section>`))![0]
 
-    expect(column('오퍼레터')).toContain('지원자A')
-    expect(column('오퍼레터')).toContain('저장 중...')
-    expect(column('서류접수')).not.toContain('지원자A')
-    expect(detailOf(html)).toMatch(/<button[^>]*disabled=""[^>]*aria-haspopup="dialog"[^>]*>오퍼레터 /)
+    expect(column('입사 프로세스')).toContain('지원자A')
+    expect(column('입사 프로세스')).toContain('저장 중...')
+    expect(column('서류 접수')).not.toContain('지원자A')
+    expect(detailOf(html)).toMatch(/<button[^>]*disabled=""[^>]*aria-haspopup="dialog"[^>]*>입사 프로세스 /)
   })
 })

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   cardDaysText,
   applyMoves,
-  closedApplicants,
   countApplicants,
   insertApplicant,
   isClosedPosting,
@@ -34,47 +33,40 @@ const ids = (applicants: Applicant[]) => applicants.map(({ applicant_id }) => ap
 
 describe('board', () => {
   const applicants = [
-    applicant(1, 'ON_HOLD'),
+    applicant(1, 'REJECTED'),
     applicant(2, 'DOCUMENT'),
     applicant(3, 'INTERVIEW_REQUEST'),
     applicant(4, 'INTERVIEW_DONE'),
-    applicant(5, 'EVALUATION'),
-    applicant(6, 'OFFER'),
-    applicant(7, 'HIRED'),
+    applicant(5, 'ONBOARDING'),
     applicant(8, 'REJECTED'),
     applicant(9, 'DOCUMENT'),
     applicant(0, 'DOCUMENT'),
   ]
 
-  it('단계에 맞는 6칸에 받은 순서대로 넣는다', () => {
+  it('단계에 맞는 5칸에 받은 순서대로 넣는다', () => {
     const columns = toColumns(applicants)
 
     expect(columns.map(({ label, description }) => [label, description])).toEqual([
-      ['서류접수', '관리자 차례'],
-      ['면접요청', '시간 잡는 중'],
-      ['면접완료', '면접관 차례'],
-      ['평가', '최종 결정 대기'],
-      ['오퍼레터', '지원자와 협의'],
-      ['입사확정', '입사 준비'],
+      ['불합격', '전형 종료'],
+      ['서류 접수', '관리자 차례'],
+      ['면접 요청', '시간 잡는 중'],
+      ['면접 완료', '면접관 차례'],
+      ['입사 프로세스', '협의·입사 준비'],
     ])
-    expect(columns.map((column) => ids(column.applicants))).toEqual([[2, 9, 0], [3], [4], [5], [6], [7]])
+    expect(columns.map((column) => ids(column.applicants))).toEqual([[1, 8], [2, 9, 0], [3], [4], [5]])
   })
 
-  it('보류와 불합격은 한 칸에 묶는다', () => {
-    expect(ids(closedApplicants(applicants))).toEqual([1, 8])
-  })
-
-  it('지원자가 없으면 6칸이 모두 비어 있다', () => {
-    expect(toColumns([]).map((column) => column.applicants.length)).toEqual([0, 0, 0, 0, 0, 0])
+  it('지원자가 없으면 5칸이 모두 비어 있다', () => {
+    expect(toColumns([]).map((column) => column.applicants.length)).toEqual([0, 0, 0, 0, 0])
   })
 
   it.each([
     [0, '오늘'],
     [1, '1일째'],
     [null, '날짜 없음'],
-    [undefined, '오퍼레터 중'],
+    [undefined, '입사 프로세스 중'],
   ])('며칠째가 %s이면 "%s"로 보여준다', (days_in_stage, text) => {
-    expect(cardDaysText(applicant(1, 'OFFER', { days_in_stage }))).toBe(text)
+    expect(cardDaysText(applicant(1, 'ONBOARDING', { days_in_stage }))).toBe(text)
   })
 
   it.each(['INTERVIEW_REQUEST', 'INTERVIEW_DONE'] as const)('%s 단계는 1차부터 차수를 표시한다', (stage) => {
@@ -82,7 +74,7 @@ describe('board', () => {
     expect(roundText(applicant(1, stage, { interview_round: 2 }))).toBe('2차')
   })
 
-  it.each(['DOCUMENT', 'EVALUATION', 'OFFER', 'HIRED', 'ON_HOLD', 'REJECTED'] as const)(
+  it.each(['DOCUMENT', 'ONBOARDING', 'REJECTED'] as const)(
     '%s 단계는 차수가 적혀 있어도 표시하지 않는다',
     (stage) => {
       expect(roundText(applicant(1, stage, { interview_round: 2 }))).toBeNull()
@@ -123,7 +115,7 @@ describe('board', () => {
       applicant(2, 'INTERVIEW_REQUEST', { days_in_stage: 2 }),
     ]
 
-    const moved = applyMoves(list, { 1: 'INTERVIEW_REQUEST', 99: 'OFFER' })
+    const moved = applyMoves(list, { 1: 'INTERVIEW_REQUEST', 99: 'ONBOARDING' })
 
     expect(moved.map(({ applicant_id, stage }) => [applicant_id, stage])).toEqual([
       [2, 'INTERVIEW_REQUEST'],
@@ -138,17 +130,17 @@ describe('board', () => {
     const list = [...applicants, applicant(10, 'DOCUMENT', { is_overdue: true })]
 
     expect(countApplicants(list)).toEqual({
-      stage_counts: { DOCUMENT: 4, INTERVIEW_REQUEST: 1, INTERVIEW_DONE: 1, EVALUATION: 1, OFFER: 1, HIRED: 1 },
+      stage_counts: { DOCUMENT: 4, INTERVIEW_REQUEST: 1, INTERVIEW_DONE: 1, ONBOARDING: 1 },
       overdue_count: 1,
     })
   })
 
   it('공고 줄의 인원 수는 칸 순서의 짧은 이름으로 나온다', () => {
-    const counts = { HIRED: 1, OFFER: 2, EVALUATION: 1, INTERVIEW_DONE: 1, INTERVIEW_REQUEST: 0, DOCUMENT: 2 }
+    const counts = { ONBOARDING: 1, INTERVIEW_DONE: 1, INTERVIEW_REQUEST: 0, DOCUMENT: 2 }
 
     const text = postingCounts(counts).map(({ label, count }) => `${label} ${count}`)
 
-    expect(text.join(' · ')).toBe('서류 2 · 면접요청 0 · 면접완료 1 · 평가 1 · 오퍼 2 · 입사 1')
+    expect(text.join(' · ')).toBe('서류 2 · 면접요청 0 · 면접완료 1 · 입사 1')
     expect(postingCounts(undefined)).toEqual([])
   })
 
