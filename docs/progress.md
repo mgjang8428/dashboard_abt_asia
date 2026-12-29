@@ -8,8 +8,8 @@
 
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
-| [`jmg`](progress/jmg.md) | `refact/jmg/client-structure` | client 폴더 구조 개편. 구조는 `docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔" | 1~4단계(폴더 이동, `recruitStore`와 props 정리)를 모두 `jmg` 웹앱에서 확인함(2026-12-27). 12-28 시연 뒤 `develop`에 합친다. 앞 작업인 0009, fix 0001, fix 0002, 0003은 `develop`에 합침(2026-12-26, 0003의 사번 앞자리 0은 보류) |
-| [`kjw`](progress/kjw.md) | `feature/kjw/board-columns` | PM 피드백(2026-12-28) 반영: 보드 5칸, 이메일로 면접관 추가 | 보드 5칸은 웹앱에서 확인함, 이메일 초대는 배포해 웹앱에서 확인함, 채용 화면 속도 개선(0010)은 배포해 웹앱에서 확인함, 초대 추천 목록(0008)은 배포해 웹앱에서 확인함 (2026-12-29). 다음은 코드 정리, 태그 재추천(0011, 승인 대기). PDF 연락처 자동 입력은 다른 팀원이 맡기로 함(2026-12-29). 앞 작업인 0006~0008, [fix 0003](fixes/0003_resume-pdf-access.md), 0007 지원자 수정·삭제와 상세 칸 디자인은 `develop`에 합침(#5, #7). 0006의 공고 원문 편집은 승인 대기 |
+| [`jmg`](progress/jmg.md) | | 다음 기능 정하는 중. 앞 작업은 `feature-fin/jmg/client-structure`의 client 폴더 구조 개편. 구조는 `docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔" | 구조 개편을 `develop`에 합치고 배포함(#8, 2026-12-28). 그 앞 작업인 0009, fix 0001, fix 0002, 0003은 `develop`에 합침(2026-12-26, 0003의 사번 앞자리 0은 보류) |
+| [`kjw`](progress/kjw.md) | `feature/kjw/board-columns` | PM 피드백(2026-12-28) 반영: 보드 5칸, 이메일로 면접관 추가 | 보드 5칸은 웹앱에서 확인함, 이메일 초대는 배포해 웹앱에서 확인함, 채용 화면 속도 개선(0010)은 배포해 웹앱에서 확인함, 초대 추천 목록(0008)은 배포해 웹앱에서 확인함 (2026-12-29). 코드 정리까지 끝나 PR 준비 중. 다음은 태그 재추천(0011, 승인 대기). PDF 연락처 자동 입력은 다른 팀원이 맡기로 함(2026-12-29). 앞 작업인 0006~0008, [fix 0003](fixes/0003_resume-pdf-access.md), 0007 지원자 수정·삭제와 상세 칸 디자인은 `develop`에 합침(#5, #7). 0006의 공고 원문 편집은 승인 대기 |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
 
@@ -24,7 +24,7 @@
 
 담당자가 정해지면 끝에 이름을 적는다.
 
-- [ ] client 폴더 구조 개편. `recruit`의 파일 위치가 모두 바뀌므로 `develop`에 합치기 전에 `kjw`에게 알리고, `recruit`를 고치는 브랜치와 순서를 맞춘다 (`jmg`)
+- [x] client 폴더 구조 개편. `recruit`의 파일 위치가 모두 바뀐 것을 `kjw`에게 알리고 `develop`에 합침 (`jmg`, #8, 2026-12-28)
 - [x] [fix 0001](fixes/0001_remove-interviewer-role.md) 면접관 권한 삭제. 배포하고 develop 웹앱에서 확인함 (`jmg`, 2026-12-26)
 - [x] [fix 0002](fixes/0002_renumber-general-role.md) 일반 권한 번호를 4에서 3으로 변경. 배포하고 웹앱에서 확인함 (`jmg`, 2026-12-26)
 - [x] 권한 번호 변경([fix 0002](fixes/0002_renumber-general-role.md))과 0006·0008 명세가 바뀐 것을 `kjw`에게 알리기. `kjw` 웹앱은 최신 `develop`을 받아 배포해야 새 번호와 맞음 (`jmg`)
