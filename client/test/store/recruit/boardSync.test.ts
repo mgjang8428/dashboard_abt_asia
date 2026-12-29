@@ -94,6 +94,8 @@ describe('받아 둔 보드', () => {
     vi.mocked(getBoard).mockImplementation(async (id) => (id === 'A' ? oldA() : oldB()))
     vi.mocked(getPostingBody).mockResolvedValue('<p></p>')
     state().reset()
+    // 대부분의 테스트는 A를 펼쳐 둔 채 연다
+    useRecruitStore.setState({ expandedId: 'A' })
   })
 
   afterEach(() => {
@@ -101,7 +103,7 @@ describe('받아 둔 보드', () => {
   })
 
   it.each(['펼친 채', '모두 접은 채'])('%s 열면 목록과 모든 보드를 응답을 기다리지 않고 한 번씩 부른다', async (mode) => {
-    if (mode === '모두 접은 채') useRecruitStore.setState({ collapsedAll: true })
+    if (mode === '모두 접은 채') useRecruitStore.setState({ expandedId: null })
     vi.mocked(getPostings).mockReturnValue(deferred<PostingListItem[]>().promise)
 
     void state().open()
@@ -126,6 +128,17 @@ describe('받아 둔 보드', () => {
 
     expect(shown()).toEqual(oldB())
     expect(getBoard).not.toHaveBeenCalled()
+  })
+
+  it('모두 접은 채 열어도 받아 두어, 누르면 바로 보여준다', async () => {
+    useRecruitStore.setState({ expandedId: null })
+    await state().open()
+    expect(state().expandedId).toBeNull()
+    expect(getBoard).not.toHaveBeenCalled()
+
+    void state().togglePosting('A')
+
+    expect(shown()).toEqual(oldA())
   })
 
   it('보드가 먼저 와도 목록이 오기 전에는 담지 않고, 온 뒤에 보여준다', async () => {

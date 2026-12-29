@@ -58,6 +58,8 @@ describe('recruitStore', () => {
     // 한꺼번에 받은 것이 없으면 펼친 공고만 따로 받는다
     vi.mocked(getBoards).mockResolvedValue([])
     state().reset()
+    // 대부분의 테스트는 A를 펼쳐 둔 채 연다
+    useRecruitStore.setState({ expandedId: 'A' })
   })
 
   afterEach(() => {
@@ -69,18 +71,8 @@ describe('recruitStore', () => {
     expect(getBoard).not.toHaveBeenCalled()
   })
 
-  it('처음 열면 받은 순서에서 볼 수 있는 첫 공고를 펼친다', async () => {
-    vi.mocked(getPostings).mockResolvedValue([posting('C', false), posting('B'), posting('A')])
-
-    await state().open()
-
-    expect(getBoard).toHaveBeenCalledExactlyOnceWith('B')
-    expect(state()).toMatchObject({ listState: 'ready', expandedId: 'B' })
-    expect(shown()).toEqual(board('B'))
-  })
-
-  it('볼 수 있는 공고가 없으면 처음에는 모두 접어 둔다', async () => {
-    vi.mocked(getPostings).mockResolvedValue([posting('C', false)])
+  it('처음 열면 볼 수 있는 공고가 있어도 모두 접어 둔다', async () => {
+    state().reset()
 
     await state().open()
 
@@ -457,7 +449,7 @@ describe('recruitStore', () => {
 
     await state().togglePosting('A')
 
-    expect(state()).toMatchObject({ expandedId: null, collapsedAll: true, selectedId: null })
+    expect(state()).toMatchObject({ expandedId: null, selectedId: null })
     expect(boardState()).toBe('idle')
     expect(getBoard).toHaveBeenCalledTimes(1)
   })
@@ -591,7 +583,7 @@ describe('recruitStore', () => {
     expect(shown()).toBeNull()
   })
 
-  it('펼친 공고가 목록에서 사라졌으면 볼 수 있는 첫 공고를 펼친다', async () => {
+  it('펼친 공고가 목록에서 사라졌으면 모두 접는다', async () => {
     await state().open()
     await state().togglePosting('B')
     state().leave()
@@ -599,32 +591,22 @@ describe('recruitStore', () => {
 
     await state().open()
 
-    expect(state().expandedId).toBe('D')
-    expect(shown()).toEqual(board('D'))
+    expect(state()).toMatchObject({ listState: 'ready', expandedId: null, bodyOpen: false })
+    expect(shown()).toBeNull()
   })
 
   it.each(['loggedOut', 'checking'] as const)(
-    '로그인 상태가 %s가 되면 펼친 상태까지 지워, 다음에는 맨 위 공고를 펼친다',
+    '로그인 상태가 %s가 되면 펼친 상태까지 지워, 다음에는 모두 접혀 있다',
     async (status) => {
-      for (const toggled of ['B', 'A']) {
-        useAuthStore.setState({ status: 'loggedIn' })
-        await state().open()
-        // B를 펼친 상태와, 모두 접은 상태
-        await state().togglePosting(toggled)
+      useAuthStore.setState({ status: 'loggedIn' })
+      await state().open()
+      await state().togglePosting('B')
 
-        useAuthStore.setState({ status })
-        expect(state()).toMatchObject({
-          expandedId: null,
-          collapsedAll: false,
-          boards: {},
-          selectedId: null,
-          postings: [],
-        })
+      useAuthStore.setState({ status })
+      expect(state()).toMatchObject({ expandedId: null, boards: {}, selectedId: null, postings: [] })
 
-        await state().open()
-        expect(state().expandedId).toBe('A')
-        state().reset()
-      }
+      await state().open()
+      expect(state().expandedId).toBeNull()
     },
   )
 

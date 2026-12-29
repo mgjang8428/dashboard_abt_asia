@@ -11,8 +11,6 @@ export interface PostingSlice {
   postings: PostingListItem[]
   /** 펼친 공고. 화면을 떠나도 남기고, 로그아웃하면 지운다. */
   expandedId: string | null
-  /** 직접 모두 접었는지. 화면을 떠나도 남기고, 로그아웃하면 지운다. */
-  collapsedAll: boolean
   /** 지원자를 볼 수 있는 공고에서 공고 내용을 열었는지. 볼 수 없는 공고는 펼치면 바로 보인다. */
   bodyOpen: boolean
   bodyState: 'idle' | 'loading' | 'error' | 'ready'
@@ -49,12 +47,9 @@ export function createPostingActions(
       try {
         const postings = await getPostings()
         if (request !== requests.list) return
-        const { expandedId, collapsedAll } = get()
-        const first = postings.find((posting) => posting.can_view_applicants)
-        // 처음에는 볼 수 있는 맨 위 공고를 펼치고, 없으면 모두 접어 둔다
-        const opened = collapsedAll ? undefined : (postings.find((posting) => posting.posting_id === expandedId) ?? first)
-        const openedId = opened?.posting_id ?? null
-        set({ listState: 'ready', postings, expandedId: openedId, ...(openedId !== expandedId && { bodyOpen: false }) })
+        // 처음에는 모두 접어 둔다. 펼쳐 둔 공고가 목록에서 사라졌으면 접는다
+        const kept = postings.some((posting) => posting.posting_id === get().expandedId)
+        set({ listState: 'ready', postings, ...(!kept && { expandedId: null, bodyOpen: false }) })
       } catch (error) {
         if (request !== requests.list) return
         console.error(error)
@@ -90,7 +85,7 @@ export function createPostingActions(
 
     async togglePosting(postingId) {
       const collapse = postingId === get().expandedId
-      set({ expandedId: collapse ? null : postingId, collapsedAll: collapse, bodyOpen: false, ...emptyView })
+      set({ expandedId: collapse ? null : postingId, bodyOpen: false, ...emptyView })
       await Promise.all([get().loadBoard(), get().loadBody()])
     },
   }
