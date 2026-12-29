@@ -544,6 +544,7 @@ npx clasp push --force
 |---|---|---|---|
 | `feature/jmg/**`, `refact/jmg/**` | 브랜치를 push할 때마다 | `feature` | `.github/workflows/deploy-feature-jmg.yml` |
 | `feature/kjw/**` | 브랜치를 push할 때마다 | `feature-kjw` | `.github/workflows/deploy-feature-kjw.yml` |
+| `feature/pjh/**` | 브랜치를 push할 때마다 | `feature-pjh` | `.github/workflows/deploy-feature-pjh.yml` |
 | `feature/yys/**` | 브랜치를 push할 때마다 | `feature-yys` | `.github/workflows/deploy-feature-yys.yml` |
 | `develop` | PR이 합쳐질 때 | `develop` | `.github/workflows/deploy-develop.yml` |
 
