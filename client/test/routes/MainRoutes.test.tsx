@@ -69,7 +69,7 @@ describe('MainRoutes', () => {
     signIn(['dashboard'])
     const html = render()
 
-    expect(html).toContain('준비 중입니다')
+    expect(html).toContain('안녕하세요, yys 연습입니다')
     expect(html).not.toContain('공고 화면')
     expect(mainCount(html)).toBe(1)
   })
