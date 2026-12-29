@@ -106,7 +106,7 @@
 
 - [ ] PR 양식(`.github/pull_request_template.md`)을 `main`에도 넣을지 정하기. 양식은 기본 브랜치(`main`)에 있어야 자동으로 나온다. 넣지 않으면 README와 `docs/git-convention.md`의 "자동으로 나오는 양식"을 고친다
 - [ ] `kjw`에게 브랜치 제한 확인 부탁하기 (`feature/kjw/...`는 push되고 `feature/pjh/...`는 거부되는지)
-- [ ] `pjh` 배포 환경 추가. 배포 설정(`deploy-feature-pjh.yml`)은 추가함 (2026-12-29). GitHub에 `feature-pjh` environment와 secret 3개를 등록하고, `feature/pjh/...`를 push해 배포와 로그인을 확인하는 것이 남음
+- [x] `pjh` 배포 환경 추가, 배포 확인 (2026-12-29)
 - [x] `yys` 배포 환경 추가, 배포 확인 (2026-12-28)
 - [x] `kjw` 배포 환경 추가, 배포와 로그인 확인 (2026-12-24)
 - [x] 브랜치 규칙, 팀 작업 규칙, 배포 설정을 `develop`에 합치기 (2026-12-24, `feature-fin/jmg/branch-rule`)
