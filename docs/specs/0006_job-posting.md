@@ -304,15 +304,15 @@ domain/invitation/   entity/ dto/ repository/(mapper/) service/   공고 단위 
 
 폴더 이름과 나누는 방법은 제안이다.
 
-- service 사이의 의존은 한 방향이다. `applicantService → postingService → invitationService → employeeService`. `applicantService`는 `invitationService`도 직접 부른다. [0008 이메일 초대] `invitationService`는 `accountService`도 부른다.
-- **공고 목록은 `applicantService`가 완성한다.** controller의 `GET /postings`가 `postingService.findAll` 대신 `applicantService.findPostings`를 부른다. `postingService`가 지원자를 읽으면 서로 부르게 되기 때문이다.
+- service 사이의 의존은 한 방향이다. `boardService → postingService → invitationService → employeeService`. `boardService`는 `invitationService`도 직접 부르고, 지원자를 바꾸는 `applicantService`는 `postingService`를 부른다. [0008 이메일 초대] `invitationService`는 `accountService`도 부른다.
+- **공고 목록은 `boardService`가 완성한다.** controller의 `GET /postings`가 `postingService.findAll` 대신 `boardService.findPostings`를 부른다. `postingService`가 지원자를 읽으면 서로 부르게 되기 때문이다.
   - `postingService.findAll`: 볼 수 있는 범위(`view_scope`)와 상태 구분(`OPEN` / `OTHER` / `CLOSED`)을 붙인다. 권한에 따라 공고를 빼지 않는다. 상태 구분은 `Posting` 엔티티가 정한다.
-  - `applicantService.findPostings`: 지원자를 읽어 인원 수와 주황 개수를 붙이고 위 순서로 정렬한다.
+  - `boardService.findPostings`: 지원자를 읽어 인원 수와 주황 개수를 붙이고 위 순서로 정렬한다.
   - `view_scope`, 상태 구분, 정렬에 쓴 며칠째는 응답에 넣지 않는다.
 - 공고 목록 요청 한 번에 `지원자` 탭은 한 번만 읽는다. 공고마다 `findByPostingId`를 부르지 않고 `applicantRepository`에 전체를 읽는 `findAll`을 추가해 공고별로 나눈다. 볼 수 있는 공고가 하나도 없으면 `지원자` 탭을 읽지 않는다.
 - 주황 개수와 며칠째는 보드와 같은 변환(`toApplicantResult`)을 거친 값으로 구한다. 목록과 보드의 기준이 달라지지 않고, 초대받은 일반에게 숨기는 값도 똑같이 빠진다.
 - 볼 수 있는 범위(`FULL` 등)는 `domain/invitation/entity/`의 순수 함수가 관리자 여부, `권한_id`, 초대 여부로 정한다. 공고 목록과 보드가 같은 함수를 쓴다.
-- 범위에 따라 값을 빼는 것은 `applicantService`가 `Result`를 만들 때 한다. controller까지 연봉이 넘어가지 않으므로 응답을 만들 때 실수해도 새지 않는다.
+- 범위에 따라 값을 빼는 것은 `boardService`가 `Result`를 만들 때 한다. controller까지 연봉이 넘어가지 않으므로 응답을 만들 때 실수해도 새지 않는다.
 - 직원 이름은 `employeeService.findAll()`로 한 번에 읽는다. 사람마다 `findById`를 부르면 부를 때마다 탭 전체를 읽는다.
 - `container.ts`에 시트 3개와 각 mapper, repository, service를 등록한다.
 
@@ -579,7 +579,7 @@ feature 웹앱에서 직접 확인 (가짜 데이터)
 4. client: 탭 2개와 대시보드의 "준비 중입니다" 안내 — lint, 빌드, 화면 확인
 5. client: `recruit`의 model과 viewmodel — 테스트
 6. client: 공고 고르기, 보드, 상세 패널, `채용 공고` 탭에 연결 — lint, 빌드, 화면 확인
-7. server: 공고 목록에 인원 수와 주황 개수 추가, 정렬, 면접관은 초대받은 공고만(2026-12-26에 없앰) (`applicantService.findPostings`, `applicantRepository.findAll`, `Posting`의 상태 구분, 응답 DTO). 순서가 바뀌므로 기존 `postingService` 테스트도 고침 — 테스트
+7. server: 공고 목록에 인원 수와 주황 개수 추가, 정렬, 면접관은 초대받은 공고만(2026-12-26에 없앰) (`boardService.findPostings`, `applicantRepository.findAll`, `Posting`의 상태 구분, 응답 DTO). 순서가 바뀌므로 기존 `postingService` 테스트도 고침 — 테스트
 8. client: `PostingPicker`를 지우고 공고 목록 펼치기로 바꿈 (타입, store의 펼친 상태, 공고 줄 문구, 화면) — lint, 빌드, 테스트, 화면 확인
 9. push 전 전체 검사, feature 웹앱에서 탭과 권한별 화면 확인. 시트의 `공고` 탭에 `진행`과 `마감` 공고를 섞어 준비
 10. PR을 합치기 **전에** 공용 develop 시트에 1단계 열을 반영(사용자)

@@ -256,7 +256,7 @@ domain/invitation/   viewScope.ts(일반의 범위, 초대할 수 있는 권한)
 | `invitationRepository` | `insert`가 번호가 붙은 초대를 돌려줌 |
 | `accountService` | 이메일로 삭제된 계정까지 찾기, 삭제되지 않은 계정을 한 번에 읽기 추가. 임의 사용자 등록·수정에서 성명 확인 |
 | `Employee` 엔티티 | 사번이 비면 성명을 비울 수 있음 |
-| `applicantService` | 보드에 관리자면 면접관 목록, 그 외에는 인원 수만 넣음 |
+| `boardService` | 보드에 관리자면 면접관 목록, 그 외에는 인원 수만 넣음 |
 
 - [이메일 초대] 직원은 `employeeService.create`, 계정은 `accountService.create`(상태를 정하지 않으면 `활성`)로 만들고, 활성으로 바꾸는 것은 `accountService.changeStatus`를 쓴다. 모두 이미 있다.
 - [추천 목록] `interviewerService`에 조회 `findCandidates`를 다시 만든다. 이미 있는 `accountService.findAllUsers`(삭제된 사람은 빠져 있음)와 `isInvitableRole`을 쓰므로 `account`, `employee` 도메인은 고치지 않는다. 쓰기가 없어 잠그지 않는다.
@@ -442,7 +442,7 @@ pages/recruit/invitation/components/InviteInterviewer/
 ```
 
 - 지우는 것: `InterviewerChips/` 폴더, `InvitePopup.tsx`, `boardDisplay.ts`의 `toInterviewerChips`, `invitation.ts`의 `searchCandidates`와 `teamText`, `invitationApi.ts`의 `getCandidates`.
-- [추천 목록] 다시 만드는 것: `invitationApi.ts`의 `getCandidates`(받는 값 없음), `invitation.ts`의 `searchCandidates`(거르기, 정렬, 5명까지. 순수 함수). 목록과 고른 줄의 상태는 `inviteStore.ts`, 화면은 새 파일 `InviteInterviewer/components/CandidateList.tsx`에 둔다.
+- [추천 목록] 다시 만드는 것: `invitationApi.ts`의 `getCandidates`(받는 값 없음), `invitation.ts`의 `searchCandidates`(거르기, 정렬, 5명까지. 순수 함수). 목록과 고른 줄의 상태는 `inviteStore.ts`, 화면은 새 파일 `InviteInterviewer/components/CandidateList.tsx`에 둔다. 창(`InviteDialog.tsx`)은 입력 칸과 추천 목록 `EmailField.tsx`, 안내 상자 `NoticeBox.tsx`, 초대된 면접관 `InterviewerList.tsx`로 나눈다.
 
 ## 6. 완료 기준
 
