@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { useAuthStore } from '../auth/authStore.ts'
 import { createApplicantActions, type ApplicantSlice } from './applicantActions.ts'
-import { createBoardActions, emptyBoard, type BoardSlice } from './boardActions.ts'
+import { createBoardActions, emptyBoards, type BoardSlice } from './boardActions.ts'
+import { createBoardSync } from './boardSync.ts'
 import { createInvitationActions, type InvitationSlice } from './invitationActions.ts'
 import { createPostingActions, emptyBody, type PostingSlice } from './postingActions.ts'
 
@@ -15,14 +16,14 @@ export interface RecruitState extends PostingSlice, BoardSlice, InvitationSlice,
 /** 늦게 온 이전 응답을 버리려고 요청마다 매기는 가장 최근의 번호. */
 export interface Requests {
   list: number
-  board: number
   body: number
 }
 
 /** 채용 공고 화면의 상태와 동작. 화면을 떠나도 펼친 상태를 유지하려고 하나만 둔다. */
 export const useRecruitStore = create<RecruitState>()((set, get) => {
   // 영역별 동작이 함께 쓰므로 객체 하나를 넘긴다
-  const requests: Requests = { list: 0, board: 0, body: 0 }
+  const requests: Requests = { list: 0, body: 0 }
+  const sync = createBoardSync(set, get, requests)
 
   return {
     listState: 'loading',
@@ -34,24 +35,26 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     pendingMoves: {},
     savingIds: [],
     savingInvitation: false,
-    ...emptyBoard,
+    editOpen: false,
+    ...emptyBoards,
     ...emptyBody,
 
-    ...createPostingActions(set, get, requests),
-    ...createBoardActions(set, get, requests),
-    ...createApplicantActions(set, get, requests),
-    ...createInvitationActions(set, get),
+    ...createPostingActions(set, get, requests, sync),
+    ...createBoardActions(set, get, sync),
+    ...createApplicantActions(set, get, requests, sync),
+    ...createInvitationActions(set, get, sync),
 
     leave() {
       requests.list++
-      requests.board++
       requests.body++
-      set({ listState: 'loading', listError: null, postings: [], bodyOpen: false, ...emptyBoard, ...emptyBody })
+      sync.cancel()
+      set({ listState: 'loading', listError: null, postings: [], bodyOpen: false, ...emptyBoards, ...emptyBody })
     },
 
     reset() {
       get().leave()
-      set({ expandedId: null, collapsedAll: false, pendingMoves: {}, savingIds: [], savingInvitation: false })
+      sync.reset()
+      set({ expandedId: null, collapsedAll: false, pendingMoves: {}, savingIds: [], savingInvitation: false, editOpen: false })
     },
   }
 })

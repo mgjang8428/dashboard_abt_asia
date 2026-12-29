@@ -49,6 +49,16 @@ export interface InterviewerResult {
     email: string
 }
 
+/** 보드 하나에 필요한 초대 정보. 볼 수 없는 공고에는 범위만 있다. */
+export type BoardInvitationResult =
+    | { view_scope: 'NONE' }
+    | {
+        view_scope: Exclude<ViewScope, 'NONE'>
+        interviewer_count: number
+        /** 초대된 사람의 이름과 메일. 전부 볼 수 있는 공고에만 담는다. */
+        invitations?: InterviewerResult[]
+    }
+
 /** 공고의 초대 목록. */
 export interface InterviewersResult {
     invitations: InterviewerResult[]

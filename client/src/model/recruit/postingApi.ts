@@ -81,6 +81,11 @@ export async function getBoard(postingId: string): Promise<Board> {
   return (await api.get<Board>('/postings/board', { posting_id: postingId })).data
 }
 
+/** 볼 수 있는 모든 공고의 보드. */
+export async function getBoards(): Promise<Board[]> {
+  return (await api.get<{ boards: Board[] }>('/postings/boards')).data.boards
+}
+
 /** 공고 본문 HTML. 격리된 iframe 밖에서 쓰지 않는다. */
 export async function getPostingBody(postingId: string): Promise<string> {
   return (await api.get<{ body_html: string }>('/postings/body', { posting_id: postingId })).data.body_html

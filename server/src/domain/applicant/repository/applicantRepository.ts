@@ -37,11 +37,6 @@ export class ApplicantRepository {
         return this.readRows().entities.filter((applicant) => applicant.isActive())
     }
 
-    /** 공고의 삭제되지 않은 지원자를 시트 순서대로 읽는다. */
-    findByPostingId(postingId: string): Applicant[] {
-        return this.findAll().filter((applicant) => applicant.posting_id === postingId)
-    }
-
     /**
      * 번호로 삭제되지 않은 지원자와 행 번호를 찾는다. 없으면 null.
      * 같은 번호의 삭제된 행이 위에 있어도 유효한 행을 찾는다.

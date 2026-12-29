@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useInvite } from '../../../../../../../src/pages/recruit/invitation/components/InviteInterviewer/hooks/useInvite.ts'
 
 const typed = vi.hoisted(() => ({ email: '' }))
-const recruit = vi.hoisted(() => ({ state: { board: null, savingInvitation: false } }))
+const recruit = vi.hoisted(() => ({ state: { boards: {}, expandedId: null, savingInvitation: false } }))
 
 // 서버 렌더링은 store의 처음 값만 읽으므로 지금 값을 읽게 바꾸고, 입력한 값은 store를 만들 때 넣는다
 vi.mock('zustand', () => ({
@@ -25,7 +25,7 @@ vi.mock('../../../../../../../src/store/recruit/recruitStore.ts', () => ({
 
 function canSubmit(email: string, saving = false) {
   typed.email = email
-  recruit.state = { board: null, savingInvitation: saving }
+  recruit.state = { boards: {}, expandedId: null, savingInvitation: saving }
   function Probe() {
     return <>{String(useInvite('P-1').canSubmit)}</>
   }

@@ -22,7 +22,10 @@ describe('invitationService', () => {
             // 계정이 없으면 메일이 빈 문자열이다
             { invitation_id: 2, name: '면접관B', email: '' },
         ])
-        expect(cradle.invitationService.countInterviewers('P-1')).toBe(2)
+        const boards = cradle.invitationService.findBoardInvitations(
+            { is_admin: false, role_id: 3, employee_id: second, posting_ids: ['P-1', 'P-2'] })
+        // 관리자가 아니면 수만 주고 이름과 메일은 주지 않는다
+        expect(boards).toEqual([{ view_scope: 'WITHOUT_SALARY', interviewer_count: 2 }, { view_scope: 'NONE' }])
     })
 
     it('공고마다 볼 수 있는 범위를 요청한 순서대로 돌려주고, 초대를 바꾸면 바로 적용한다', () => {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BoardResponse, PostingListResponse } from '../../../src/api/dto/postingDto.ts'
+import type { BoardListResponse, BoardResponse, PostingListResponse } from '../../../src/api/dto/postingDto.ts'
 import { runFilterChain } from '../../../src/api/filter/filterChain.ts'
 import type { Handler } from '../../../src/api/types.ts'
 import type { SheetClient } from '../../../src/common/sheet/sheetClient.ts'
@@ -317,6 +317,161 @@ describe('postingController', () => {
                     expect(messages.join('\n'), secret).not.toContain(secret)
                 }
                 vi.restoreAllMocks()
+            })
+        })
+
+        describe('GET /postings/boards', () => {
+            beforeEach(() => {
+                insertPosting(container.cradle, {
+                    posting_id: 'P-3', title: '마감 공고', status: '마감', created_at: '2026-11-01T00:00:00+09:00',
+                })
+                addApplicant('7', '평가', '2026-12-20T10:00:00+09:00', { posting_id: 'P-3', email: 'applicant@example.com' })
+                addApplicant('8', '평가', '2026-12-20T10:00:00+09:00', { posting_id: 'P-9' })
+            })
+
+            const getBoards = (token?: string) => serverApi({ method: 'GET', url: '/postings/boards', token })
+
+            function boards(token: string): BoardResponse[] {
+                const response = getBoards(token)
+                expect(response.status).toBe(200)
+                return (response.data as BoardListResponse).boards
+            }
+
+            const ids = (list: BoardResponse[]) => list.map((item) => item.posting.posting_id)
+
+            /** 탭마다 시트를 읽은 횟수를 센다. 부른 뒤에 센 것만 담는다. */
+            function watchReads() {
+                const { accountSheet, postingSheet, invitationSheet, applicantSheet, employeeSheet } = container.cradle
+                const sheets = {
+                    account: accountSheet, posting: postingSheet, invitation: invitationSheet,
+                    applicant: applicantSheet, employee: employeeSheet,
+                }
+                const spies = Object.entries(sheets).map(([name, sheet]) => [name, [
+                    vi.spyOn(sheet, 'read'), vi.spyOn(sheet, 'readColumns'), vi.spyOn(sheet, 'readRows'),
+                ]] as const)
+                return () => Object.fromEntries(spies.map(([name, methods]) =>
+                    [name, methods.reduce((sum, spy) => sum + spy.mock.calls.length, 0)]))
+            }
+
+            it.each([
+                ['관리자', 1, [], ['P-2', 'P-1', 'P-3']],
+                ['초대받은 C레벨', 2, ['P-1', 'P-3', 'P-9'], ['P-1', 'P-3']],
+                ['초대받은 일반', 3, ['P-1', 'P-3', 'P-9'], ['P-1', 'P-3']],
+            ])('%s의 각 보드는 GET /postings/board의 응답과 같고, 삭제·초대받지 않은 공고는 없고 마감 공고는 있다', (_name, roleId, invitedTo, expected) => {
+                const token = login(roleId, invitedTo)
+
+                const list = boards(token)
+
+                expect(ids(list)).toEqual(expected)
+                for (const item of list) {
+                    // 필드가 더 있거나 빠진 것까지 비교한다
+                    expect(item).toStrictEqual(board(token, item.posting.posting_id))
+                }
+            })
+
+            it('초대받은 일반의 응답에는 연봉·메모·메일·이력서가 없고 입사 프로세스의 기간도 없다', () => {
+                const admin = login(1)
+                const token = login(3, ['P-1', 'P-2', 'P-3'])
+                addApplicant('9', '오퍼레터', '2026-12-01T10:00:00+09:00', { posting_id: 'P-3', email: 'other@example.com' })
+                // 관리자의 응답에는 있는 값이어야 확인이 된다
+                expect(JSON.stringify(boards(admin))).toContain('applicant@example.com')
+
+                const list = boards(token)
+
+                expect(list).toHaveLength(3)
+                const json = JSON.stringify(list)
+                for (const secret of [
+                    SALARY, MEMO, MEMO_AT, 'https://example.com/resume', '@', 'resume_link', 'desired_salary', 'memo',
+                    'email', 'updated_at', 'invitations', 'excluded_count',
+                ]) {
+                    expect(json, secret).not.toContain(secret)
+                }
+                const onboarding = list.flatMap((item) => item.applicants).filter((item) => item.stage === 'ONBOARDING')
+                expect(onboarding.map((item) => item.applicant_id).sort()).toEqual([2, 9])
+                for (const item of onboarding) {
+                    expect(item).not.toHaveProperty('days_in_stage')
+                    expect(item).not.toHaveProperty('is_overdue')
+                }
+            })
+
+            it.each([
+                ['C레벨', 2],
+                ['일반', 3],
+            ])('초대받지 않은 %s은 200과 빈 목록이고 지원자와 직원 탭을 읽지 않는다', (_name, roleId) => {
+                const token = login(roleId)
+                const reads = watchReads()
+
+                expect(getBoards(token)).toEqual({ status: 200, data: { boards: [] } })
+                expect(reads()).toEqual({ account: 1, posting: 1, invitation: 1, applicant: 0, employee: 0 })
+            })
+
+            it.each([
+                ['관리자', 1, 2],
+                ['초대받은 C레벨', 2, 1],
+                ['초대받은 일반', 3, 1],
+            ])('%s은 보드 하나든 전체든 공고·초대·지원자·직원을 한 번씩만 읽고, 공고가 늘어도 같다', (_name, roleId, account) => {
+                const token = login(roleId, ['P-1', 'P-2', 'P-3', 'P-4'])
+                const expected = { account, posting: 1, invitation: 1, applicant: 1, employee: 1 }
+                const reads = watchReads()
+                const count = (request: () => unknown) => {
+                    vi.clearAllMocks()
+                    request()
+                    return reads()
+                }
+
+                expect(count(() => board(token))).toEqual(expected)
+                expect(count(() => boards(token))).toEqual(expected)
+                insertPosting(container.cradle, { posting_id: 'P-4', title: '넷째 공고' })
+                expect(count(() => boards(token))).toEqual(expected)
+                expect(boards(token)).toHaveLength(4)
+            })
+
+            it('로그인하지 않으면 401이고, 메뉴가 꺼졌거나 모르는 권한이면 403이다. 메뉴가 켜진 C레벨과 일반은 200이다', () => {
+                const admin = login(1)
+                const tokens = [login(2, ['P-1']), login(3, ['P-1'])]
+                expect(getBoards().status).toBe(401)
+                expect(getBoards(login(4, ['P-1']))).toEqual(NO_MENU)
+                expect(tokens.map((token) => getBoards(token).status)).toEqual([200, 200])
+
+                for (const roleId of [2, 3]) {
+                    serverApi({ method: 'PUT', url: '/admin/menu-access', token: admin, data: { role_id: roleId, menu: 'recruit', enabled: false } })
+                }
+
+                for (const token of tokens) {
+                    expect(getBoards(token)).toEqual(NO_MENU)
+                }
+            })
+
+            it('초대를 취소하면 그 공고가 boards에서 빠진다', () => {
+                const admin = login(1)
+                const token = login(3, ['P-1', 'P-3'])
+                expect(ids(boards(token))).toEqual(['P-1', 'P-3'])
+                const invitationId = boards(admin).find((item) => item.posting.posting_id === 'P-1')!.invitations![0].invitation_id
+
+                const canceled = serverApi({
+                    method: 'DELETE', url: '/admin/invitations', token: admin, params: { invitation_id: String(invitationId) },
+                })
+
+                expect(canceled.status).toBe(200)
+                expect(ids(boards(token))).toEqual(['P-3'])
+            })
+
+            it('시트의 쓰기 메서드를 실행하지 않는다', () => {
+                const tokens = [login(1), login(2, ['P-1']), login(3, ['P-1']), login(3)]
+                const { cradle } = container
+                const methods = [
+                    'insert', 'insertAll', 'append', 'appendAll', 'update', 'updateAll', 'updateRow', 'delete', 'deleteRows',
+                ] as const
+                const writes = [
+                    cradle.postingSheet, cradle.applicantSheet, cradle.invitationSheet, cradle.employeeSheet, cradle.accountSheet,
+                    cradle.stageHistorySheet,
+                ].flatMap((sheet) => methods.map((method) => vi.spyOn(sheet, method)))
+
+                for (const token of tokens) {
+                    boards(token)
+                }
+
+                expect(writes.filter((spy) => spy.mock.calls.length > 0)).toEqual([])
             })
         })
 

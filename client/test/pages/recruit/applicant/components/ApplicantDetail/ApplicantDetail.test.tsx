@@ -39,7 +39,8 @@ interface Options {
 /** 그 지원자를 고른 상태로 만든다. */
 function select(source: Applicant, { admin = false, saving, memoDraft, memoError, deleteError }: Options = {}) {
   const state: Partial<RecruitState> = {
-    board: { posting: { posting_id: 'A', title: '공고', status: '진행', link: null }, interviewer_count: 0, applicants: [source] },
+    expandedId: 'A',
+    boards: { A: { posting: { posting_id: 'A', title: '공고', status: '진행', link: null }, interviewer_count: 0, applicants: [source] } },
     selectedId: source.applicant_id,
     pendingMoves: {},
     savingIds: saving ? [source.applicant_id] : [],

@@ -66,6 +66,11 @@ export interface BoardResponse {
     excluded_count?: number
 }
 
+/** 볼 수 있는 모든 공고의 보드. */
+export interface BoardListResponse {
+    boards: BoardResponse[]
+}
+
 /** 보드나 본문을 볼 공고의 공고_id. */
 export function parsePostingIdRequest({ params }: ApiRequest): string {
     const posting_id: unknown = params?.posting_id
@@ -95,6 +100,10 @@ export function toBoardResponse({ posting, interviewer_count, invitations, appli
         applicants: applicants.map(toApplicantResponse),
         ...(excluded_count !== undefined && { excluded_count }),
     }
+}
+
+export function toBoardListResponse(boards: BoardResult[]): BoardListResponse {
+    return { boards: boards.map(toBoardResponse) }
 }
 
 export function toInvitationResponse({ invitation_id, name, email }: InvitationResponse): InvitationResponse {

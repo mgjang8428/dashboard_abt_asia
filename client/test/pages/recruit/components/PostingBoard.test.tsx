@@ -54,9 +54,9 @@ function setState(changes: Partial<RecruitState> = {}) {
     bodyState: 'idle',
     bodyError: null,
     bodyHtml: null,
-    boardState: 'ready',
-    boardError: null,
-    board,
+    expandedId: 'A',
+    boards: { A: board },
+    boardFailures: {},
     selectedId: 1,
     pendingMoves: {},
     moveError: null,
@@ -144,7 +144,7 @@ describe('PostingBoard', () => {
     expect(render(false)).not.toContain('명</span>')
 
     const invitations = [{ invitation_id: 1, name: '면접관A', email: 'a@example.com' }]
-    setState({ board: { ...board, interviewer_count: 2, invitations } })
+    setState({ boards: { A: { ...board, interviewer_count: 2, invitations } } })
     for (const html of [render(true), render(false)]) {
       expect(html).toContain('면접관 2명')
       for (const text of ['면접관A', 'a@example.com', '✕', '초대 취소']) {
@@ -155,7 +155,7 @@ describe('PostingBoard', () => {
 
   it('윗줄은 공고 내용, 면접관 초대, 인원 수, 공고 보기, 지원자 등록 순서다', () => {
     const linked = { ...posting, link: 'https://example.com/a' }
-    setState({ postings: [linked], board: { ...board, interviewer_count: 2 } })
+    setState({ postings: [linked], boards: { A: { ...board, interviewer_count: 2 } } })
     const html = render(true, linked)
     const places = ['공고 내용', '+ 면접관 초대', '면접관 2명', '공고 보기', '+ 지원자 등록'].map((text) =>
       html.indexOf(text),
@@ -173,6 +173,24 @@ describe('PostingBoard', () => {
       expect(html).toContain('지원자A')
       expect(html).not.toContain('지원자 상세')
     }
+  })
+
+  it('받아 둔 보드가 있으면 새로 받지 못해도 보드를 두고 안내 한 줄을 보여준다', () => {
+    const message = '최신 내용을 불러오지 못했어요. 새로고침해 주세요'
+    expect(render(true)).not.toContain(message)
+
+    setState({ boardFailures: { A: { state: 'error', message: '실패' } } })
+    expect(render(true)).toContain(message)
+    expect(render(true)).toContain('지원자A')
+  })
+
+  it('받아 둔 보드가 없으면 받는 중이거나 이유를 보여준다', () => {
+    setState({ boards: {} })
+    expect(render(true)).toContain('불러오는 중')
+
+    setState({ boards: {}, boardFailures: { A: { state: 'forbidden', message: '권한이 없습니다' } } })
+    expect(render(true)).toContain('권한이 없습니다')
+    expect(render(true)).not.toContain('다시 시도')
   })
 
   it('저장 중인 이동은 카드와 상세 패널에 함께 반영한다', () => {

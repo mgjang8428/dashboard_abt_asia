@@ -2,12 +2,16 @@ import type { InterviewerResult, ViewScope } from '../../invitation/dto/invitati
 import type { PostingResult } from '../../posting/dto/postingDto.ts'
 import type { Applicant, ApplicantProfile, ApplicantStage, BoardStage } from '../entity/applicant.ts'
 
-/** 보드를 보는 사람과 공고. */
-export interface FindBoardQuery {
-    posting_id: string
+/** 보드를 보는 사람. */
+export interface FindBoardsQuery {
     is_admin: boolean
     role_id: number
     employee_id: number
+}
+
+/** 보드를 보는 사람과 공고. */
+export interface FindBoardQuery extends FindBoardsQuery {
+    posting_id: string
 }
 
 export interface CreateApplicantCommand extends ApplicantProfile {

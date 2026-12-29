@@ -5,7 +5,7 @@ import type { Logger } from '../../../common/logger/logger.ts'
 import { toInvalidRowsMessage } from '../../../common/sheet/rowReader.ts'
 import type { AccountService } from '../../account/service/accountService.ts'
 import type { InvitationService } from '../../invitation/service/invitationService.ts'
-import type { FindPostingQuery, PostingViewResult } from '../../posting/dto/postingDto.ts'
+import type { FindPostingQuery, PostingResult, PostingViewResult } from '../../posting/dto/postingDto.ts'
 import type { PostingService } from '../../posting/service/postingService.ts'
 import {
     toApplicantResult,
@@ -14,6 +14,7 @@ import {
     type CreateApplicantCommand,
     type DeleteApplicantCommand,
     type FindBoardQuery,
+    type FindBoardsQuery,
     type MoveApplicantCommand,
     type PostingSummaryResult,
     type StageCountsResult,
@@ -160,23 +161,16 @@ export class ApplicantService {
         if (!posting) {
             throw new DomainError('공고가 없습니다')
         }
-        const [scope] = this.invitationService.findViewScopes({ is_admin, role_id, employee_id, posting_ids: [posting_id] })
-        if (scope === 'NONE') {
+        const [board] = this.buildBoards([posting], { is_admin, role_id, employee_id })
+        if (!board) {
             this.deny()
         }
+        return board
+    }
 
-        const today = this.now()
-        const applicants = this.applicantRepository.findByPostingId(posting_id)
-        const staged = applicants.filter((applicant) => this.hasStage(applicant))
-        // 이름과 메일은 관리자에게만 보내고, 그 외에는 수만 센다
-        const invitations = scope === 'FULL' ? this.invitationService.findInterviewers(posting_id) : undefined
-        return {
-            posting,
-            interviewer_count: invitations?.length ?? this.invitationService.countInterviewers(posting_id),
-            ...(invitations !== undefined && { invitations }),
-            applicants: this.sortByWaiting(staged.map((applicant) => toApplicantResult(applicant, scope, today))),
-            ...(scope === 'FULL' && { excluded_count: applicants.length - staged.length }),
-        }
+    /** 보는 사람이 지원자를 볼 수 있는 모든 공고의 보드를 만든다. 마감 공고도 넣고, 볼 수 있는 공고가 없으면 빈 목록이다. */
+    findBoards(query: FindBoardsQuery): BoardResult[] {
+        return this.buildBoards(this.postingService.findAllWithoutScope(), query)
     }
 
     /**
@@ -251,6 +245,36 @@ export class ApplicantService {
             this.logger.info(`지원자 수정: 지원자 ${applicantId}번, ${changed.map((field) => PROFILE_LABELS[field]).join(', ')}`)
         }
         return this.toAdminResult(applicant)
+    }
+
+    /**
+     * 볼 수 있는 공고마다 보는 사람의 범위에 맞는 보드를 만든다. 볼 수 없는 공고는 뺀다.
+     * 공고가 몇 개든 초대와 지원자를 한 번씩만 읽고, 볼 수 있는 공고가 없으면 지원자를 읽지 않는다.
+     */
+    private buildBoards(postings: PostingResult[], viewer: FindBoardsQuery): BoardResult[] {
+        const invitations = this.invitationService.findBoardInvitations(
+            { ...viewer, posting_ids: postings.map((posting) => posting.posting_id) })
+        const visible = postings.flatMap((posting, index) => {
+            const invitation = invitations[index]
+            return invitation.view_scope === 'NONE' ? [] : [{ posting, invitation }]
+        })
+        if (visible.length === 0) {
+            return []
+        }
+        const applicantsByPosting = this.groupByPosting(this.applicantRepository.findAll())
+        const today = this.now()
+        return visible.map(({ posting, invitation }) => {
+            const { view_scope: scope, interviewer_count, invitations: interviewers } = invitation
+            const applicants = applicantsByPosting.get(posting.posting_id) ?? []
+            const staged = applicants.filter((applicant) => this.hasStage(applicant))
+            return {
+                posting,
+                interviewer_count,
+                ...(interviewers !== undefined && { invitations: interviewers }),
+                applicants: this.sortByWaiting(staged.map((applicant) => toApplicantResult(applicant, scope, today))),
+                ...(scope === 'FULL' && { excluded_count: applicants.length - staged.length }),
+            }
+        })
     }
 
     /** 관리자가 보드에서 받는 모양으로 바꾼다. */

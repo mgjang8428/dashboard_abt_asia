@@ -142,15 +142,6 @@ export function countApplicants(applicants: Applicant[]): { stage_counts: StageC
   }
 }
 
-/** 그 공고 줄의 서류접수 인원을 하나 늘린다. */
-export function withNewDocument(postings: PostingListItem[], postingId: string): PostingListItem[] {
-  return postings.map((posting) => {
-    const counts = posting.stage_counts
-    if (posting.posting_id !== postingId || !counts) return posting
-    return { ...posting, stage_counts: { ...counts, DOCUMENT: counts.DOCUMENT + 1 } }
-  })
-}
-
 /** 그 공고 줄의 인원 수와 주황 개수를 보드의 지원자로 다시 센다. */
 export function recount(postings: PostingListItem[], postingId: string, board: Board, moves: Moves): PostingListItem[] {
   return postings.map((posting) =>

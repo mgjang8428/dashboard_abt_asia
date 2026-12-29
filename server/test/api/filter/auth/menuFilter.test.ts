@@ -13,7 +13,7 @@ import { registerFakesWithProperties } from '../../../support/properties.ts'
 const NO_MENU = { status: 403, data: { code: 'FORBIDDEN', message: '이 메뉴를 볼 권한이 없습니다' } }
 const ADMIN_ONLY = { status: 403, data: { code: 'FORBIDDEN', message: '관리자만 사용할 수 있습니다' } }
 const SALARY = '연봉-9999만원'
-const RECRUIT_URLS = ['/postings', '/postings/board', '/postings/body']
+const RECRUIT_URLS = ['/postings', '/postings/board', '/postings/boards', '/postings/body']
 const BOTH_ON = {
     SYS_SET_MENU_RECRUIT_2: 'on', SYS_SET_MENU_RECRUIT_3: 'on', SYS_SET_MENU_DASHBOARD_2: 'on', SYS_SET_MENU_DASHBOARD_3: 'on',
 }
@@ -70,7 +70,7 @@ describe('menuFilter', () => {
 
     const calls = () => [...spies.values()].reduce((sum, spy) => sum + spy.mock.calls.length, 0)
 
-    it('일반의 채용 공고를 끄면 일반만 세 API가 403이고 controller를 실행하지 않는다', () => {
+    it('일반의 채용 공고를 끄면 일반만 네 API가 403이고 controller를 실행하지 않는다', () => {
         const [admin, cLevel, general] = [token(1), token(2), token(3)]
         expect(setMenu(3, 'recruit', false, admin).status).toBe(200)
 
@@ -78,7 +78,7 @@ describe('menuFilter', () => {
             expect(get(url, general)).toEqual(NO_MENU)
         }
         expect(calls()).toBe(0)
-        expect(statuses(admin)).toEqual([200, 200, 200])
+        expect(statuses(admin)).toEqual([200, 200, 200, 200])
         // 초대받지 않은 C레벨의 보드는 원래 403이다
         expect([get('/postings', cLevel).status, get('/postings/body', cLevel).status]).toEqual([200, 200])
         expect(get('/postings/board', cLevel).data).toMatchObject({ message: '지원자를 볼 권한이 없습니다' })
@@ -135,8 +135,8 @@ describe('menuFilter', () => {
     it.each([[{}], [BOTH_ON], [{ SYS_SET_MENU_RECRUIT_2: 'off', SYS_SET_MENU_RECRUIT_3: 'off' }]])(
         '로그인하지 않으면 메뉴 설정(%j)과 상관없이 401이다', (values) => {
             Object.assign(properties.values, values)
-            expect(statuses()).toEqual([401, 401, 401])
-            expect(statuses('없는 토큰')).toEqual([401, 401, 401])
+            expect(statuses()).toEqual([401, 401, 401, 401])
+            expect(statuses('없는 토큰')).toEqual([401, 401, 401, 401])
         })
 
     it.each([4, 0, 11])('모르는 권한 %i은 저장된 값과 상관없이 403이고 menus가 비어 있다', (roleId) => {
@@ -150,7 +150,7 @@ describe('menuFilter', () => {
         expect(calls()).toBe(0)
     })
 
-    it('채용 공고만 끄고 대시보드를 켜면 세 API는 403이고 menus는 대시보드뿐이다', () => {
+    it('채용 공고만 끄고 대시보드를 켜면 네 API는 403이고 menus는 대시보드뿐이다', () => {
         Object.assign(properties.values, { SYS_SET_MENU_RECRUIT_3: 'off', SYS_SET_MENU_DASHBOARD_3: 'on' })
         const general = token(3, ['P-1'])
 
@@ -242,11 +242,11 @@ describe('menuFilter', () => {
     })
 
     it.each([[{}], [Object.fromEntries(Object.keys(BOTH_ON).map((name) => [name, 'off']))], [Object.fromEntries(Object.keys(BOTH_ON).map((name) => [name, '깨짐']))]])(
-        '저장된 값이 %j여도 관리자의 세 API는 200이고 menus는 둘이다', (values) => {
+        '저장된 값이 %j여도 관리자의 네 API는 200이고 menus는 둘이다', (values) => {
             Object.assign(properties.values, values)
             const admin = token(1)
 
-            expect(statuses(admin)).toEqual([200, 200, 200])
+            expect(statuses(admin)).toEqual([200, 200, 200, 200])
             expect(menusOf(admin)).toEqual(['recruit', 'dashboard'])
         })
 

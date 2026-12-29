@@ -1,30 +1,34 @@
-import { ApiError } from '../../api/apiError.ts'
-import { withoutCounts } from '../../model/recruit/board.ts'
-import { getBoard, type Board } from '../../model/recruit/postingApi.ts'
-import { reason } from './errorReason.ts'
-import type { RecruitState, Requests } from './recruitStore.ts'
+import type { Board } from '../../model/recruit/postingApi.ts'
+import type { BoardSync } from './boardSync.ts'
+import type { RecruitState } from './recruitStore.ts'
 
-/** 펼친 공고의 보드와 고른 카드. */
+/** 보드를 받지 못한 이유. forbidden: 볼 권한이 없음 */
+export interface BoardFailure {
+  state: 'error' | 'forbidden'
+  message: string
+}
+
+/** 공고별로 받아 둔 보드와 고른 카드. */
 export interface BoardSlice {
-  /** idle: 부르지 않음, forbidden: 볼 권한이 없음 */
-  boardState: 'idle' | 'loading' | 'error' | 'forbidden' | 'ready'
-  boardError: string | null
-  board: Board | null
+  /** 공고마다 받아 둔 보드. 메모리에만 둔다. */
+  boards: Record<string, Board>
+  /** 공고마다 마지막으로 받지 못한 이유. 보드가 남아 있으면 최신이 아니라는 뜻이다. */
+  boardFailures: Record<string, BoardFailure>
   /** 상세 패널에 보여줄 지원자. */
   selectedId: number | null
-  /** 펼친 공고의 보드를 불러온다. 볼 수 없는 공고면 부르지 않는다. */
+  /** 정보 수정 창이 열려 있는지. 그동안은 새로 받은 보드로 바꾸지 않는다. */
+  editOpen: boolean
+  /** 펼친 공고의 보드를 받는다. 볼 수 없는 공고면 부르지 않는다. */
   loadBoard: () => Promise<void>
   /** 같은 카드를 다시 고르면 닫는다. */
   toggleApplicant: (applicantId: number) => void
+  setEditOpen: (open: boolean) => void
 }
 
-type BoardActions = Pick<BoardSlice, 'loadBoard' | 'toggleApplicant'>
+type BoardActions = Pick<BoardSlice, 'loadBoard' | 'toggleApplicant' | 'setEditOpen'>
 
-/** 보드를 다시 불러올 때 함께 지우는 상태. */
-export const emptyBoard = {
-  boardState: 'idle',
-  boardError: null,
-  board: null,
+/** 다른 공고를 펼치거나 접으면 지우는 상태. */
+export const emptyView = {
   selectedId: null,
   moveError: null,
   memoDrafts: {} as Record<number, string>,
@@ -32,38 +36,51 @@ export const emptyBoard = {
   deleteErrors: {} as Record<number, string>,
 } as const
 
+/** 화면을 떠나거나 새로고침하면 지우는 상태. */
+export const emptyBoards = {
+  ...emptyView,
+  boards: {} as Record<string, Board>,
+  boardFailures: {} as Record<string, BoardFailure>,
+}
+
+export function without<T>(record: Record<string, T>, key: string | number): Record<string, T> {
+  const { [key]: _removed, ...rest } = record
+  return rest
+}
+
+/** 펼친 공고의 보드. 받아 둔 것이 없으면 null. */
+export function selectBoard({ boards, expandedId }: RecruitState): Board | null {
+  return expandedId === null ? null : (boards[expandedId] ?? null)
+}
+
+/** 펼친 공고의 보드를 받지 못한 이유. */
+export function selectBoardFailure({ boardFailures, expandedId }: RecruitState): BoardFailure | null {
+  return expandedId === null ? null : (boardFailures[expandedId] ?? null)
+}
+
+/** idle: 보여줄 보드가 없는 공고 */
+export function selectBoardState(state: RecruitState): 'idle' | 'loading' | 'error' | 'forbidden' | 'ready' {
+  const posting = state.postings.find((item) => item.posting_id === state.expandedId)
+  if (!posting?.can_view_applicants) return 'idle'
+  if (selectBoard(state)) return 'ready'
+  return selectBoardFailure(state)?.state ?? 'loading'
+}
+
 /** recruitStore의 보드 동작. 상태는 store에 있고, 여기서는 바꾸기만 한다. */
 export function createBoardActions(
   set: (partial: Partial<RecruitState>) => void,
   get: () => RecruitState,
-  requests: Requests,
+  sync: BoardSync,
 ): BoardActions {
   return {
-    async loadBoard() {
-      const { postings, expandedId } = get()
-      const request = ++requests.board
-      set(emptyBoard)
-      const posting = postings.find((item) => item.posting_id === expandedId)
-      if (!posting?.can_view_applicants) return
-      set({ boardState: 'loading' })
-      try {
-        const board = await getBoard(posting.posting_id)
-        if (request !== requests.board) return
-        set({ boardState: 'ready', board })
-      } catch (error) {
-        if (request !== requests.board) return
-        console.error(error)
-        const forbidden = error instanceof ApiError && error.status === 403
-        set({
-          boardState: forbidden ? 'forbidden' : 'error',
-          boardError: reason(error, '지원자를 불러오지 못했습니다'),
-          ...(forbidden && { postings: withoutCounts(get().postings, posting.posting_id) }),
-        })
-      }
-    },
+    loadBoard: () => sync.loadExpanded(),
 
     toggleApplicant(applicantId) {
       set({ selectedId: get().selectedId === applicantId ? null : applicantId })
+    },
+
+    setEditOpen(open) {
+      set({ editOpen: open })
     },
   }
 }

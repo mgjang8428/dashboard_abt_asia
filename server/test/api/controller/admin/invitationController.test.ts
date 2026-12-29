@@ -494,7 +494,7 @@ describe('호출당 시트를 읽고 쓰는 횟수', () => {
         expect(count(() => activate(blocked, 'ACTIVATE'))).toEqual([16, 3])
         expect(count(() => activate(blockedInvited, 'ACTIVATE_ONLY'))).toEqual([13, 1])
         expect(count(() => cancel('2'))).toEqual([7, 1])
-        expect(count(() => getBoard(admin.token))).toEqual([7, 0])
+        expect(count(() => getBoard(admin.token))).toEqual([6, 0])
     })
 })
 

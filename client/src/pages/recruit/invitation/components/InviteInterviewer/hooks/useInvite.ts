@@ -3,6 +3,7 @@ import { useStore } from 'zustand'
 import { displayName } from '../../../../../../model/displayName.ts'
 import type { Invitation } from '../../../../../../model/recruit/invitationApi.ts'
 import { createInviteStore } from '../../../../../../store/recruit/inviteStore.ts'
+import { selectBoard } from '../../../../../../store/recruit/boardActions.ts'
 import { useRecruitStore } from '../../../../../../store/recruit/recruitStore.ts'
 
 /** 초대 목록의 한 줄. */
@@ -24,8 +25,8 @@ export function useInvite(postingId: string) {
       cancel: (invitationId) => useRecruitStore.getState().cancelInterviewer(postingId, invitationId),
     }),
   )
-  const title = useRecruitStore((s) => s.board?.posting.title ?? '')
-  const invitations = useRecruitStore((s) => s.board?.invitations)
+  const title = useRecruitStore((s) => selectBoard(s)?.posting.title ?? '')
+  const invitations = useRecruitStore((s) => selectBoard(s)?.invitations)
   const saving = useRecruitStore((s) => s.savingInvitation)
   const email = useStore(store, (s) => s.email)
   const notice = useStore(store, (s) => s.notice)

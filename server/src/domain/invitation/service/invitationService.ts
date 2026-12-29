@@ -6,6 +6,7 @@ import type { EmployeeService } from '../../employee/service/employeeService.ts'
 import {
     toInterviewerResult,
     type AddInvitationCommand,
+    type BoardInvitationResult,
     type CanceledInvitationResult,
     type FindViewScopeQuery,
     type InterviewerResult,
@@ -52,25 +53,41 @@ export class InvitationService {
     }
 
     /** posting_ids와 같은 순서로, 공고마다 볼 수 있는 범위를 정한다. 시트를 다시 읽으므로 바뀐 초대가 바로 적용된다. */
-    findViewScopes({ is_admin, role_id, employee_id, posting_ids }: FindViewScopeQuery): ViewScope[] {
-        const invited = new Set(this.invitationRepository.findAll()
-            .filter((invitation) => invitation.participant_id === employee_id)
-            .map((invitation) => invitation.posting_id))
-        return posting_ids.map((postingId) => decideViewScope(is_admin, role_id, invited.has(postingId)))
+    findViewScopes(query: FindViewScopeQuery): ViewScope[] {
+        return this.decideViewScopes(query, this.invitationRepository.findAll())
+    }
+
+    /**
+     * posting_ids와 같은 순서로, 보드에 필요한 범위, 면접관 수, 면접관 목록을 준다. 공고가 몇 개든 초대는 한 번만 읽는다.
+     * 직원은 볼 수 있는 공고가 있을 때만, 계정은 전부 볼 수 있는 공고가 있을 때만 읽는다.
+     */
+    findBoardInvitations(query: FindViewScopeQuery): BoardInvitationResult[] {
+        const invitations = this.invitationRepository.findAll()
+        const scopes = this.decideViewScopes(query, invitations)
+        if (scopes.every((scope) => scope === 'NONE')) {
+            return scopes.map(() => ({ view_scope: 'NONE' }))
+        }
+        const employees = this.findEmployeesById()
+        const emails = scopes.includes('FULL') ? this.findEmails() : new Map<number, string>()
+        return query.posting_ids.map((postingId, index): BoardInvitationResult => {
+            const scope = scopes[index]
+            if (scope === 'NONE') {
+                return { view_scope: scope }
+            }
+            const invited = this.toInvitedEmployees(postingId, invitations, employees)
+            return {
+                view_scope: scope,
+                interviewer_count: invited.length,
+                // 이름과 메일은 관리자에게만 보내고, 그 외에는 수만 센다
+                ...(scope === 'FULL' && { invitations: this.toInterviewerResults(invited, emails) }),
+            }
+        })
     }
 
     /** 공고에 초대된 직원을 시트 순서대로 찾는다. 같은 사람은 한 번만 담고(첫 초대의 번호), 삭제된 직원은 뺀다. */
     findInterviewers(postingId: string): InterviewerResult[] {
-        const invited = this.findInvitedEmployees(postingId)
-        // 사람마다 조회하면 부를 때마다 탭 전체를 읽으므로 한 번에 읽는다. 계정이 여럿이면 첫 번째를 쓴다
-        const emails = new Map(this.accountService.findAll().reverse().map((account) => [account.employee_id, account.email]))
-        return invited.map(({ invitationId, employee }) =>
-            toInterviewerResult(invitationId, employee, emails.get(employee.employee_id) ?? ''))
-    }
-
-    /** 공고에 초대된 사람의 수. 메일이 필요 없으므로 계정은 읽지 않는다. */
-    countInterviewers(postingId: string): number {
-        return this.findInvitedEmployees(postingId).length
+        const invited = this.toInvitedEmployees(postingId, this.invitationRepository.findAll(), this.findEmployeesById())
+        return this.toInterviewerResults(invited, this.findEmails())
     }
 
     /** 공고에 초대된 직원 번호. */
@@ -142,15 +159,41 @@ export class InvitationService {
         return decideViewScope(isAdmin, roleId, true) !== 'NONE'
     }
 
+    private decideViewScopes(
+        { is_admin, role_id, employee_id, posting_ids }: FindViewScopeQuery, invitations: Invitation[],
+    ): ViewScope[] {
+        const invited = new Set(invitations
+            .filter((invitation) => invitation.participant_id === employee_id)
+            .map((invitation) => invitation.posting_id))
+        return posting_ids.map((postingId) => decideViewScope(is_admin, role_id, invited.has(postingId)))
+    }
+
+    private findEmployeesById(): Map<number, EmployeeResult> {
+        return new Map(this.employeeService.findAll().map((employee) => [employee.employee_id, employee]))
+    }
+
+    /** 직원 번호별 메일. 사람마다 조회하면 부를 때마다 탭 전체를 읽으므로 한 번에 읽는다. 계정이 여럿이면 첫 번째를 쓴다. */
+    private findEmails(): Map<number, string> {
+        return new Map(this.accountService.findAll().reverse().map((account) => [account.employee_id, account.email]))
+    }
+
+    private toInterviewerResults(
+        invited: { invitationId: number, employee: EmployeeResult }[], emails: Map<number, string>,
+    ): InterviewerResult[] {
+        return invited.map(({ invitationId, employee }) =>
+            toInterviewerResult(invitationId, employee, emails.get(employee.employee_id) ?? ''))
+    }
+
     /** 공고에 초대된, 삭제되지 않은 직원과 첫 초대의 번호. */
-    private findInvitedEmployees(postingId: string): { invitationId: number, employee: EmployeeResult }[] {
+    private toInvitedEmployees(
+        postingId: string, invitations: Invitation[], employees: Map<number, EmployeeResult>,
+    ): { invitationId: number, employee: EmployeeResult }[] {
         const invitationIds = new Map<number, number>()
-        for (const invitation of this.invitationRepository.findAll()) {
+        for (const invitation of invitations) {
             if (invitation.posting_id === postingId && !invitationIds.has(invitation.participant_id)) {
                 invitationIds.set(invitation.participant_id, invitation.invitation_id!)
             }
         }
-        const employees = new Map(this.employeeService.findAll().map((employee) => [employee.employee_id, employee]))
         return [...invitationIds].flatMap(([participantId, invitationId]) => {
             const employee = employees.get(participantId)
             return employee ? [{ invitationId, employee }] : []

@@ -1,5 +1,6 @@
 import { isClosedPosting } from '../../../model/recruit/board.ts'
 import { useAuthStore } from '../../../store/auth/authStore.ts'
+import { selectBoard, selectBoardFailure, selectBoardState } from '../../../store/recruit/boardActions.ts'
 import { useRecruitStore } from '../../../store/recruit/recruitStore.ts'
 import type { PostingRow } from './boardDisplay.ts'
 
@@ -8,9 +9,9 @@ export function usePostingBoard(posting: PostingRow) {
   const isAdmin = useAuthStore((s) => s.me?.is_admin ?? false)
   const postings = useRecruitStore((s) => s.postings)
   const bodyOpen = useRecruitStore((s) => s.bodyOpen)
-  const boardState = useRecruitStore((s) => s.boardState)
-  const boardError = useRecruitStore((s) => s.boardError)
-  const board = useRecruitStore((s) => s.board)
+  const boardState = useRecruitStore(selectBoardState)
+  const failure = useRecruitStore(selectBoardFailure)
+  const board = useRecruitStore(selectBoard)
   const moveError = useRecruitStore((s) => s.moveError)
 
   return {
@@ -23,8 +24,10 @@ export function usePostingBoard(posting: PostingRow) {
     bodyOpen,
     toggleBody: () => void useRecruitStore.getState().toggleBody(),
     boardState,
-    boardError,
+    boardError: failure?.message,
     hasBoard: board !== null,
+    /** 보던 보드를 최신 내용으로 바꾸지 못했는지. */
+    outdated: board !== null && failure !== null,
     /** 단계를 읽을 수 없어 빠진 지원자 수. */
     excludedCount: board?.excluded_count,
     applicantCount: board?.applicants.length,

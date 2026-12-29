@@ -18,6 +18,7 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
     boardState,
     boardError,
     hasBoard,
+    outdated,
     excludedCount,
     applicantCount,
     interviewerCount,
@@ -72,6 +73,11 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
 
       {hasBoard && (
         <>
+          {outdated && (
+            <p role="alert" className="text-sm text-yellow-800">
+              최신 내용을 불러오지 못했어요. 새로고침해 주세요
+            </p>
+          )}
           {!!excludedCount && (
             <p role="alert" className="text-sm text-yellow-800">
               단계를 읽을 수 없는 지원자 {excludedCount}명이 있습니다. 시트의 현재_단계를 확인해 주세요

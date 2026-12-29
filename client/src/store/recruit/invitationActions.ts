@@ -5,6 +5,7 @@ import {
   type Invitation,
   type InviteResult,
 } from '../../model/recruit/invitationApi.ts'
+import type { BoardSync, Save } from './boardSync.ts'
 import type { RecruitState } from './recruitStore.ts'
 
 /** 면접관 초대와 취소. */
@@ -23,37 +24,40 @@ type InvitationActions = Pick<InvitationSlice, 'inviteInterviewer' | 'cancelInte
 export function createInvitationActions(
   set: (partial: Partial<RecruitState>) => void,
   get: () => RecruitState,
+  sync: BoardSync,
 ): InvitationActions {
-  /** 초대나 취소의 결과를 그 공고의 보드에 넣는다. 보드는 다시 부르지 않는다. */
-  function showInvitations(postingId: string, invitations: Invitation[]) {
-    const { board, boardState, expandedId } = get()
-    if (expandedId !== postingId) return
-    if (board?.invitations) set({ board: { ...board, invitations, interviewer_count: invitations.length } })
-    // 저장하기 전에 읽기 시작한 보드는 옛 값일 수 있어 다시 읽는다
-    else if (boardState === 'loading') void get().loadBoard()
+  /** 초대나 취소의 결과를 그 공고의 보드에 넣는다. */
+  function showInvitations(save: Save, invitations: Invitation[]) {
+    save.apply((board) =>
+      board.invitations ? { ...board, invitations, interviewer_count: invitations.length } : board,
+    )
   }
 
   return {
     async inviteInterviewer(postingId, email, confirmation) {
       if (get().savingInvitation) return null
       set({ savingInvitation: true })
+      const save = sync.beginSave(postingId)
       try {
         const result = await createInvitation(postingId, email, confirmation)
-        if ('invitations' in result) showInvitations(postingId, result.invitations)
+        if ('invitations' in result) showInvitations(save, result.invitations)
         return result
       } finally {
         set({ savingInvitation: false })
+        void save.end()
       }
     },
 
     async cancelInterviewer(postingId, invitationId) {
       if (get().savingInvitation) return false
       set({ savingInvitation: true })
+      const save = sync.beginSave(postingId)
       try {
-        showInvitations(postingId, (await cancelInvitation(invitationId)).invitations)
+        showInvitations(save, (await cancelInvitation(invitationId)).invitations)
         return true
       } finally {
         set({ savingInvitation: false })
+        void save.end()
       }
     },
   }
