@@ -44,7 +44,7 @@ const applicant: Applicant = {
   memo: '한 줄 메모',
 }
 
-const board: Board = { posting, interviewers: [], applicants: [applicant] }
+const board: Board = { posting, interviewer_count: 0, applicants: [applicant] }
 
 /** 지원자 한 명의 보드를 받아 그 지원자를 고른 상태. */
 function setState(changes: Partial<RecruitState> = {}) {
@@ -65,7 +65,6 @@ function setState(changes: Partial<RecruitState> = {}) {
     memoErrors: {},
     deleteErrors: {},
     savingInvitation: false,
-    cancelError: null,
     ...changes,
   }
   recruit.state = state
@@ -138,6 +137,32 @@ describe('PostingBoard', () => {
       expect(render(false, source)).not.toContain('+ 지원자 등록')
       expect(render(false, source)).not.toContain('+ 면접관 초대')
     }
+  })
+
+  it('어느 권한이든 인원 수만 보여주고 0명이면 없다. 이름과 ✕는 없다', () => {
+    expect(render(true)).not.toContain('면접관 0명')
+    expect(render(false)).not.toContain('명</span>')
+
+    const invitations = [{ invitation_id: 1, name: '면접관A', email: 'a@example.com' }]
+    setState({ board: { ...board, interviewer_count: 2, invitations } })
+    for (const html of [render(true), render(false)]) {
+      expect(html).toContain('면접관 2명')
+      for (const text of ['면접관A', 'a@example.com', '✕', '초대 취소']) {
+        expect(html).not.toContain(text)
+      }
+    }
+  })
+
+  it('윗줄은 공고 내용, 면접관 초대, 인원 수, 공고 보기, 지원자 등록 순서다', () => {
+    const linked = { ...posting, link: 'https://example.com/a' }
+    setState({ postings: [linked], board: { ...board, interviewer_count: 2 } })
+    const html = render(true, linked)
+    const places = ['공고 내용', '+ 면접관 초대', '면접관 2명', '공고 보기', '+ 지원자 등록'].map((text) =>
+      html.indexOf(text),
+    )
+
+    expect(places.every((place) => place >= 0)).toBe(true)
+    expect(places).toEqual([...places].sort((a, b) => a - b))
   })
 
   it('고른 지원자가 없으면 상세 패널을 그리지 않는다', () => {

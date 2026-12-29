@@ -9,6 +9,7 @@ import {
   replaceUser,
   type UserFilter,
 } from '../../../../model/admin/userList.ts'
+import { displayName, nameWithEmail } from '../../../../model/displayName.ts'
 import { toErrorMessage } from '../../../../model/errorMessage.ts'
 import { useDeletedUsers } from './useDeletedUsers.ts'
 import type { Confirmation } from '../../hooks/confirmation.ts'
@@ -75,7 +76,7 @@ export function useUserManage() {
       setUsers((current) => apply(current, result))
     } catch (error) {
       console.error(error)
-      setSaveError(`${user.name}: ${toErrorMessage(error)}`)
+      setSaveError(`${displayName(user.name, user.email)}: ${toErrorMessage(error)}`)
     } finally {
       setSavingIds((ids) => ids.filter((id) => id !== user.account_id))
     }
@@ -89,7 +90,7 @@ export function useUserManage() {
     }
     setConfirmation({
       title: '차단하기',
-      message: `${user.name}(${user.email}) 사용자를 차단할까요?`,
+      message: `${nameWithEmail(user.name, user.email)} 사용자를 차단할까요?`,
       confirmLabel: '차단하기',
       run,
     })
@@ -103,7 +104,7 @@ export function useUserManage() {
     }
     setConfirmation({
       title: '관리자 권한 주기',
-      message: `${user.name}(${user.email}) 사용자에게 관리자 권한을 줄까요?`,
+      message: `${nameWithEmail(user.name, user.email)} 사용자에게 관리자 권한을 줄까요?`,
       confirmLabel: '권한 주기',
       run,
     })
@@ -113,7 +114,7 @@ export function useUserManage() {
   function remove(user: User) {
     setConfirmation({
       title: '삭제하기',
-      message: `${user.name}(${user.email}) 사용자를 삭제할까요?`,
+      message: `${nameWithEmail(user.name, user.email)} 사용자를 삭제할까요?`,
       confirmLabel: '삭제하기',
       run: () =>
         void save(

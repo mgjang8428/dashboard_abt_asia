@@ -263,8 +263,7 @@ describe('menuFilter', () => {
             const requests: ApiRequest[] = [
                 { method: 'POST', url: '/admin/applicants', data: { posting_id: 'P-1', name: '새 지원자' } },
                 { method: 'PUT', url: '/admin/applicants/stage', data: { applicant_id: 1, stage: 'ONBOARDING' } },
-                { method: 'POST', url: '/admin/invitations', data: { posting_id: 'P-1', participant_id: 1 } },
-                { method: 'GET', url: '/admin/invitations/candidates', params: { posting_id: 'P-1' } },
+                { method: 'POST', url: '/admin/invitations', data: { posting_id: 'P-1', email: 'someone@example.com' } },
                 { method: 'DELETE', url: '/admin/invitations', params: { invitation_id: '1' } },
             ]
 

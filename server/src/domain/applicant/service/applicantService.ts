@@ -168,11 +168,12 @@ export class ApplicantService {
         const today = this.now()
         const applicants = this.applicantRepository.findByPostingId(posting_id)
         const staged = applicants.filter((applicant) => this.hasStage(applicant))
-        const invitations = this.invitationService.findInterviewers(posting_id)
+        // 이름과 메일은 관리자에게만 보내고, 그 외에는 수만 센다
+        const invitations = scope === 'FULL' ? this.invitationService.findInterviewers(posting_id) : undefined
         return {
             posting,
-            interviewers: invitations.map(({ name }) => name),
-            ...(scope === 'FULL' && { invitations }),
+            interviewer_count: invitations?.length ?? this.invitationService.countInterviewers(posting_id),
+            ...(invitations !== undefined && { invitations }),
             applicants: this.sortByWaiting(staged.map((applicant) => toApplicantResult(applicant, scope, today))),
             ...(scope === 'FULL' && { excluded_count: applicants.length - staged.length }),
         }

@@ -11,8 +11,7 @@ import {
   type Moves,
 } from '../../../model/recruit/board.ts'
 import { isMemoChanged, MAX_LENGTHS } from '../../../model/recruit/applicantForm.ts'
-import { teamText } from '../../../model/recruit/invitation.ts'
-import type { Applicant, Board, PostingListItem } from '../../../model/recruit/postingApi.ts'
+import type { Applicant, PostingListItem } from '../../../model/recruit/postingApi.ts'
 
 /** 화면에 그대로 보여줄 값을 만드는 순수 함수들. */
 
@@ -47,16 +46,6 @@ export interface Column {
   label: string
   description: string
   cards: Card[]
-}
-
-/** 보드 위의 면접관 이름. */
-export interface InterviewerChip {
-  key: string
-  name: string
-  /** `팀 · 파트`. 초대 정보를 받지 못하면 빈 문자열. */
-  team: string
-  /** 취소할 수 있는 초대의 번호. 관리자가 아니면 null. */
-  invitationId: number | null
 }
 
 /** 상세 칸의 아이콘. */
@@ -156,19 +145,6 @@ export function toCardColumns(applicants: Applicant[], moves: Moves = {}, saving
     label,
     description,
     cards: inStage.map((applicant) => toCard(applicant, moves, savingIds)),
-  }))
-}
-
-/** 관리자는 초대 정보로, 그 외에는 이름만으로 만든다. */
-export function toInterviewerChips({ interviewers, invitations }: Board): InterviewerChip[] {
-  if (!invitations) {
-    return interviewers.map((name, index) => ({ key: `name-${index}`, name, team: '', invitationId: null }))
-  }
-  return invitations.map((invitation) => ({
-    key: `invitation-${invitation.invitation_id}`,
-    name: invitation.name,
-    team: teamText(invitation),
-    invitationId: invitation.invitation_id,
   }))
 }
 

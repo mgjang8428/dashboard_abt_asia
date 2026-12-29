@@ -1,17 +1,20 @@
-import { cancelInvitation, createInvitation, type InterviewerList } from '../../model/recruit/invitationApi.ts'
-import { reason } from './errorReason.ts'
-import type { RecruitState, Requests } from './recruitStore.ts'
+import {
+  cancelInvitation,
+  createInvitation,
+  type Confirmation,
+  type Invitation,
+  type InviteResult,
+} from '../../model/recruit/invitationApi.ts'
+import type { RecruitState } from './recruitStore.ts'
 
 /** 면접관 초대와 취소. */
 export interface InvitationSlice {
   /** 초대나 취소를 저장하는 중. 그동안 다시 초대하거나 취소할 수 없다. */
   savingInvitation: boolean
-  /** 초대를 취소하지 못한 이유. 보드를 다시 불러오면 지운다. */
-  cancelError: string | null
-  /** 면접관을 초대하고 면접관만 바꾼다. 저장 중이라 보내지 않았으면 false, 실패하면 에러를 던진다. */
-  inviteInterviewer: (postingId: string, employeeId: number) => Promise<boolean>
-  /** 펼친 공고의 초대를 취소하고 면접관만 바꾼다. */
-  cancelInterviewer: (invitationId: number) => Promise<void>
+  /** 이메일로 초대하고 인원 수와 목록만 바꾼다. 저장 중이라 보내지 않았으면 null, 실패하면 에러를 던진다. */
+  inviteInterviewer: (postingId: string, email: string, confirmation?: Confirmation) => Promise<InviteResult | null>
+  /** 초대를 취소하고 인원 수와 목록만 바꾼다. 저장 중이라 보내지 않았으면 false, 실패하면 에러를 던진다. */
+  cancelInterviewer: (postingId: string, invitationId: number) => Promise<boolean>
 }
 
 type InvitationActions = Pick<InvitationSlice, 'inviteInterviewer' | 'cancelInterviewer'>
@@ -20,41 +23,35 @@ type InvitationActions = Pick<InvitationSlice, 'inviteInterviewer' | 'cancelInte
 export function createInvitationActions(
   set: (partial: Partial<RecruitState>) => void,
   get: () => RecruitState,
-  requests: Requests,
 ): InvitationActions {
   /** 초대나 취소의 결과를 그 공고의 보드에 넣는다. 보드는 다시 부르지 않는다. */
-  function showInterviewers(postingId: string, { interviewers, invitations }: InterviewerList) {
+  function showInvitations(postingId: string, invitations: Invitation[]) {
     const { board, boardState, expandedId } = get()
     if (expandedId !== postingId) return
-    if (board?.invitations) set({ board: { ...board, interviewers, invitations } })
+    if (board?.invitations) set({ board: { ...board, invitations, interviewer_count: invitations.length } })
     // 저장하기 전에 읽기 시작한 보드는 옛 값일 수 있어 다시 읽는다
     else if (boardState === 'loading') void get().loadBoard()
   }
 
   return {
-    async inviteInterviewer(postingId, employeeId) {
-      if (get().savingInvitation) return false
-      set({ savingInvitation: true, cancelError: null })
+    async inviteInterviewer(postingId, email, confirmation) {
+      if (get().savingInvitation) return null
+      set({ savingInvitation: true })
       try {
-        showInterviewers(postingId, await createInvitation(postingId, employeeId))
-        return true
+        const result = await createInvitation(postingId, email, confirmation)
+        if ('invitations' in result) showInvitations(postingId, result.invitations)
+        return result
       } finally {
         set({ savingInvitation: false })
       }
     },
 
-    async cancelInterviewer(invitationId) {
-      const { expandedId: postingId, savingInvitation } = get()
-      if (!postingId || savingInvitation) return
-      const list = requests.list
-      set({ savingInvitation: true, cancelError: null })
+    async cancelInterviewer(postingId, invitationId) {
+      if (get().savingInvitation) return false
+      set({ savingInvitation: true })
       try {
-        showInterviewers(postingId, await cancelInvitation(invitationId))
-      } catch (error) {
-        console.error(error)
-        if (list === requests.list && get().expandedId === postingId) {
-          set({ cancelError: reason(error, '초대를 취소하지 못했습니다. 다시 시도해 주세요') })
-        }
+        showInvitations(postingId, (await cancelInvitation(invitationId)).invitations)
+        return true
       } finally {
         set({ savingInvitation: false })
       }

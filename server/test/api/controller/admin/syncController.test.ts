@@ -58,6 +58,15 @@ describe('syncController', () => {
     const rows = (sheet: 'employeeSheet' | 'accountSheet' | 'syncRunSheet' | 'syncLogSheet') => cradle[sheet].read().rows.map((row) => row.record)
     const data = () => [rows('employeeSheet'), rows('accountSheet')]
     const systemLogs = () => savedLogs(cradle).filter(([, message]) => message.startsWith('직원 동기화'))
+    /** 이메일로 초대하면서 등록한 것처럼 성명이 빈 임의 사용자를 만든다. */
+    const createNameless = (email: string) => {
+        const { employee_id } = cradle.employeeService.create({
+            employee_no: '', name: '', corporation: '', team: '', part: '', joined_on: '', english_nickname: '',
+            position: '', job: '', category: '',
+        })
+        cradle.accountService.create({ employee_id, email, role_id: 3 })
+        return employee_id
+    }
 
     describe('실행', () => {
         it('끝난 실행을 돌려주고, 기록과 로그를 저장해 다시 볼 수 있다', () => {
@@ -942,6 +951,36 @@ describe('syncController', () => {
                 expect(resetLogs()).toEqual([['WARN', '직원 동기화 초기화 성공: 직원 2, 계정 2, 초대 3']])
             })
 
+            it('성명이 빈 임의 사용자는 동기화하고 초기화해도 직원, 계정, 초대가 남는다', () => {
+                const guestId = createNameless('guest@example.com')
+                invite('임의', guestId)
+                const guestRows = () => [
+                    rows('employeeSheet').find((record) => record.직원_id === String(guestId)),
+                    rows('accountSheet').find((record) => record.직원_id === String(guestId)),
+                    invitations().find((record) => record.참여자_id === String(guestId)),
+                ]
+                const before = guestRows()
+
+                start()
+                expect(guestRows()).toEqual(before)
+
+                reset()
+                expect(guestRows()).toEqual(before)
+            })
+
+            it('성명이 빈 임의 사용자를 명부로 채운 뒤 초기화하면 직원, 계정, 초대를 지운다', () => {
+                const guestId = createNameless('u1@example.com')
+                invite('채움', guestId)
+
+                expect(runOf(start())).toMatchObject({ result: 'SUCCESS', updated: 1 })
+                expect(rows('employeeSheet').find((record) => record.직원_id === String(guestId))).toMatchObject({ 사번: '1' })
+                reset()
+
+                expect(rows('employeeSheet').map((record) => record.직원_id)).not.toContain(String(guestId))
+                expect(rows('accountSheet').map((record) => record.직원_id)).not.toContain(String(guestId))
+                expect(invitations()).toEqual([])
+            })
+
             it('임의 사용자와 본인이 받은 초대는 취소한 것까지, 초대한 사람이 지워져도 그대로다', () => {
                 const customId = createCustomUser('custom@example.com').employee.employee_id
                 start()
@@ -982,7 +1021,7 @@ describe('syncController', () => {
                         is_admin: false, role_id: 3, employee_id: id, posting_ids: ['예전1', '예전2'],
                     })).toEqual(['NONE', 'NONE'])
                 }
-                expect(cradle.invitationService.findRecentParticipantIds()).toEqual([])
+                expect(invitations()).toEqual([])
             })
 
             it('계정, 초대, 직원 순서로 지운 뒤 직원 번호를 되돌린다', () => {

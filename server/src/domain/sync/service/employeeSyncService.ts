@@ -69,6 +69,8 @@ interface Subject {
     removals: AccountResult[]
     /** 실행한 관리자 본인. */
     isSelf: boolean
+    /** 메일이 같은 임의 사용자를 이 사람의 직원으로 채운다. target과 account는 임의 사용자의 것이다. */
+    linksCustom: boolean
 }
 
 /** 로그로 남길 한 줄. */
@@ -262,8 +264,9 @@ export class EmployeeSyncService {
         }
 
         const subjects = this.toSubjects(selected, rosterNos, cleaned)
+        const unlinkable = this.linkCustomUsers(subjects, rows, cleaned)
         const skipped = this.findSkipped(subjects, cleaned)
-        this.skipConflicts(subjects, skipped, rows, cleaned)
+        this.skipConflicts(subjects, skipped, rows, cleaned, unlinkable)
         for (const subject of subjects) {
             const reason = skipped.get(subject)
             if (reason !== undefined) {
@@ -380,6 +383,7 @@ export class EmployeeSyncService {
                 removals: owned.filter((candidate) => candidate.deleted_at === '' && candidate.account_id !== requester.account_id
                     && (!row || (candidate.employee_id !== target?.employee_id && !actives.some((employee) => employee.employee_id === candidate.employee_id)))),
                 isSelf: same.some((employee) => employee.employee_id === requester.employee_id),
+                linksCustom: false,
             }
         }
 
@@ -387,6 +391,75 @@ export class EmployeeSyncService {
             .map((employeeNo) => toSubject(employeeNo, null))
             .filter((subject) => subject.actives.length > 0 || subject.removals.length > 0)
         return [...selected.map((row) => toSubject(row.employee_no, row)), ...missing]
+    }
+
+    /**
+     * 명부의 메일이 임의 사용자의 메일과 같으면 새 직원을 만들지 않고 그 사람을 채울 대상으로 바꾼다.
+     * 다른 사람의 데이터가 섞일 수 있으면 바꾸지 않고 이유를 반환한다. 그런 사람은 메일이 겹쳐 건너뛴다.
+     */
+    private linkCustomUsers(
+        subjects: readonly Subject[], rows: readonly RawEmployee[], { employees, accounts }: Cleaned,
+    ): Map<Subject, string> {
+        const customs = new Map(employees.employees.filter((employee) => employee.is_custom && employee.deleted_at === '')
+            .map((employee) => [employee.employee_id, employee]))
+        const employeeIds = this.groupBy(employees.employees, (employee) => employee.employee_id)
+        const accountIds = this.groupBy([...accounts.accounts, ...accounts.invalid_rows], (row) => row.account_id)
+        const activeAccounts = accounts.accounts.filter((account) => account.deleted_at === '')
+        const rosterEmails = this.groupBy(rows.filter((row) => row.employee_no !== ''), (row) => row.email.toLowerCase())
+
+        const reasonOf = (subject: Subject, row: RawEmployee, matches: readonly AccountResult[]): string | null => {
+            if (this.hasEmployee(employees, subject.employee_no)) {
+                return subject.actives.length > 0 ? '같은 사번의 직원이 있음' : '같은 사번의 삭제된 직원이 있음'
+            }
+            const [{ employee_id, account_id }] = matches
+            const owned = activeAccounts.filter((account) => account.employee_id === employee_id)
+            if (matches.length > 1 || owned.length > 1) {
+                return '유효한 계정이 둘 이상'
+            }
+            if (employeeIds.get(employee_id)!.length > 1 || accountIds.get(account_id)!.length > 1
+                || accounts.invalid_rows.some((invalid) => invalid.employee_id === employee_id || invalid.email === subject.email)) {
+                return '번호가 잘못되거나 겹치는 행이 있음'
+            }
+            if (owned[0].is_admin) {
+                return '임의 사용자가 관리자임'
+            }
+            const { name } = customs.get(employee_id)!
+            if (name.trim() !== '' && name.trim() !== row.name.trim()) {
+                return '성명이 다름'
+            }
+            if ((rosterEmails.get(subject.email) ?? []).some((other) => other.employee_no !== subject.employee_no)) {
+                return '명부의 두 사번이 같은 메일'
+            }
+            return null
+        }
+
+        const unlinkable = new Map<Subject, string>()
+        for (const subject of subjects) {
+            // 메일이 빈 행끼리는 같은 사람인지 알 수 없다
+            if (subject.email === '') {
+                continue
+            }
+            const matches = activeAccounts.filter((account) => account.email === subject.email && customs.has(account.employee_id))
+            if (!subject.row || matches.length === 0) {
+                continue
+            }
+            const reason = reasonOf(subject, subject.row, matches)
+            if (reason !== null) {
+                unlinkable.set(subject, reason)
+                continue
+            }
+            const [account] = matches
+            subject.target = customs.get(account.employee_id)!
+            subject.account = account
+            subject.accounts = [account]
+            subject.linksCustom = true
+        }
+        return unlinkable
+    }
+
+    /** 삭제된 직원까지 포함해 이 사번의 직원이 있는지 확인한다. */
+    private hasEmployee({ employees }: EmployeeSnapshotResult, employeeNo: string): boolean {
+        return employees.some((employee) => employee.employee_no === employeeNo)
     }
 
     /** 다른 행의 반영 여부와 상관없이 건너뛰어야 하는 사람과 이유. */
@@ -457,8 +530,9 @@ export class EmployeeSyncService {
      */
     private skipConflicts(
         subjects: readonly Subject[], skipped: Map<Subject, string>, rows: readonly RawEmployee[], { employees, accounts }: Cleaned,
+        unlinkable: ReadonlyMap<Subject, string>,
     ): void {
-        // 임의 사용자가 동기화보다 우선하므로, 그 계정과 겹치면 이유를 따로 알린다
+        // 채울 수 없는 임의 사용자는 동기화보다 우선하므로, 그 계정과 겹치면 이유를 따로 알린다
         const customIds = new Set(employees.employees.filter((employee) => employee.is_custom && employee.deleted_at === '')
             .map((employee) => employee.employee_id))
         const rosterEmails = this.groupBy(rows.filter((row) => row.employee_no !== ''), (row) => row.email.toLowerCase())
@@ -491,7 +565,8 @@ export class EmployeeSyncService {
                 if (email !== '') {
                     const others = (byEmail.get(email) ?? []).filter((other) => !own.has(other.employee_id))
                     if (others.some((other) => customIds.has(other.employee_id))) {
-                        return [[subject, '임의 사용자의 메일과 겹칩니다']]
+                        const reason = unlinkable.get(subject)
+                        return [[subject, `임의 사용자의 메일과 겹칩니다${reason === undefined ? '' : ` (${reason})`}`]]
                     }
                     if (others.length > 0 || (rosterEmails.get(email) ?? []).some((row) => row.employee_no !== subject.employee_no)) {
                         return [[subject, '메일이 다른 사람의 메일과 겹칩니다']]
@@ -532,7 +607,9 @@ export class EmployeeSyncService {
         }
 
         const restoresEmployee = target.deleted_at !== ''
-        const changed: string[] = PROFILE_FIELDS.filter((field) => target[field] !== profile[field]).map((field) => PROFILE_LABELS[field])
+        // 사번은 비교하는 항목이 아니므로, 임의 사용자를 채울 때는 그것만으로도 바꾼 것으로 본다
+        const changed: string[] = subject.linksCustom ? ['임의 사용자를 직원으로 연결'] : []
+        changed.push(...PROFILE_FIELDS.filter((field) => target[field] !== profile[field]).map((field) => PROFILE_LABELS[field]))
         if (target.sync_warning !== sync_warning) {
             changed.push('동기화_경고')
         }

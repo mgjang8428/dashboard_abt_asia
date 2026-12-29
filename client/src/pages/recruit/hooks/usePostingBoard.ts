@@ -28,6 +28,8 @@ export function usePostingBoard(posting: PostingRow) {
     /** 단계를 읽을 수 없어 빠진 지원자 수. */
     excludedCount: board?.excluded_count,
     applicantCount: board?.applicants.length,
+    /** 초대된 면접관의 수. */
+    interviewerCount: board?.interviewer_count,
     moveError,
     retryBoard: () => void useRecruitStore.getState().loadBoard(),
   }

@@ -54,9 +54,14 @@ describe('employeeService', () => {
             expect(rows()).toEqual([employee])
         })
 
-        it('name이 없으면 에러가 난다', () => {
-            expect(() => service.create(profile({ name: '  ' }))).toThrow('성명은 필수입니다')
+        it('사번이 있는데 name이 없으면 에러가 난다', () => {
+            expect(() => service.create(profile({ employee_no: '26510', name: '  ' }))).toThrow('성명은 필수입니다')
             expect(rows()).toHaveLength(0)
+        })
+
+        it('사번이 없으면 name 없이 만들 수 있다', () => {
+            expect(service.create(profile({ name: '  ' }))).toMatchObject({ name: '', is_custom: true })
+            expect(rows()).toHaveLength(1)
         })
 
         it('중복 employee_no면 에러가 나고, 빈 employee_no는 여러 명이어도 된다', () => {

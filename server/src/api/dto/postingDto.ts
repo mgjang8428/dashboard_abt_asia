@@ -49,17 +49,16 @@ export interface ApplicantResponse {
     updated_at?: string
 }
 
-/** 초대 한 건. 취소할 때 invitation_id를 보낸다. */
+/** 초대 한 건. 취소할 때 invitation_id를 보낸다. 관리자에게만 보낸다. */
 export interface InvitationResponse {
     invitation_id: number
     name: string
-    team: string
-    part: string
+    email: string
 }
 
 export interface BoardResponse {
     posting: PostingResponse
-    interviewers: string[]
+    interviewer_count: number
     /** 관리자에게만 있다. */
     invitations?: InvitationResponse[]
     applicants: ApplicantResponse[]
@@ -88,18 +87,18 @@ export function toPostingListResponse(postings: PostingSummaryResult[]): Posting
 }
 
 /** service가 뺀 값은 응답에도 필드를 만들지 않는다. */
-export function toBoardResponse({ posting, interviewers, invitations, applicants, excluded_count }: BoardResult): BoardResponse {
+export function toBoardResponse({ posting, interviewer_count, invitations, applicants, excluded_count }: BoardResult): BoardResponse {
     return {
         posting: toPostingResponse(posting),
-        interviewers,
+        interviewer_count,
         ...(invitations !== undefined && { invitations: invitations.map(toInvitationResponse) }),
         applicants: applicants.map(toApplicantResponse),
         ...(excluded_count !== undefined && { excluded_count }),
     }
 }
 
-export function toInvitationResponse({ invitation_id, name, team, part }: InvitationResponse): InvitationResponse {
-    return { invitation_id, name, team, part }
+export function toInvitationResponse({ invitation_id, name, email }: InvitationResponse): InvitationResponse {
+    return { invitation_id, name, email }
 }
 
 function toPostingResponse({ posting_id, title, status, link }: PostingResult): PostingResponse {

@@ -7,7 +7,7 @@ import { ACCOUNT_COLUMNS } from '../../../../src/domain/account/repository/mappe
 import { EMPLOYEE_COLUMNS } from '../../../../src/domain/employee/repository/mapper/employeeMapper.ts'
 import { RAW_EMPLOYEE_HEADERS } from '../../../../src/domain/sync/repository/mapper/rawEmployeeMapper.ts'
 import type { SyncCountResult, SyncLogResult } from '../../../../src/domain/sync/dto/syncDto.ts'
-import { createTestContainer, type FakeRawSheetClient, type fakeGoogleOAuth } from '../../../support/fakes.ts'
+import { createTestContainer, insertInvitation, type FakeRawSheetClient, type fakeGoogleOAuth } from '../../../support/fakes.ts'
 
 const WARNING = '인사 명부와 퇴사자명부에 모두 있습니다'
 const NONE: SyncCountResult = { inserted: 0, updated: 0, deleted: 0, restored: 0, skipped: 0, duplicated: 0 }
@@ -725,7 +725,7 @@ describe('employeeSyncService', () => {
 
         it.each([
             ['성명이 없음', { 성명: '' }, '성명이 없습니다'],
-            ['임의 사용자의 메일을 받음', { 메일: 'guest@example.com' }, '임의 사용자의 메일과 겹칩니다'],
+            ['임의 사용자의 메일을 받음', { 메일: 'guest@example.com' }, '임의 사용자의 메일과 겹칩니다 (같은 사번의 직원이 있음)'],
         ] as [string, SheetRecord, string][])('메일을 내줄 직원이 건너뛰어지면(%s) 받을 직원도 그대로다', (_name, values, reason) => {
             syncWith([person('1'), person('2'), person('3')])
             container.cradle.accountService.createCustomUser({
@@ -829,15 +829,122 @@ describe('employeeSyncService', () => {
         })
     })
 
-    describe('임의 사용자 우선', () => {
+    describe('임의 사용자 채우기', () => {
+        const GUEST = 'guest@example.com'
+
+        /** 이메일로 초대하면서 등록한 모양(성명 없음)의 임의 사용자를 만들고 초대한다. */
+        function createInvited({ name = '', status = '활성' } = {}) {
+            const { cradle } = container
+            const { employee_id } = cradle.employeeService.create({
+                employee_no: '', name, corporation: '', team: '', part: '', joined_on: '', english_nickname: '',
+                position: '', job: '', category: '',
+            })
+            const { account_id } = cradle.accountService.create({ employee_id, email: GUEST, role_id: 3 })
+            accountSheet.update(ACCOUNT_COLUMNS.account_id, { 계정_id: String(account_id), 상태: status, sub: 'sub-guest' })
+            insertInvitation(cradle, 'P-1', employee_id)
+            const rows = () => ({
+                employee: records(employeeSheet).find((record) => record.직원_id === String(employee_id))!,
+                account: records(accountSheet).find((record) => record.계정_id === String(account_id))!,
+                invitations: records(cradle.invitationSheet),
+            })
+            return { employee_id, rows }
+        }
+
+        it.each(['활성', '차단'])('명부에 같은 메일이 있으면 그 직원 행을 채우고, 계정(%s)과 초대는 그대로다', (status) => {
+            const guest = createInvited({ status })
+            const before = guest.rows()
+            const counts = [records(employeeSheet).length, records(accountSheet).length]
+
+            expect(syncWith([person('1', { 메일: ' Guest@Example.com ' })])).toEqual({ ...NONE, updated: 1 })
+
+            expect([records(employeeSheet).length, records(accountSheet).length]).toEqual(counts)
+            expect(guest.rows().employee).toMatchObject({
+                직원_id: String(guest.employee_id), 사번: '1', 성명: '직원1', 팀: '팀', 법인명: '가짜법인', 영어닉네임: 'Nick1',
+                파트: '파트', 직책: '직책', 직무: '직무', 구분: '구분', 입사일: '2020-01-02', 삭제시각: '',
+            })
+            expect(guest.rows().account).toEqual(before.account)
+            expect(guest.rows().invitations).toEqual(before.invitations)
+            expect(messages('INFO', '1')).toEqual([
+                '수정: 임의 사용자를 직원으로 연결, 성명, 법인명, 영어닉네임, 팀, 파트, 직책, 직무, 구분, 입사일',
+            ])
+            expect(JSON.stringify(logs)).not.toContain('@')
+            expect(JSON.stringify(logs)).not.toContain('직원1')
+
+            const filled = snapshot()
+            expect(sync()).toEqual(NONE)
+            expect(snapshot()).toEqual(filled)
+        })
+
+        it('명부 값이 성명 말고 모두 비어도 사번을 채우고 1건으로 센다', () => {
+            const guest = createInvited({ name: '직원1' })
+            const empty = { 법인명: '', 영어닉네임: '', 팀: '', 파트: '', 직책: '', 직무: '', 구분: '', 그룹입사일: '' }
+
+            expect(syncWith([person('1', { ...empty, 메일: GUEST })])).toEqual({ ...NONE, updated: 1 })
+
+            expect(guest.rows().employee).toMatchObject({ 사번: '1', 성명: '직원1' })
+            expect(messages('INFO', '1')).toEqual(['수정: 임의 사용자를 직원으로 연결'])
+        })
+
+        it('삭제된 임의 사용자는 채우지 않고 새 직원과 차단 계정을 만든다', () => {
+            const guest = createInvited()
+            const { account_id } = container.cradle.accountService.findByEmail(GUEST)!
+            container.cradle.accountService.softDeleteCustomUser({ account_id, requester_id: adminId })
+            const before = guest.rows()
+
+            expect(syncWith([person('1', { 메일: GUEST })])).toEqual({ ...NONE, inserted: 1 })
+
+            expect(guest.rows()).toEqual(before)
+            expect(accountOf('1')).toMatchObject({ 이메일: GUEST, 상태: '차단', 삭제시각: '' })
+        })
+
+        it('명부에 없는 메일의 임의 사용자는 그대로다', () => {
+            const guest = createInvited()
+            const before = guest.rows()
+
+            expect(syncWith([person('1')])).toEqual({ ...NONE, inserted: 1 })
+
+            expect(guest.rows()).toEqual(before)
+        })
+
+        it('채운 사람이 명부에서 빠지면 직원과 계정을 삭제하고 초대 행은 둔다', () => {
+            const guest = createInvited()
+            syncWith([person('1', { 메일: GUEST })])
+            const { invitations } = guest.rows()
+
+            expect(syncWith([])).toEqual({ ...NONE, deleted: 1 })
+
+            expect(guest.rows().employee.삭제시각).not.toBe('')
+            expect(guest.rows().account).toMatchObject({ 상태: '차단', 삭제시각: expect.stringContaining('2026') })
+            expect(guest.rows().invitations).toEqual(invitations)
+        })
+
+        it('사전 비교의 건수가 실제 실행과 같고 아무것도 쓰지 않는다', () => {
+            createInvited()
+            setRoster([person('1', { 메일: GUEST })])
+            const before = snapshot()
+
+            const { pending, raw } = container.cradle.employeeSyncService.findStatus(adminId)
+
+            expect(snapshot()).toEqual(before)
+            expect(pending).toEqual({ inserted: 0, updated: 1, deleted: 0, restored: 0 })
+            expect(raw).toMatchObject({ count: 2, skipped_count: 0 })
+            expect(sync()).toEqual({ ...NONE, updated: 1 })
+        })
+    })
+
+    describe('채울 수 없는 임의 사용자', () => {
         const REASON = '임의 사용자의 메일과 겹칩니다'
         const GUEST = 'guest@example.com'
 
         /** 임의 사용자를 만들고, 그 직원 행과 계정 행을 읽는 함수를 함께 반환한다. */
-        function createGuest() {
+        function createGuest(name = '외부', role_id = 2) {
             const user = container.cradle.accountService.createCustomUser({
-                name: '외부', email: GUEST, role_id: 2, corporation: '', team: '', part: '', requester_id: adminId,
+                name: name || '외부', email: GUEST, role_id, corporation: '', team: '', part: '', requester_id: adminId,
             })
+            // 사용자 관리는 성명이 필수라, 이메일 초대로 등록한 사람처럼 만들 때는 시트에서 비운다
+            if (name === '') {
+                employeeSheet.update(EMPLOYEE_COLUMNS.employee_id, { 직원_id: String(user.employee.employee_id), 성명: '' })
+            }
             const rows = () => ({
                 employee: records(employeeSheet).find((record) => record.직원_id === String(user.employee.employee_id)),
                 account: records(accountSheet).find((record) => record.계정_id === String(user.account.account_id)),
@@ -845,19 +952,24 @@ describe('employeeSyncService', () => {
             return { user, rows }
         }
 
-        function expectSkipped(counts: SyncCountResult, employeeNo: string): void {
+        function expectSkipped(counts: SyncCountResult, employeeNo: string, why: string): void {
             expect(counts).toEqual({ ...NONE, skipped: 1 })
-            expect(messages('WARN', employeeNo)).toEqual([`인사 명부 3행: ${REASON}`])
+            expect(messages('WARN', employeeNo)).toEqual([`인사 명부 3행: ${REASON} (${why})`])
             expect(JSON.stringify(logs)).not.toContain('@')
         }
 
-        it('메일이 같은 새 직원은 추가하지 않는다', () => {
+        it('성명이 다르면 새 직원을 추가하지도 채우지도 않는다. 성명을 같게 고치면 채운다', () => {
             const guest = createGuest().rows
             const before = snapshot()
 
-            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1')
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1', '성명이 다름')
             expect(snapshot()).toEqual(before)
             expect(guest().account).toMatchObject({ 이메일: GUEST, 상태: '활성' })
+
+            employeeSheet.update(EMPLOYEE_COLUMNS.employee_id, { ...guest().employee!, 성명: ' 직원1 ' })
+
+            expect(sync()).toEqual({ ...NONE, updated: 1 })
+            expect(guest().employee).toMatchObject({ 사번: '1', 성명: '직원1' })
         })
 
         it('메일이 같은 삭제된 직원은 복구하지 않는다', () => {
@@ -866,7 +978,7 @@ describe('employeeSyncService', () => {
             const guest = createGuest().rows
             const before = snapshot()
 
-            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1')
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1', '같은 사번의 삭제된 직원이 있음')
             expect(snapshot()).toEqual(before)
             expect(employeeOf('1').삭제시각).not.toBe('')
             expect(guest().account!.삭제시각).toBe('')
@@ -877,19 +989,102 @@ describe('employeeSyncService', () => {
             const guest = createGuest().rows
             const before = snapshot()
 
-            expectSkipped(syncWith([person('1', { 메일: GUEST, 팀: '새 팀' })]), '1')
+            expectSkipped(syncWith([person('1', { 메일: GUEST, 팀: '새 팀' })]), '1', '같은 사번의 직원이 있음')
             expect(snapshot()).toEqual(before)
             expect(guest().employee).toMatchObject({ 성명: '외부', 사번: '' })
         })
 
-        it('임의 사용자의 계정이 차단이어도 같다', () => {
+        it('임의 사용자의 계정이 차단이어도 채울 수 없으면 건너뛴다', () => {
             const { user, rows } = createGuest()
             container.cradle.accountService.changeStatus({ account_id: user.account.account_id, status: 'BLOCKED', requester_id: adminId })
             const before = snapshot()
 
-            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1')
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1', '성명이 다름')
             expect(snapshot()).toEqual(before)
             expect(rows().account).toMatchObject({ 상태: '차단', 삭제시각: '' })
+        })
+
+        it('임의 사용자가 관리자면 건너뛴다', () => {
+            createGuest('직원1', 1)
+            const before = snapshot()
+
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1', '임의 사용자가 관리자임')
+            expect(snapshot()).toEqual(before)
+        })
+
+        it('명부의 두 사번이 같은 메일을 쓰면 성명이 맞아도 건너뛴다', () => {
+            createGuest('')
+            const before = snapshot()
+
+            expect(syncWith([person('1', { 메일: GUEST }), person('2', { 메일: GUEST })])).toEqual({ ...NONE, skipped: 2 })
+            expect(messages('WARN')).toEqual([
+                `인사 명부 3행: ${REASON} (명부의 두 사번이 같은 메일)`, `인사 명부 4행: ${REASON} (명부의 두 사번이 같은 메일)`,
+            ])
+            expect(snapshot()).toEqual(before)
+        })
+
+        it('임의 사용자의 유효한 계정이 둘이면 건너뛴다', () => {
+            const { user } = createGuest('')
+            accountSheet.append({
+                ...records(accountSheet).find((record) => record.계정_id === String(user.account.account_id))!,
+                계정_id: '90', 이메일: 'second@example.com',
+            })
+            const before = snapshot()
+
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1', '유효한 계정이 둘 이상')
+            expect(snapshot()).toEqual(before)
+        })
+
+        it.each([
+            ['직원_id가 겹치는 행', () => employeeSheet.append({ ...records(employeeSheet).at(-1)! })],
+            ['계정_id가 겹치는 행', () => accountSheet.append({ ...records(accountSheet).at(-1)!, 이메일: 'dup@example.com', 직원_id: '90' })],
+            ['번호가 잘못된 계정 행', () => accountSheet.append({ ...records(accountSheet).at(-1)!, 계정_id: '잘못', 이메일: 'bad@example.com' })],
+        ])('임의 사용자에게 %s이 있으면 건너뛴다', (_name, breakRows) => {
+            createGuest('')
+            breakRows()
+            const before = snapshot()
+
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1', '번호가 잘못되거나 겹치는 행이 있음')
+            expect(snapshot()).toEqual(before)
+        })
+
+        it.each([
+            ['같은 사번의 직원이 있음', '외부', 2, () => {
+                syncWith([person('1')])
+            }],
+            ['같은 사번의 삭제된 직원이 있음', '외부', 2, () => {
+                syncWith([person('1')])
+                syncWith([])
+            }],
+            ['임의 사용자가 관리자임', '직원1', 1, () => {}],
+            ['성명이 다름', '외부', 2, () => {}],
+        ])('건너뛰면(%s) 받은 초대도 그대로다', (why, name, roleId, arrange) => {
+            arrange()
+            const { user } = createGuest(name, roleId)
+            insertInvitation(container.cradle, 'P-1', user.employee.employee_id)
+            const invitations = () => records(container.cradle.invitationSheet)
+            const before = { ...snapshot(), invitations: invitations() }
+
+            expectSkipped(syncWith([person('1', { 메일: GUEST })]), '1', why)
+            expect({ ...snapshot(), invitations: invitations() }).toEqual(before)
+        })
+
+        it('성명이 빈 임의 사용자는 명부의 성명도 비어 있으면 채우지 않는다', () => {
+            createGuest('')
+            const before = snapshot()
+
+            expect(syncWith([person('1', { 메일: GUEST, 성명: '' })])).toEqual({ ...NONE, skipped: 1 })
+            expect(snapshot()).toEqual(before)
+        })
+
+        it.each(['', 'wrong'])('메일이 빈 임의 사용자는 메일이 %j인 명부 행으로 채우지 않는다', (email) => {
+            const { user } = createGuest('')
+            accountSheet.update(ACCOUNT_COLUMNS.account_id, { 계정_id: String(user.account.account_id), 이메일: '' })
+            const before = snapshot()
+
+            expect(syncWith([person('1', { 메일: email })])).toEqual({ ...NONE, skipped: 1 })
+            expect(messages('WARN', '1')).toEqual(['인사 명부 3행: 메일이 없거나 형식이 잘못됐습니다'])
+            expect(snapshot()).toEqual(before)
         })
 
         it('임의 사용자를 삭제하고 다시 실행하면 명부대로 추가하고 계정은 차단이다', () => {
@@ -907,7 +1102,7 @@ describe('employeeSyncService', () => {
             createGuest()
             const before = snapshot()
 
-            expectSkipped(syncWith([person('1', { 메일: 'Guest@EXAMPLE.com' })]), '1')
+            expectSkipped(syncWith([person('1', { 메일: 'Guest@EXAMPLE.com' })]), '1', '성명이 다름')
             expect(snapshot()).toEqual(before)
         })
 
@@ -915,7 +1110,9 @@ describe('employeeSyncService', () => {
             createGuest()
 
             expect(syncWith([person('1', { 메일: GUEST }), person('2', { 메일: GUEST })])).toEqual({ ...NONE, skipped: 2 })
-            expect(messages('WARN')).toEqual([`인사 명부 3행: ${REASON}`, `인사 명부 4행: ${REASON}`])
+            expect(messages('WARN')).toEqual([
+                `인사 명부 3행: ${REASON} (성명이 다름)`, `인사 명부 4행: ${REASON} (성명이 다름)`,
+            ])
         })
     })
 

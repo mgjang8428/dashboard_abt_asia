@@ -2,7 +2,6 @@ import type { PostingRow } from '../hooks/boardDisplay.ts'
 import { usePostingBoard } from '../hooks/usePostingBoard.ts'
 import ApplicantDetail from '../applicant/components/ApplicantDetail/ApplicantDetail.tsx'
 import BoardCards from '../applicant/components/BoardCards/BoardCards.tsx'
-import InterviewerChips from '../invitation/components/InterviewerChips/InterviewerChips.tsx'
 import InviteInterviewer from '../invitation/components/InviteInterviewer/InviteInterviewer.tsx'
 import PostingBody from '../posting/components/PostingBody/PostingBody.tsx'
 import PostingLink from '../posting/components/PostingLink.tsx'
@@ -21,6 +20,7 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
     hasBoard,
     excludedCount,
     applicantCount,
+    interviewerCount,
     moveError,
     retryBoard,
   } = usePostingBoard(posting)
@@ -38,7 +38,7 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
 
   return (
     <>
-      <div className="relative flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={toggleBody}
@@ -47,14 +47,10 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
         >
           공고 내용
         </button>
+        {hasBoard && canInvite && <InviteInterviewer postingId={posting.posting_id} />}
+        {!!interviewerCount && <span className="text-sm text-gray-500">면접관 {interviewerCount}명</span>}
         <PostingLink link={posting.link} />
-        {hasBoard && (
-          <>
-            <InterviewerChips />
-            {canInvite && <InviteInterviewer postingId={posting.posting_id} />}
-            {canRegister && <RegisterApplicant postingId={posting.posting_id} />}
-          </>
-        )}
+        {hasBoard && canRegister && <RegisterApplicant postingId={posting.posting_id} />}
       </div>
 
       {bodyOpen && body}

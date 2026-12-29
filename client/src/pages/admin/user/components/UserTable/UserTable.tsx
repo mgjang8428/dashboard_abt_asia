@@ -1,3 +1,4 @@
+import { displayName } from '../../../../../model/displayName.ts'
 import type { AccountStatus, Role, User, UserType } from '../../../../../model/admin/userApi.ts'
 import StatusBadge from './components/StatusBadge.tsx'
 import SyncWarning from './components/SyncWarning.tsx'
@@ -70,7 +71,7 @@ function UserTable({
               return (
                 <tr key={user.account_id}>
                   <td className="font-medium text-gray-900">
-                    {user.name}
+                    {displayName(user.name, user.email)}
                     {isEmployee && user.sync_warning && <SyncWarning reason={user.sync_warning} />}
                     {user.is_me && (
                       <span className="ml-1.5 rounded-xs bg-gray-100 px-1.5 py-0.5 text-xs font-semibold text-gray-700">
@@ -85,7 +86,7 @@ function UserTable({
                   <td>{user.email}</td>
                   <td>
                     <select
-                      aria-label={`${user.name} 권한`}
+                      aria-label={`${displayName(user.name, user.email)} 권한`}
                       value={user.role_id}
                       disabled={locked}
                       onChange={(event) => onChangeRole(user, Number(event.target.value))}

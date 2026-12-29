@@ -1,5 +1,7 @@
 import { DomainError } from '../../../common/errors.ts'
 import { toInvalidRowsMessage } from '../../../common/sheet/rowReader.ts'
+import type { AccountService } from '../../account/service/accountService.ts'
+import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
 import type { EmployeeService } from '../../employee/service/employeeService.ts'
 import {
     toInterviewerResult,
@@ -17,31 +19,36 @@ import type { InvitationRepository } from '../repository/invitationRepository.ts
 export interface InvitationServiceDeps {
     invitationRepository: InvitationRepository
     employeeService: EmployeeService
+    accountService: AccountService
 }
 
 export class InvitationService {
     private readonly invitationRepository: InvitationRepository
     private readonly employeeService: EmployeeService
+    private readonly accountService: AccountService
 
-    constructor({ invitationRepository, employeeService }: InvitationServiceDeps) {
+    constructor({ invitationRepository, employeeService, accountService }: InvitationServiceDeps) {
         this.invitationRepository = invitationRepository
         this.employeeService = employeeService
+        this.accountService = accountService
     }
 
     /**
-     * 초대 한 행을 만든다. 이미 초대된 사람이면 쓰지 않고 false를 반환한다.
+     * 초대 한 행을 만들고 초대_id를 반환한다. 이미 초대된 사람이면 쓰지 않고 null을 반환한다.
      * 번호 칸이 잘못된 행이 있으면 번호가 겹칠 수 있어 에러를 낸다. 잠금 안에서 부른다.
      */
-    create(command: AddInvitationCommand, at: string): boolean {
-        const invalidRows = this.invitationRepository.findInvalidRows()
+    create(command: AddInvitationCommand, at: string): number | null {
+        // 확인에 필요한 것을 한 번에 읽는다
+        const { rows, invalidRows } = this.invitationRepository.findAllWithRowNumbers()
         if (invalidRows.length > 0) {
             throw new DomainError(toInvalidRowsMessage(invalidRows))
         }
-        if (this.findParticipantIds(command.posting_id).includes(command.participant_id)) {
-            return false
+        const invited = rows.some(({ invitation }) => invitation.isActive()
+            && invitation.posting_id === command.posting_id && invitation.participant_id === command.participant_id)
+        if (invited) {
+            return null
         }
-        this.invitationRepository.insert(Invitation.create(command, at))
-        return true
+        return this.invitationRepository.insert(Invitation.create(command, at)).invitation_id
     }
 
     /** posting_ids와 같은 순서로, 공고마다 볼 수 있는 범위를 정한다. 시트를 다시 읽으므로 바뀐 초대가 바로 적용된다. */
@@ -54,18 +61,16 @@ export class InvitationService {
 
     /** 공고에 초대된 직원을 시트 순서대로 찾는다. 같은 사람은 한 번만 담고(첫 초대의 번호), 삭제된 직원은 뺀다. */
     findInterviewers(postingId: string): InterviewerResult[] {
-        const invitationIds = new Map<number, number>()
-        for (const invitation of this.invitationRepository.findAll()) {
-            if (invitation.posting_id === postingId && !invitationIds.has(invitation.participant_id)) {
-                invitationIds.set(invitation.participant_id, invitation.invitation_id!)
-            }
-        }
-        // 사람마다 조회하면 부를 때마다 탭 전체를 읽으므로 한 번에 읽는다
-        const employees = new Map(this.employeeService.findAll().map((employee) => [employee.employee_id, employee]))
-        return [...invitationIds].flatMap(([participantId, invitationId]) => {
-            const employee = employees.get(participantId)
-            return employee ? [toInterviewerResult(invitationId, employee)] : []
-        })
+        const invited = this.findInvitedEmployees(postingId)
+        // 사람마다 조회하면 부를 때마다 탭 전체를 읽으므로 한 번에 읽는다. 계정이 여럿이면 첫 번째를 쓴다
+        const emails = new Map(this.accountService.findAll().reverse().map((account) => [account.employee_id, account.email]))
+        return invited.map(({ invitationId, employee }) =>
+            toInterviewerResult(invitationId, employee, emails.get(employee.employee_id) ?? ''))
+    }
+
+    /** 공고에 초대된 사람의 수. 메일이 필요 없으므로 계정은 읽지 않는다. */
+    countInterviewers(postingId: string): number {
+        return this.findInvitedEmployees(postingId).length
     }
 
     /** 공고에 초대된 직원 번호. */
@@ -73,13 +78,6 @@ export class InvitationService {
         return this.invitationRepository.findAll()
             .filter((invitation) => invitation.posting_id === postingId)
             .map((invitation) => invitation.participant_id)
-    }
-
-    /** 모든 공고에서 최근에 초대된 순서의 직원 번호. 같은 사람은 한 번만 담는다. */
-    findRecentParticipantIds(): number[] {
-        const latestFirst = this.invitationRepository.findAll()
-            .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.invitation_id! - a.invitation_id!)
-        return [...new Set(latestFirst.map((invitation) => invitation.participant_id))]
     }
 
     /**
@@ -112,6 +110,14 @@ export class InvitationService {
         return { posting_id, participant_id, changed: true }
     }
 
+    /** 번호 칸이 잘못된 행이 있으면 고칠 위치를 알리는 에러를 낸다. 다른 탭에 쓰기 전에 확인할 때 쓴다. */
+    assertAllRowsReadable(): void {
+        const invalidRows = this.invitationRepository.findInvalidRows()
+        if (invalidRows.length > 0) {
+            throw new DomainError(toInvalidRowsMessage(invalidRows))
+        }
+    }
+
     /** 초기화가 지울 초대를 고를 수 있게 취소한 초대까지 한 번에 읽는다. 지울 때는 지우기까지 같은 잠금 안에서 부른다. */
     findAllForReset(): InvitationResetSnapshotResult {
         const { sheetName, rows, invalidRows } = this.invitationRepository.findAllWithRowNumbers()
@@ -134,5 +140,20 @@ export class InvitationService {
     /** 초대를 받으면 지원자를 볼 수 있는 권한인지 확인한다. 아니면 어느 공고도 볼 수 없다. */
     canViewWhenInvited(isAdmin: boolean, roleId: number): boolean {
         return decideViewScope(isAdmin, roleId, true) !== 'NONE'
+    }
+
+    /** 공고에 초대된, 삭제되지 않은 직원과 첫 초대의 번호. */
+    private findInvitedEmployees(postingId: string): { invitationId: number, employee: EmployeeResult }[] {
+        const invitationIds = new Map<number, number>()
+        for (const invitation of this.invitationRepository.findAll()) {
+            if (invitation.posting_id === postingId && !invitationIds.has(invitation.participant_id)) {
+                invitationIds.set(invitation.participant_id, invitation.invitation_id!)
+            }
+        }
+        const employees = new Map(this.employeeService.findAll().map((employee) => [employee.employee_id, employee]))
+        return [...invitationIds].flatMap(([participantId, invitationId]) => {
+            const employee = employees.get(participantId)
+            return employee ? [{ invitationId, employee }] : []
+        })
     }
 }

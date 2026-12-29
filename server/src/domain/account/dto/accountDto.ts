@@ -66,6 +66,14 @@ export interface AccountResult {
     deleted_at: string
 }
 
+/** 메일이 같은 계정. */
+export interface EmailAccountsResult {
+    /** 삭제된 계정까지 포함한다. */
+    accounts: AccountResult[]
+    /** 번호 칸이 잘못된 행이 있으면 고칠 위치를 알리는 말, 없으면 null. */
+    invalid_rows_message: string | null
+}
+
 /** 사용자. 계정과 그 계정을 쓰는 직원을 합친 것이다. */
 export interface UserResult {
     account: AccountResult

@@ -1,3 +1,4 @@
+import { displayName } from '../displayName.ts'
 import type { AccountStatus, User, UserType } from './userApi.ts'
 
 /** 관리자 권한의 번호. */
@@ -19,7 +20,7 @@ export function filterUsers(users: User[], { type, search, status }: UserFilter)
     .filter((user) => user.type === type)
     .filter((user) => status === 'ALL' || user.status === status)
     .filter((user) => user.name.toLowerCase().includes(keyword) || user.email.toLowerCase().includes(keyword))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+    .sort((a, b) => displayName(a.name, a.email).localeCompare(displayName(b.name, b.email), 'ko'))
 }
 
 /** 탭에 보여줄 인원. 검색, 상태 거르기와 상관없다. */

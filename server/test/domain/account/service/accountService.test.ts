@@ -291,6 +291,26 @@ describe('accountService', () => {
 
             expect(record()).toMatchObject({ ...values, 성명: '다른이름' })
         })
+
+        it('성명이 빈 사람은 성명을 비운 채로 등록하거나 수정할 수 없고 두 탭이 그대로다', () => {
+            const cradle = createTestContainer().cradle
+            const { accountService, employeeService, employeeSheet, accountSheet } = cradle
+            const admin = createAccount(cradle, 'admin@example.com', 1).account_id
+            const { employee_id } = employeeService.create({
+                employee_no: '', name: '', corporation: '', team: '', part: '', joined_on: '', english_nickname: '',
+                position: '', job: '', category: '',
+            })
+            const { account_id } = accountService.create({ employee_id, email: 'guest@example.com', role_id: 3 })
+            const sheets = () => [employeeSheet.read().rows, accountSheet.read().rows]
+            const before = sheets()
+
+            expect(() => accountService.createCustomUser({ ...profile, name: ' ', role_id: 3, requester_id: admin }))
+                .toThrow('성명은 필수입니다')
+            expect(() => accountService.updateCustomUser({
+                ...profile, name: '', email: 'changed@example.com', team: '새팀', account_id, requester_id: admin,
+            })).toThrow('성명은 필수입니다')
+            expect(sheets()).toEqual(before)
+        })
     })
 
     describe('로그', () => {

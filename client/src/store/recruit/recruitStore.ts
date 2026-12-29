@@ -40,7 +40,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     ...createPostingActions(set, get, requests),
     ...createBoardActions(set, get, requests),
     ...createApplicantActions(set, get, requests),
-    ...createInvitationActions(set, get, requests),
+    ...createInvitationActions(set, get),
 
     leave() {
       requests.list++

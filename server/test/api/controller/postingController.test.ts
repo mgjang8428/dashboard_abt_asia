@@ -117,7 +117,8 @@ describe('postingController', () => {
                 const data = board(token)
 
                 expect(data.posting).toEqual({ posting_id: 'P-1', title: '공고1', status: '진행', link: 'https://example.com/p1' })
-                expect(data.interviewers).toEqual([])
+                expect(data.interviewer_count).toBe(0)
+                expect(data.invitations).toEqual([])
                 expect(data.excluded_count).toBe(1)
                 expect(applicant(data, 1)).toEqual({
                     applicant_id: 1,
@@ -166,7 +167,8 @@ describe('postingController', () => {
 
                 const data = board(login(3, ['P-1']))
 
-                expect(data.interviewers).toEqual(['사람3'])
+                expect(data.interviewer_count).toBe(1)
+                expect(data).not.toHaveProperty('invitations')
                 expect(applicant(data, 7)).toMatchObject({ career_summary: '경력', portfolio_link: 'https://example.com/portfolio' })
                 expect(data).not.toHaveProperty('excluded_count')
                 for (const item of data.applicants) {

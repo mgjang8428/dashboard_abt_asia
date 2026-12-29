@@ -149,3 +149,12 @@ describe('삭제된 직원 탭', () => {
     expect(text(page({ deleted }))).toContain('삭제된 직원 1')
   })
 })
+
+describe('성명이 빈 사용자', () => {
+  it('성명 칸과 권한의 읽기용 이름에 이메일이 나온다', () => {
+    const html = renderToStaticMarkup(table('CUSTOM', user({ type: 'CUSTOM', name: '', email: 'a@example.com' })))
+
+    expect(html).toMatch(/<td class="font-medium text-gray-900">a@example\.com/)
+    expect(html).toContain('aria-label="a@example.com 권한"')
+  })
+})

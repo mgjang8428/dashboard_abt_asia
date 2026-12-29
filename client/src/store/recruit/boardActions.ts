@@ -27,7 +27,6 @@ export const emptyBoard = {
   board: null,
   selectedId: null,
   moveError: null,
-  cancelError: null,
   memoDrafts: {} as Record<number, string>,
   memoErrors: {} as Record<number, string>,
   deleteErrors: {} as Record<number, string>,

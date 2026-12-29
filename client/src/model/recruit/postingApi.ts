@@ -62,7 +62,8 @@ export interface Applicant {
 
 export interface Board {
   posting: Posting
-  interviewers: string[]
+  /** 초대된 면접관의 수. 0명이면 0이다. */
+  interviewer_count: number
   /** 관리자에게만 있다. */
   invitations?: Invitation[]
   /** 서버가 정렬해 보낸다. */
