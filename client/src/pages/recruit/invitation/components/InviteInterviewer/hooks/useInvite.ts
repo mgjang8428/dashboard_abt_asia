@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { displayName } from '../../../../../../model/displayName.ts'
-import type { Invitation } from '../../../../../../model/recruit/invitationApi.ts'
-import { createInviteStore } from '../../../../../../store/recruit/inviteStore.ts'
+import { getCandidates, type Invitation } from '../../../../../../model/recruit/invitationApi.ts'
+import { createInviteStore, selectMatches, selectWaiting } from '../../../../../../store/recruit/inviteStore.ts'
 import { selectBoard } from '../../../../../../store/recruit/boardActions.ts'
 import { useRecruitStore } from '../../../../../../store/recruit/recruitStore.ts'
 
@@ -23,6 +23,8 @@ export function useInvite(postingId: string) {
       invite: (email, confirmation) =>
         useRecruitStore.getState().inviteInterviewer(postingId, email, confirmation),
       cancel: (invitationId) => useRecruitStore.getState().cancelInterviewer(postingId, invitationId),
+      load: getCandidates,
+      invitedEmails: () => selectBoard(useRecruitStore.getState())?.invitations?.map((i) => i.email) ?? [],
     }),
   )
   const title = useRecruitStore((s) => selectBoard(s)?.posting.title ?? '')
@@ -34,7 +36,23 @@ export function useInvite(postingId: string) {
   const asking = useStore(store, (s) => s.asking)
   const cancelError = useStore(store, (s) => s.cancelError)
 
-  useEffect(() => () => store.getState().close(), [store])
+  const candidates = useStore(store, (s) => s.candidates)
+  const loadFailed = useStore(store, (s) => s.loadFailed)
+  const dismissed = useStore(store, (s) => s.dismissed)
+  const highlighted = useStore(store, (s) => s.highlighted)
+
+  useEffect(() => {
+    void store.getState().load()
+    return () => store.getState().close()
+  }, [store])
+
+  const invitedEmails = (invitations ?? []).map((invitation) => invitation.email)
+  const matches = selectMatches({ candidates, email, dismissed }, invitedEmails).map((match) => ({
+    email: match.email,
+    name: displayName(match.name, match.email),
+    /** 이름 옆에 보여줄 값. 이름 자리에 이미 썼으면 null. */
+    detail: match.name ? match.email : null,
+  }))
 
   return {
     title,
@@ -42,6 +60,13 @@ export function useInvite(postingId: string) {
     saving,
     email,
     canSubmit: !saving && email.trim() !== '',
+    matches,
+    highlighted,
+    waiting: selectWaiting({ candidates, loadFailed, email, dismissed }),
+    loadFailed,
+    pick: (value: string) => store.getState().pick(value),
+    pressArrow: (step: 1 | -1, isComposing: boolean) => store.getState().pressArrow(step, isComposing),
+    pressEscape: () => store.getState().pressEscape(),
     notice,
     error,
     asking,

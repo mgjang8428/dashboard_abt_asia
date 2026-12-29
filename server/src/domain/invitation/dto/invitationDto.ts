@@ -1,3 +1,4 @@
+import type { UserResult } from '../../account/dto/accountDto.ts'
 import type { EmployeeResult, SheetPlaceResult } from '../../employee/dto/employeeDto.ts'
 import type { ViewScope } from '../entity/viewScope.ts'
 
@@ -64,6 +65,17 @@ export interface InterviewersResult {
     invitations: InterviewerResult[]
 }
 
+/** 초대할 때 추천할 사람. */
+export interface CandidateResult {
+    /** 성명을 모르면 빈 문자열. */
+    name: string
+    email: string
+}
+
+export interface CandidatesResult {
+    candidates: CandidateResult[]
+}
+
 /** 초대했거나, 활성으로만 바꿨거나, 이미 초대돼 있었다. */
 export interface InvitedResult extends InterviewersResult {
     result: 'INVITED' | 'ACTIVATED' | 'ALREADY_INVITED'
@@ -100,6 +112,10 @@ export interface InvitationResetSnapshotResult {
     invitations: { row_number: number, participant_id: number, inviter_id: number }[]
     /** 번호 칸이 잘못된 칸. */
     invalid_places: SheetPlaceResult[]
+}
+
+export function toCandidatesResult(users: UserResult[]): CandidatesResult {
+    return { candidates: users.map(({ account, employee }) => ({ name: employee.name, email: account.email })) }
 }
 
 export function toInterviewerResult(invitationId: number, { name }: EmployeeResult, email: string): InterviewerResult {

@@ -8,9 +8,11 @@ import type { EmployeeResult } from '../../employee/dto/employeeDto.ts'
 import type { EmployeeService } from '../../employee/service/employeeService.ts'
 import type { PostingService } from '../../posting/service/postingService.ts'
 import {
+    toCandidatesResult,
     toInterviewersResult,
     type BlockedResult,
     type CancelInvitationCommand,
+    type CandidatesResult,
     type CreateInvitationCommand,
     type InterviewersResult,
     type InvitedResult,
@@ -76,6 +78,12 @@ export class InterviewerService {
             this.logger.info(message)
         }
         return { result: outcome.result, ...this.findInterviewers(command.posting_id) }
+    }
+
+    /** 추천할 사람. 활성인 C레벨과 일반이고, 이미 초대된 사람도 들어 있다. */
+    findCandidates(): CandidatesResult {
+        return toCandidatesResult(this.accountService.findAllUsers().filter(({ account }) =>
+            account.status === 'ACTIVE' && isInvitableRole(account.role_id)))
     }
 
     /** 초대를 취소한다. 행은 남기고 삭제 상태로 바꾼다. */

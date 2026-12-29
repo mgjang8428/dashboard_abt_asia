@@ -87,6 +87,9 @@ function block(roleId = 3, name = '차단A'): Person {
 const cancel = (invitationId: string, token: string | undefined = admin.token) =>
     serverApi({ method: 'DELETE', url: '/admin/invitations', token, params: { invitation_id: invitationId } })
 
+const getCandidates = (token: string | undefined = admin.token) =>
+    serverApi({ method: 'GET', url: '/admin/invitations/candidates', token })
+
 const getBoard = (token: string, postingId = 'P-1') =>
     serverApi({ method: 'GET', url: '/postings/board', token, params: { posting_id: postingId } })
 
@@ -494,7 +497,54 @@ describe('호출당 시트를 읽고 쓰는 횟수', () => {
         expect(count(() => activate(blocked, 'ACTIVATE'))).toEqual([16, 3])
         expect(count(() => activate(blockedInvited, 'ACTIVATE_ONLY'))).toEqual([13, 1])
         expect(count(() => cancel('2'))).toEqual([7, 1])
+        // 로그인 확인까지 넣은 횟수
+        expect(count(() => getCandidates())).toEqual([3, 0])
         expect(count(() => getBoard(admin.token))).toEqual([6, 0])
+    })
+})
+
+describe('GET /admin/invitations/candidates', () => {
+    it('활성인 C레벨과 일반의 이름과 이메일만 준다. 이미 초대된 사람도 있다', () => {
+        const { accountService, employeeService } = container.cradle
+        const c = person(2, '씨A')
+        const invited = person(3, '초대A')
+        invite(emailOf(invited))
+        post({ email: 'nameless@example.com', confirm: 'REGISTER' })
+        person(1, '관리자B')
+        block()
+        person(4, '삭제권한A')
+        person(99, '모름A')
+        accountService.softDelete(person(3, '삭제계정A').account_id)
+        employeeService.softDelete(person(3, '삭제직원A').employee_id)
+
+        expect(getCandidates()).toEqual({
+            status: 200,
+            data: {
+                candidates: [
+                    { name: '씨A', email: emailOf(c) },
+                    { name: '초대A', email: emailOf(invited) },
+                    { name: '', email: 'nameless@example.com' },
+                ],
+            },
+        })
+    })
+
+    it('추천할 사람이 없으면 빈 목록이다', () => {
+        expect(getCandidates()).toEqual({ status: 200, data: { candidates: [] } })
+    })
+
+    it('시트를 바꾸지 않고 로그에 이름과 이메일을 남기지 않는다', () => {
+        person(3, '일반A')
+        const before = sheets()
+        takeLogs(container.cradle)
+
+        expect(getCandidates().status).toBe(200)
+
+        expect(sheets()).toEqual(before)
+        const messages = JSON.stringify(takeLogs(container.cradle))
+        for (const secret of ['일반A', '관리자A', '@', 'example.com']) {
+            expect(messages, secret).not.toContain(secret)
+        }
     })
 })
 
@@ -585,7 +635,7 @@ describe('권한과 로그', () => {
         ['C레벨', 2],
         ['없앤 권한 4', 4],
         ['일반', 3],
-    ])('%s은 두 API 모두 403이고 시트가 그대로다', (_name, roleId) => {
+    ])('%s은 세 API 모두 403이고 시트가 그대로다', (_name, roleId) => {
         const target = person(roleId, '사람A')
         const before = sheets()
 
@@ -593,19 +643,14 @@ describe('권한과 로그', () => {
         expect(invite(emailOf(target), 'P-1', target.token)).toEqual(FORBIDDEN)
         expect(invite('new@example.com', 'P-1', target.token)).toEqual(FORBIDDEN)
         expect(cancel('1', target.token)).toEqual(FORBIDDEN)
+        // FORBIDDEN에는 코드와 문구만 있어 이름과 이메일이 없다
+        expect(getCandidates(target.token)).toEqual(FORBIDDEN)
         expect(sheets()).toEqual(before)
-    })
-
-    it('없앤 후보 검색 API는 404다', () => {
-        const response = serverApi({
-            method: 'GET', url: '/admin/invitations/candidates', token: admin.token, params: { posting_id: 'P-1' },
-        })
-
-        expect(response.status).toBe(404)
     })
 
     it.each([
         ['POST', '/admin/invitations'],
+        ['GET', '/admin/invitations/candidates'],
         ['DELETE', '/admin/invitations'],
     ] as const)('로그인하지 않으면 %s %s는 401이고 controller를 실행하지 않는다', (method, url) => {
         const controller = vi.fn<Handler>()

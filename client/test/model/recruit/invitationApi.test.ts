@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
-import { cancelInvitation, createInvitation } from '../../../src/model/recruit/invitationApi.ts'
+import { cancelInvitation, createInvitation, getCandidates } from '../../../src/model/recruit/invitationApi.ts'
 
 vi.mock('../../../src/api/callServer.ts')
 
@@ -30,6 +30,14 @@ describe('invitationApi', () => {
       confirm: 'ACTIVATE',
       account_id: 3,
     })
+  })
+
+  it('추천할 사람은 받는 값 없이 읽는다', async () => {
+    const candidates = [{ name: '면접관A', email: 'a@example.com' }]
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { candidates } })
+
+    await expect(getCandidates()).resolves.toEqual(candidates)
+    expect(callServer).toHaveBeenCalledWith({ method: 'GET', url: '/admin/invitations/candidates', token: 'a' })
   })
 
   it('취소는 초대 번호를 문자열 params로 보낸다', async () => {

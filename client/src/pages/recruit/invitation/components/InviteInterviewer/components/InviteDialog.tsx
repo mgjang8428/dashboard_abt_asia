@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { displayName } from '../../../../../../model/displayName.ts'
 import type { InviteNotice } from '../../../../../../store/recruit/inviteStore.ts'
 import { useInvite } from '../hooks/useInvite.ts'
+import CandidateList from './CandidateList.tsx'
 
 const secondary = 'shrink-0 border border-gray-300 bg-white px-3 py-1 text-xs text-gray-700 hover:bg-gray-50'
 
@@ -35,6 +36,7 @@ function NoticeBox({ notice, saving, onActivate }: { notice: InviteNotice; savin
 /** 면접관을 이메일로 초대하고, 초대된 사람을 보고, 취소하는 창. 그리면 바로 열린다. */
 function InviteDialog({ postingId, onClose }: { postingId: string; onClose: () => void }) {
   const titleId = useId()
+  const listId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   /** 그대로 두기를 눌러 초점을 돌려줄 줄. */
@@ -45,6 +47,13 @@ function InviteDialog({ postingId, onClose }: { postingId: string; onClose: () =
     saving,
     email,
     canSubmit,
+    matches,
+    highlighted,
+    waiting,
+    loadFailed,
+    pick,
+    pressArrow,
+    pressEscape,
     notice,
     error,
     asking,
@@ -71,8 +80,20 @@ function InviteDialog({ postingId, onClose }: { postingId: string; onClose: () =
     action()
   }
 
+  const listOpen = matches.length > 0
+  const activeIndex = matches.findIndex((match) => match.email === highlighted)
+
   return (
-    <dialog ref={dialogRef} aria-labelledby={titleId} onClose={onClose} className="w-full max-w-md">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      // Esc의 기본 동작을 막으면 창의 cancel 이벤트가 생기지 않는다. 누르고 있을 때 창까지 닫히지 않게 한다
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && (event.repeat || pressEscape())) event.preventDefault()
+      }}
+      className="w-full max-w-md"
+    >
       <div className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -98,11 +119,22 @@ function InviteDialog({ postingId, onClose }: { postingId: string; onClose: () =
             inputMode="email"
             autoComplete="off"
             aria-label="구글 이메일"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={listOpen}
+            aria-controls={listOpen ? listId : undefined}
+            aria-activedescendant={activeIndex < 0 ? undefined : `${listId}-${activeIndex}`}
             placeholder="구글 이메일 입력"
             value={email}
             readOnly={saving}
             onChange={(event) => change(event.target.value)}
             onKeyDown={(event) => {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                // 글자를 조합하는 중이 아니면 커서가 움직이지 않게 한다
+                if (!event.nativeEvent.isComposing) event.preventDefault()
+                pressArrow(event.key === 'ArrowDown' ? 1 : -1, event.nativeEvent.isComposing)
+                return
+              }
               if (event.key !== 'Enter') return
               event.preventDefault()
               pressEnter(event.nativeEvent.isComposing, event.repeat)
@@ -118,6 +150,21 @@ function InviteDialog({ postingId, onClose }: { postingId: string; onClose: () =
             초대
           </button>
         </div>
+
+        {listOpen && (
+          <CandidateList
+            id={listId}
+            candidates={matches}
+            activeIndex={activeIndex}
+            onPick={(value) => focusInputThen(() => pick(value))}
+          />
+        )}
+        {waiting && <p className="text-sm text-gray-500">사람 목록을 불러오는 중...</p>}
+        {loadFailed && (
+          <p role="status" className="text-sm text-gray-500">
+            사람 목록을 불러오지 못했어요. 이메일을 끝까지 적으면 초대할 수 있어요
+          </p>
+        )}
 
         {saving && <p className="text-sm text-gray-500">저장하는 중...</p>}
         {error && (

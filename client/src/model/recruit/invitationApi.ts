@@ -9,6 +9,13 @@ export interface Invitation {
   email: string
 }
 
+/** 초대할 때 추천할 사람. */
+export interface Candidate {
+  /** 성명이 비면 빈 문자열. */
+  name: string
+  email: string
+}
+
 /** 초대하거나 취소한 뒤의 초대 목록. */
 export interface InvitationList {
   invitations: Invitation[]
@@ -24,6 +31,11 @@ export type InviteResult =
   /** 아래는 아무것도 저장하지 않고 확인을 받는다. */
   | { result: 'NOT_REGISTERED'; is_company_email: boolean }
   | { result: 'BLOCKED' | 'BLOCKED_INVITED'; account_id: number; name: string; email: string }
+
+/** 관리자만 쓸 수 있다. 이미 초대된 사람도 들어 있다. */
+export async function getCandidates(): Promise<Candidate[]> {
+  return (await api.get<{ candidates: Candidate[] }>('/admin/invitations/candidates')).data.candidates
+}
 
 /** 관리자만 쓸 수 있다. */
 export async function createInvitation(

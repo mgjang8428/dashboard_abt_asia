@@ -1,10 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../src/api/apiError.ts'
-import type { Confirmation, InviteResult } from '../../../src/model/recruit/invitationApi.ts'
-import { createInviteStore } from '../../../src/store/recruit/inviteStore.ts'
+import type { Candidate, Confirmation, InviteResult } from '../../../src/model/recruit/invitationApi.ts'
+import { createInviteStore, selectMatches, selectWaiting } from '../../../src/store/recruit/inviteStore.ts'
 
 const invite = vi.fn<(email: string, confirmation?: Confirmation) => Promise<InviteResult | null>>()
 const cancel = vi.fn<(invitationId: number) => Promise<boolean>>()
+const load = vi.fn<() => Promise<Candidate[]>>()
+let invitedEmails: string[] = []
+const options = { invite, cancel, load, invitedEmails: () => invitedEmails }
+const people = [
+  { name: '면접관A', email: 'aa@example.com' },
+  { name: '면접관B', email: 'bb@example.com' },
+]
 const failure = () => new ApiError(400, 'X', '퇴사했거나 삭제된 사람은 초대할 수 없어요')
 
 const invited: InviteResult = { result: 'INVITED', invitations: [] }
@@ -17,7 +24,7 @@ const blocked = (result: 'BLOCKED' | 'BLOCKED_INVITED' = 'BLOCKED'): InviteResul
 })
 
 function typed(email = 'a@example.com') {
-  const store = createInviteStore({ invite, cancel })
+  const store = createInviteStore(options)
   store.getState().change(email)
   return store
 }
@@ -38,6 +45,8 @@ describe('inviteStore', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     invite.mockReset().mockResolvedValue(invited)
     cancel.mockReset().mockResolvedValue(true)
+    load.mockReset().mockResolvedValue(people)
+    invitedEmails = []
   })
 
   afterEach(() => {
@@ -212,5 +221,162 @@ describe('inviteStore', () => {
       asking: null,
       cancelError: '초대를 취소하지 못했습니다. 다시 시도해 주세요',
     })
+  })
+})
+
+describe('inviteStore 추천 목록', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    invite.mockReset().mockResolvedValue(invited)
+    load.mockReset().mockResolvedValue(people)
+    invitedEmails = []
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function loaded(email = '면접') {
+    const store = typed(email)
+    await store.getState().load()
+    return store
+  }
+
+  const shown = (store: ReturnType<typeof typed>) =>
+    selectMatches(store.getState(), invitedEmails).map((match) => match.email)
+
+  it('초대된 사람은 빠지고 취소하면 다시 나오며, 다시 받지 않는다', async () => {
+    const store = await loaded()
+
+    invitedEmails = ['aa@example.com']
+    expect(shown(store)).toEqual(['bb@example.com'])
+    invitedEmails = []
+    expect(shown(store)).toEqual(['aa@example.com', 'bb@example.com'])
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('고르면 이메일만 채우고 닫으며, 초대를 눌러야 confirm 없이 보낸다', async () => {
+    const store = await loaded()
+
+    store.getState().pick('bb@example.com')
+
+    expect(store.getState().email).toBe('bb@example.com')
+    expect(shown(store)).toEqual([])
+    expect(invite).not.toHaveBeenCalled()
+
+    await store.getState().submit()
+    expect(invite).toHaveBeenCalledExactlyOnceWith('bb@example.com', undefined)
+  })
+
+  it('↓↑로 고르고 Enter를 누르면 채우기만 하며, 누르고 있어도 보내지 않는다', async () => {
+    const store = await loaded()
+    store.getState().pressArrow(1, false)
+    store.getState().pressArrow(1, false)
+    store.getState().pressArrow(1, false)
+    expect(store.getState().highlighted).toBe('bb@example.com')
+    store.getState().pressArrow(-1, false)
+
+    await store.getState().pressEnter(false)
+    await store.getState().pressEnter(false, true)
+
+    expect(store.getState().email).toBe('aa@example.com')
+    expect(invite).not.toHaveBeenCalled()
+  })
+
+  it('고른 줄이 없으면 Enter는 초대이고 목록을 닫는다', async () => {
+    const store = await loaded('aa@example.com')
+    store.getState().pressArrow(1, false)
+    store.getState().pressArrow(-1, false)
+    expect(shown(store)).toHaveLength(1)
+
+    await store.getState().pressEnter(false)
+
+    expect(invite).toHaveBeenCalledExactlyOnceWith('aa@example.com', undefined)
+    expect(shown(store)).toEqual([])
+  })
+
+  it('한글 조합 중의 ↑↓Enter는 고르거나 보내지 않는다', async () => {
+    const store = await loaded()
+    store.getState().pressArrow(1, true)
+    expect(store.getState().highlighted).toBeNull()
+
+    store.getState().pressArrow(1, false)
+    await store.getState().pressEnter(true)
+
+    expect(store.getState().email).toBe('면접')
+    expect(invite).not.toHaveBeenCalled()
+  })
+
+  it('Esc는 떠 있는 목록만 닫고, 다음 Esc는 창에 맡긴다. ↓로 다시 연다', async () => {
+    const store = await loaded()
+
+    expect(store.getState().pressEscape()).toBe(true)
+    expect(store.getState().email).toBe('면접')
+    expect(shown(store)).toEqual([])
+    expect(store.getState().pressEscape()).toBe(false)
+
+    store.getState().pressArrow(1, false)
+    expect(shown(store)).toHaveLength(2)
+  })
+
+  it.each(['submit', 'pressEscape'] as const)('받는 중에 %s 하면 다 받아도 띄우지 않는다', async (action) => {
+    const request = deferred<Candidate[]>()
+    load.mockReturnValue(request.promise)
+    const store = typed('aa')
+    const loading = store.getState().load()
+    expect(selectWaiting(store.getState())).toBe(true)
+
+    await store.getState()[action]()
+    expect(selectWaiting(store.getState())).toBe(false)
+    request.resolve(people)
+    await loading
+
+    expect(shown(store)).toEqual([])
+  })
+
+  it('받는 중에도 끝까지 적어 초대할 수 있다', async () => {
+    load.mockReturnValue(deferred<Candidate[]>().promise)
+    const store = typed('aa@example.com')
+    void store.getState().load()
+
+    await store.getState().submit()
+
+    expect(invite).toHaveBeenCalledExactlyOnceWith('aa@example.com', undefined)
+  })
+
+  it('초대를 보내는 중에는 ↓로 목록을 다시 열지 않는다', async () => {
+    const request = deferred<InviteResult>()
+    invite.mockReturnValue(request.promise)
+    const store = await loaded('aa@example.com')
+    const sending = store.getState().submit()
+
+    store.getState().pressArrow(1, false)
+    expect(shown(store)).toEqual([])
+
+    request.resolve(unknown())
+    await sending
+  })
+
+  it('받지 못해도 끝까지 적어 초대할 수 있다', async () => {
+    load.mockRejectedValue(new Error('network'))
+    const store = await loaded('aa@example.com')
+    expect(store.getState().loadFailed).toBe(true)
+
+    await store.getState().submit()
+
+    expect(invite).toHaveBeenCalledExactlyOnceWith('aa@example.com', undefined)
+  })
+
+  it('창을 닫은 뒤에 온 목록은 버린다', async () => {
+    const request = deferred<Candidate[]>()
+    load.mockReturnValue(request.promise)
+    const store = typed('aa')
+    const loading = store.getState().load()
+    store.getState().close()
+
+    request.resolve(people)
+    await loading
+
+    expect(store.getState().candidates).toBeNull()
   })
 })

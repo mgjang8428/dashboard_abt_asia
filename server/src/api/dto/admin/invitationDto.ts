@@ -1,5 +1,6 @@
 import { DomainError } from '../../../common/errors.ts'
 import type {
+    CandidatesResult,
     InterviewersResult,
     InviteConfirm,
     InviteResult,
@@ -19,6 +20,10 @@ export interface CreateInvitationRequest {
 
 export interface InterviewersResponse {
     invitations: InvitationResponse[]
+}
+
+export interface CandidatesResponse {
+    candidates: { name: string, email: string }[]
 }
 
 export type CreateInvitationResponse =
@@ -64,6 +69,10 @@ export function toCreateInvitationResponse(result: InviteResult): CreateInvitati
         default:
             return { result: result.result, ...toInterviewersResponse(result) }
     }
+}
+
+export function toCandidatesResponse({ candidates }: CandidatesResult): CandidatesResponse {
+    return { candidates: candidates.map(({ name, email }) => ({ name, email })) }
 }
 
 export function toInterviewersResponse({ invitations }: InterviewersResult): InterviewersResponse {

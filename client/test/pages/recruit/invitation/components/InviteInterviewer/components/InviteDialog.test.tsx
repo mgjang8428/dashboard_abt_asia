@@ -24,6 +24,10 @@ function render(state: Partial<ReturnType<typeof useInvite>> = {}) {
     saving: false,
     email: '',
     canSubmit: false,
+    matches: [],
+    highlighted: null,
+    waiting: false,
+    loadFailed: false,
     notice: null,
     error: null,
     asking: null,
@@ -92,6 +96,26 @@ describe('InviteDialog', () => {
     expect(notice('BLOCKED', '면접관X')).toContain('>활성으로 바꾸고 초대</button>')
     expect(notice('BLOCKED_INVITED', '')).toContain('x@example.com 님')
     expect(notice('BLOCKED_INVITED', '')).toContain('>활성으로 바꾸기</button>')
+  })
+
+  it('추천 목록은 읽기용 이름과 고른 줄을 알리고, 이메일을 이름으로 썼으면 한 번만 보여준다', () => {
+    const matches = [
+      { email: 'c@example.com', name: '면접관C', detail: 'c@example.com' },
+      { email: 'd@example.com', name: 'd@example.com', detail: null },
+    ]
+    const html = render({ rows: [], matches, highlighted: 'd@example.com' })
+
+    expect(html).toContain('aria-label="추천하는 사람"')
+    expect(html).toContain('aria-expanded="true"')
+    expect(html).toMatch(/aria-activedescendant="[^"]+-1"/)
+    expect(count(html, 'aria-selected="true"')).toBe(1)
+    expect(count(html, '>d@example.com<')).toBe(1)
+    expect(render()).not.toContain('role="listbox"')
+  })
+
+  it('받는 중과 받지 못했을 때 안내한다', () => {
+    expect(render({ waiting: true })).toContain('사람 목록을 불러오는 중...')
+    expect(render({ loadFailed: true })).toContain('사람 목록을 불러오지 못했어요. 이메일을 끝까지 적으면 초대할 수 있어요')
   })
 
   it('저장하는 동안에는 입력 칸과 버튼을 막는다', () => {
