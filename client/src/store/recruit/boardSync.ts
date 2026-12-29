@@ -1,7 +1,7 @@
 import { ApiError } from '../../api/apiError.ts'
 import { recount, withoutCounts } from '../../model/recruit/board.ts'
 import { getBoard, getBoards, type Board } from '../../model/recruit/postingApi.ts'
-import { emptyView, without } from './boardActions.ts'
+import { emptyView, without, type BoardFailure } from './boardActions.ts'
 import { reason } from './errorReason.ts'
 import type { RecruitState, Requests } from './recruitStore.ts'
 
@@ -22,7 +22,7 @@ export function createBoardSync(
   requests: Requests,
 ) {
   /** 받는 중인 한꺼번에 받기. 없으면 null. */
-  let bulk: object | null = null
+  let bulk: Promise<unknown> | null = null
   /** 공고마다 받는 중인 요청. 여기서 빠진 요청의 응답은 버린다. */
   const fetching = new Map<string, Promise<void>>()
   /** 저장을 시작하거나 끝낼 때마다 늘린다. 요청을 보낸 뒤에 저장했는지 비교한다. */
@@ -35,14 +35,19 @@ export function createBoardSync(
     return get().postings.some((item) => item.posting_id === postingId && item.can_view_applicants)
   }
 
+  /** 보드를 넣고 공고 줄의 수를 다시 센 상태. */
+  function withBoard(postingId: string, board: Board): Partial<RecruitState> {
+    const { boards, postings, pendingMoves } = get()
+    return { boards: { ...boards, [postingId]: board }, postings: recount(postings, postingId, board, pendingMoves) }
+  }
+
   /** 새 보드를 넣는다. 고른 지원자가 없어졌으면 상세를 닫는다. */
   function put(postingId: string, board: Board) {
-    const { boards, boardFailures, postings, pendingMoves, expandedId, selectedId } = get()
+    const { boardFailures, expandedId, selectedId } = get()
     const gone = postingId === expandedId && !board.applicants.some((item) => item.applicant_id === selectedId)
     set({
-      boards: { ...boards, [postingId]: board },
+      ...withBoard(postingId, board),
       boardFailures: without(boardFailures, postingId),
-      postings: recount(postings, postingId, board, pendingMoves),
       ...(gone && { selectedId: null }),
     })
   }
@@ -68,15 +73,14 @@ export function createBoardSync(
   function fail(postingId: string, error: unknown): Promise<void> | undefined {
     console.error(error)
     const status = error instanceof ApiError ? error.status : 0
-    const failure = {
-      state: status === 403 ? ('forbidden' as const) : ('error' as const),
+    const failure: BoardFailure = {
+      state: status === 403 ? 'forbidden' : 'error',
       message: reason(error, '지원자를 불러오지 못했습니다'),
     }
     const { boards, boardFailures, postings, expandedId } = get()
     if (status === 403) {
       // 먼저 보낸 요청의 응답이 지운 것을 되살리지 않게 함께 버린다
-      bulk = null
-      fetching.clear()
+      cancel()
       set({
         ...emptyView,
         boards: {},
@@ -98,17 +102,13 @@ export function createBoardSync(
     const running = fetching.get(postingId)
     if (running) return running
     const sent = sequence
+    /** 버려진 요청이 아니면 받는 중인 목록에서 빼고 true. */
+    const settle = () => fetching.get(postingId) === request && fetching.delete(postingId)
     const request: Promise<void> = getBoard(postingId).then(
       (board) => {
-        if (fetching.get(postingId) !== request) return
-        fetching.delete(postingId)
-        receive(postingId, board, sent)
+        if (settle()) receive(postingId, board, sent)
       },
-      (error: unknown) => {
-        if (fetching.get(postingId) !== request) return
-        fetching.delete(postingId)
-        return fail(postingId, error)
-      },
+      (error: unknown) => (settle() ? fail(postingId, error) : undefined),
     )
     fetching.set(postingId, request)
     return request
@@ -143,17 +143,16 @@ export function createBoardSync(
     /** 모든 보드를 요청한다. 돌려준 함수는 공고 목록을 받은 뒤에 불러 응답을 담는다. */
     requestAll(): () => Promise<void> {
       cancel()
-      const token = {}
-      bulk = token
       const sent = sequence
       // 실패하면 펼친 공고만 따로 받는다
       const request = getBoards().catch((error: unknown) => {
         console.error(error)
         return []
       })
+      bulk = request
       return async () => {
         const boards = await request
-        if (bulk !== token) return
+        if (bulk !== request) return
         bulk = null
         for (const board of boards) receive(board.posting.posting_id, board, sent)
         const { expandedId, boards: kept } = get()
@@ -173,17 +172,9 @@ export function createBoardSync(
       return {
         apply(change) {
           if (started !== saves) return
-          const { boards, postings, pendingMoves } = get()
-          const board = boards[postingId]
-          if (!board) {
-            state.stale = true
-            return
-          }
-          const changed = change(board)
-          set({
-            boards: { ...boards, [postingId]: changed },
-            postings: recount(postings, postingId, changed, pendingMoves),
-          })
+          const board = get().boards[postingId]
+          if (board) set(withBoard(postingId, change(board)))
+          else state.stale = true
         },
 
         async end() {

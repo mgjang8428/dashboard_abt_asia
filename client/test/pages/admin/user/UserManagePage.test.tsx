@@ -6,10 +6,13 @@ import DeletedUserList from '../../../../src/pages/admin/user/components/Deleted
 import UserManagePage from '../../../../src/pages/admin/user/UserManagePage.tsx'
 import UserTable from '../../../../src/pages/admin/user/components/UserTable/UserTable.tsx'
 import { toDeletedRow } from '../../../../src/pages/admin/user/hooks/useDeletedUsers.ts'
-import { useUserManage } from '../../../../src/pages/admin/user/hooks/useUserManage.ts'
+import { toUserRow, useUserManage } from '../../../../src/pages/admin/user/hooks/useUserManage.ts'
 
 // 화면 전체는 상태만 바꿔 그린다
-vi.mock('../../../../src/pages/admin/user/hooks/useUserManage.ts', () => ({ useUserManage: vi.fn() }))
+vi.mock('../../../../src/pages/admin/user/hooks/useUserManage.ts', async (original) => ({
+  ...(await original<object>()),
+  useUserManage: vi.fn(),
+}))
 
 const reason = '인사 명부와 퇴사자명부에 모두 있습니다'
 
@@ -49,7 +52,7 @@ const text = (element: ReactElement) =>
 const table = (type: User['type'], shown: User) => (
   <UserTable
     type={type}
-    users={[shown]}
+    users={[toUserRow(shown)]}
     roles={[]}
     savingIds={[]}
     emptyMessage=""
@@ -73,7 +76,7 @@ const page = (state: Partial<ReturnType<typeof useUserManage>> = {}) => {
     statusFilter: 'ALL',
     setStatusFilter: vi.fn(),
     counts: { EMPLOYEE: 1, CUSTOM: 0 },
-    shownUsers: [user()],
+    shownUsers: [toUserRow(user())],
     savingIds: [],
     saveError: null,
     setStatus: vi.fn(),

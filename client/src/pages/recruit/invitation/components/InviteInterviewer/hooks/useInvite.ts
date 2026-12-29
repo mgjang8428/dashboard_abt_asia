@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { displayName } from '../../../../../../model/displayName.ts'
 import { getCandidates, type Invitation } from '../../../../../../model/recruit/invitationApi.ts'
-import { createInviteStore, selectMatches, selectWaiting } from '../../../../../../store/recruit/inviteStore.ts'
+import { createInviteStore, selectMatches, selectWaiting, type InviteNotice } from '../../../../../../store/recruit/inviteStore.ts'
 import { selectBoard } from '../../../../../../store/recruit/boardActions.ts'
 import { useRecruitStore } from '../../../../../../store/recruit/recruitStore.ts'
 
@@ -14,6 +14,12 @@ export function toInterviewerRow({ invitation_id, name, email }: Invitation) {
     /** 이름 아래에 보여줄 값. 이름 자리에 이미 썼으면 null. */
     detail: name ? email || '계정 없음' : null,
   }
+}
+
+/** 확인을 받는 안내. 계정이 있는 안내의 name은 이름 자리에 보여줄 값이다. */
+export function toNoticeView(notice: InviteNotice | null): InviteNotice | null {
+  if (!notice || notice.kind === 'NOT_REGISTERED') return notice
+  return { ...notice, name: displayName(notice.name, notice.accountEmail) }
 }
 
 /** 면접관 초대 창의 상태와 동작. */
@@ -67,7 +73,7 @@ export function useInvite(postingId: string) {
     pick: (value: string) => store.getState().pick(value),
     pressArrow: (step: 1 | -1, isComposing: boolean) => store.getState().pressArrow(step, isComposing),
     pressEscape: () => store.getState().pressEscape(),
-    notice,
+    notice: toNoticeView(notice),
     error,
     asking,
     cancelError,

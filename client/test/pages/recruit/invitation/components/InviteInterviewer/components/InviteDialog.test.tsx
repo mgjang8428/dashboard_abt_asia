@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import InviteDialog from '../../../../../../../src/pages/recruit/invitation/components/InviteInterviewer/components/InviteDialog.tsx'
 import {
   toInterviewerRow,
+  toNoticeView,
   useInvite,
 } from '../../../../../../../src/pages/recruit/invitation/components/InviteInterviewer/hooks/useInvite.ts'
 
@@ -88,7 +89,7 @@ describe('InviteDialog', () => {
   it('차단 안내는 이름(없으면 이메일)과 질문, 버튼이 있다', () => {
     const notice = (kind: 'BLOCKED' | 'BLOCKED_INVITED', name: string) =>
       render({
-        notice: { kind, name, email: 'x@example.com', accountId: 1, accountEmail: 'x@example.com' },
+        notice: toNoticeView({ kind, name, email: 'x@example.com', accountId: 1, accountEmail: 'x@example.com' }),
       })
 
     expect(notice('BLOCKED', '면접관X')).toContain('면접관X 님')

@@ -17,6 +17,13 @@ import type { Confirmation } from '../../hooks/confirmation.ts'
 /** 사용자 관리의 탭. DELETED는 삭제된 직원이다. */
 export type UserTab = UserType | 'DELETED'
 
+/** 표의 한 줄. displayName은 성명 자리에 보여줄 값이다. */
+export function toUserRow(user: User) {
+  return { ...user, displayName: displayName(user.name, user.email) }
+}
+
+export type UserRow = ReturnType<typeof toUserRow>
+
 /** 사용자 관리 화면의 상태와 동작. */
 export function useUserManage() {
   const [loadState, setLoadState] = useState<'loading' | 'error' | 'ready'>('loading')
@@ -159,7 +166,7 @@ export function useUserManage() {
     statusFilter,
     setStatusFilter,
     counts: { EMPLOYEE: countUsers(users, 'EMPLOYEE'), CUSTOM: countUsers(users, 'CUSTOM') },
-    shownUsers: tab === 'DELETED' ? [] : filterUsers(users, { type: tab, search, status: statusFilter }),
+    shownUsers: tab === 'DELETED' ? [] : filterUsers(users, { type: tab, search, status: statusFilter }).map(toUserRow),
     savingIds,
     saveError,
     setStatus,

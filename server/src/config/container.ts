@@ -46,6 +46,7 @@ import { InterviewerService } from '../domain/invitation/service/interviewerServ
 import { ApplicantRepository } from '../domain/applicant/repository/applicantRepository.ts'
 import { APPLICANT_HEADERS, ApplicantMapper } from '../domain/applicant/repository/mapper/applicantMapper.ts'
 import { ApplicantService } from '../domain/applicant/service/applicantService.ts'
+import { BoardService } from '../domain/applicant/service/boardService.ts'
 import { STAGE_HISTORY_HEADERS, StageHistoryMapper } from '../domain/applicant/repository/mapper/stageHistoryMapper.ts'
 import { StageHistoryRepository } from '../domain/applicant/repository/stageHistoryRepository.ts'
 
@@ -108,6 +109,7 @@ export interface Cradle {
     applicantMapper: ApplicantMapper
     applicantRepository: ApplicantRepository
     applicantService: ApplicantService
+    boardService: BoardService
     stageHistorySheet: SheetClient
     stageHistoryMapper: StageHistoryMapper
     stageHistoryRepository: StageHistoryRepository
@@ -173,6 +175,7 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         applicantMapper: asClass(ApplicantMapper).singleton(),
         applicantRepository: asClass(ApplicantRepository).singleton(),
         applicantService: asClass(ApplicantService).singleton(),
+        boardService: asClass(BoardService).singleton(),
         stageHistorySheet: asFunction(() => new GoogleSheetClient('단계_이력', STAGE_HISTORY_HEADERS)).singleton(),
         stageHistoryMapper: asClass(StageHistoryMapper).singleton(),
         stageHistoryRepository: asClass(StageHistoryRepository).singleton(),
