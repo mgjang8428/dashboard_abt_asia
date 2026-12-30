@@ -2,6 +2,17 @@
 
 `jmg`의 세부 진행 상황을 적는다. 팀 전체가 알아야 하는 것은 [`docs/progress.md`](../progress.md)에도 적는다.
 
+## 이력서·포트폴리오에서 입력 칸 채우기
+
+브랜치 `feature/jmg/resume-autofill`. 명세는 [0012](../specs/0012_resume-autofill.md)다.
+
+- [x] 명세 초안 작성 (2026-12-29)
+- [x] 명세 9장의 질문에 답하기. `pdfjs-dist` 추가 승인, 경력과 전화번호는 가져오지 않음 (사용자, 2026-12-30)
+- [x] 명세 승인 (2026-12-30)
+- [ ] 1단계 실험: `pdfjs-dist`가 GAS 웹앱에서 한글 PDF를 읽는지 확인
+- [ ] `kjw`에게 알리기: `kjw`의 할 일 "이력서 PDF에서 전화번호와 이메일 자동 입력"의 이메일을 0012에 합침, 전화번호는 만들지 않음, 0007의 등록·수정 창과 희망 연봉 규칙이 바뀜
+- [ ] `feature/kjw/board-columns`가 `develop`에 합쳐지면 최신 `develop`을 반영하고 구현 시작. 라이브러리 실험은 그 전에 할 수 있음
+
 ## client 폴더 구조 개편 (완료)
 
 브랜치 `feature-fin/jmg/client-structure`(`develop`에 합침, #8, 2026-12-28). 화면의 동작은 바꾸지 않는다. 구조와 이유는 [결정 기록](../decisions.md)의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔"에 있다.
