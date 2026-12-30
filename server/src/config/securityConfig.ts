@@ -20,6 +20,7 @@ export const menuRoutes: Record<string, Menu> = {
     'GET /postings/board': 'recruit',
     'GET /postings/boards': 'recruit',
     'GET /postings/body': 'recruit',
+    'GET /dashboard/widgets': 'dashboard',
 }
 
 /** 메뉴와 상관없이 로그인하면 쓸 수 있는 API. */

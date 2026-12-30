@@ -21,9 +21,10 @@ vi.mock('zustand', async () => {
     },
   }
 })
-// 공고 API는 채용 공고 화면만 부른다. 그 화면이 열리는지로 확인한다
+// 공고 API는 채용 공고 화면만 부른다. 그 화면이 열리는지로 확인한다. 대시보드도 열리는지만 본다
 vi.mock('../../src/pages/recruit/RecruitPage.tsx', () => ({ default: () => <p>공고 화면</p> }))
 vi.mock('../../src/routes/AdminRoutes.tsx', () => ({ default: () => <p>관리 화면</p> }))
+vi.mock('../../src/pages/dashboard/DashboardPage.tsx', () => ({ default: () => <p>대시보드 화면</p> }))
 
 const signIn = (menus: string[], is_admin = false) => {
   const me: Me = { email: 'a@example.com', is_admin, role_name: null, menus, employee: null }
@@ -69,7 +70,7 @@ describe('MainRoutes', () => {
     signIn(['dashboard'])
     const html = render()
 
-    expect(html).toContain('준비 중입니다')
+    expect(html).toContain('대시보드 화면')
     expect(html).not.toContain('공고 화면')
     expect(mainCount(html)).toBe(1)
   })

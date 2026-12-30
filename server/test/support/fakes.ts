@@ -26,6 +26,7 @@ import { APPLICANT_COLUMNS, APPLICANT_HEADERS } from '../../src/domain/applicant
 import { STAGE_HISTORY_HEADERS } from '../../src/domain/applicant/repository/mapper/stageHistoryMapper.ts'
 import { INVITATION_COLUMNS, INVITATION_HEADERS } from '../../src/domain/invitation/repository/mapper/invitationMapper.ts'
 import { POSTING_BODY_COLUMN, POSTING_COLUMNS, POSTING_HEADERS } from '../../src/domain/posting/repository/mapper/postingMapper.ts'
+import { WIDGET_HEADERS } from '../../src/domain/dashboard/repository/mapper/widgetMapper.ts'
 
 /** 스프레드시트 대신 메모리에 행을 두는 가짜 시트. */
 export function fakeSheetClient(headers: readonly string[], sheetName = '시트'): SheetClient {
@@ -347,6 +348,7 @@ export function registerFakes(container: AwilixContainer<Cradle>): AwilixContain
         applicantSheet: asValue(fakeSheetClient(APPLICANT_HEADERS, '지원자')),
         stageHistorySheet: asValue(fakeSheetClient(STAGE_HISTORY_HEADERS, '단계_이력')),
         invitationSheet: asValue(fakeSheetClient(INVITATION_HEADERS, '면접관_초대')),
+        widgetSheet: asValue(fakeSheetClient(WIDGET_HEADERS, '대시보드_칸')),
     })
 }
 

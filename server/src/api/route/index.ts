@@ -6,7 +6,9 @@ import { menuAccessRoutes } from './admin/menuAccessRoute.ts'
 import { settingRoutes } from './admin/settingRoute.ts'
 import { syncRoutes } from './admin/syncRoute.ts'
 import { userRoutes } from './admin/userRoute.ts'
+import { widgetRoutes } from './admin/widgetRoute.ts'
 import { authRoutes } from './authRoute.ts'
+import { dashboardRoutes } from './dashboardRoute.ts'
 import { meRoutes } from './meRoute.ts'
 import { postingRoutes } from './postingRoute.ts'
 
@@ -22,4 +24,6 @@ export const routes: Routes = {
     ...settingRoutes,
     ...menuAccessRoutes,
     ...syncRoutes,
+    ...dashboardRoutes,
+    ...widgetRoutes,
 }
