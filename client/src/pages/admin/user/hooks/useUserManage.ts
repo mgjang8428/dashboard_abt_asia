@@ -9,12 +9,20 @@ import {
   replaceUser,
   type UserFilter,
 } from '../../../../model/admin/userList.ts'
+import { displayName, nameWithEmail } from '../../../../model/displayName.ts'
 import { toErrorMessage } from '../../../../model/errorMessage.ts'
 import { useDeletedUsers } from './useDeletedUsers.ts'
 import type { Confirmation } from '../../hooks/confirmation.ts'
 
 /** 사용자 관리의 탭. DELETED는 삭제된 직원이다. */
 export type UserTab = UserType | 'DELETED'
+
+/** 표의 한 줄. displayName은 성명 자리에 보여줄 값이다. */
+export function toUserRow(user: User) {
+  return { ...user, displayName: displayName(user.name, user.email) }
+}
+
+export type UserRow = ReturnType<typeof toUserRow>
 
 /** 사용자 관리 화면의 상태와 동작. */
 export function useUserManage() {
@@ -75,7 +83,7 @@ export function useUserManage() {
       setUsers((current) => apply(current, result))
     } catch (error) {
       console.error(error)
-      setSaveError(`${user.name}: ${toErrorMessage(error)}`)
+      setSaveError(`${displayName(user.name, user.email)}: ${toErrorMessage(error)}`)
     } finally {
       setSavingIds((ids) => ids.filter((id) => id !== user.account_id))
     }
@@ -89,7 +97,7 @@ export function useUserManage() {
     }
     setConfirmation({
       title: '차단하기',
-      message: `${user.name}(${user.email}) 사용자를 차단할까요?`,
+      message: `${nameWithEmail(user.name, user.email)} 사용자를 차단할까요?`,
       confirmLabel: '차단하기',
       run,
     })
@@ -103,7 +111,7 @@ export function useUserManage() {
     }
     setConfirmation({
       title: '관리자 권한 주기',
-      message: `${user.name}(${user.email}) 사용자에게 관리자 권한을 줄까요?`,
+      message: `${nameWithEmail(user.name, user.email)} 사용자에게 관리자 권한을 줄까요?`,
       confirmLabel: '권한 주기',
       run,
     })
@@ -113,7 +121,7 @@ export function useUserManage() {
   function remove(user: User) {
     setConfirmation({
       title: '삭제하기',
-      message: `${user.name}(${user.email}) 사용자를 삭제할까요?`,
+      message: `${nameWithEmail(user.name, user.email)} 사용자를 삭제할까요?`,
       confirmLabel: '삭제하기',
       run: () =>
         void save(
@@ -158,7 +166,7 @@ export function useUserManage() {
     statusFilter,
     setStatusFilter,
     counts: { EMPLOYEE: countUsers(users, 'EMPLOYEE'), CUSTOM: countUsers(users, 'CUSTOM') },
-    shownUsers: tab === 'DELETED' ? [] : filterUsers(users, { type: tab, search, status: statusFilter }),
+    shownUsers: tab === 'DELETED' ? [] : filterUsers(users, { type: tab, search, status: statusFilter }).map(toUserRow),
     savingIds,
     saveError,
     setStatus,

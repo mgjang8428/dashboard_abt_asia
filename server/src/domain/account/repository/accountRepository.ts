@@ -100,6 +100,12 @@ export class AccountRepository {
         return email === '' ? null : this.findActive((account) => account.email === email)
     }
 
+    /** 삭제된 계정까지 메일로 모두 찾고, 읽을 수 없는 행도 함께 반환한다. 소문자로 정리된 값을 넘긴다. 시트는 한 번만 읽는다. */
+    findAllByEmailWithDeleted(email: string): { accounts: Account[], invalidRows: InvalidRow[] } {
+        const { entities, invalidRows } = this.readRows()
+        return { accounts: entities.filter((account) => account.email === email), invalidRows }
+    }
+
     /** Google 계정 고유 ID(sub)로 찾는다. 없거나 삭제됐으면 null. */
     findBySub(sub: string): Account | null {
         return sub === '' ? null : this.findActive((account) => account.sub === sub)

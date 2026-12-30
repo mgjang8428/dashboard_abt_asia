@@ -64,6 +64,16 @@ describe('filterUsers', () => {
   })
 })
 
+describe('filterUsers: 성명이 빈 사용자', () => {
+  it('이메일로 정렬한다', () => {
+    const list = [user(1, { name: 'c' }), user(2, { name: '', email: 'b@example.com' }), user(3, { name: 'a' })]
+
+    const shown = filterUsers(list, { type: 'EMPLOYEE', search: '', status: 'ALL' })
+
+    expect(shown.map((found) => found.account_id)).toEqual([3, 2, 1])
+  })
+})
+
 describe('countUsers', () => {
   it('탭의 전체 인원을 센다', () => {
     expect(countUsers(users, 'EMPLOYEE')).toBe(3)

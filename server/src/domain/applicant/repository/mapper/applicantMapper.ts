@@ -27,14 +27,18 @@ export const APPLICANT_HEADERS = Object.values(APPLICANT_COLUMNS)
 
 /** 단계 → `현재_단계`에 적는 값. */
 export const STAGE_TEXTS: Record<ApplicantStage, string> = {
+    REJECTED: '불합격',
     DOCUMENT: '서류접수',
     INTERVIEW_REQUEST: '면접요청',
     INTERVIEW_DONE: '면접완료',
-    EVALUATION: '평가',
-    OFFER: '오퍼레터',
-    HIRED: '입사확정',
-    ON_HOLD: '보류',
-    REJECTED: '불합격',
+    ONBOARDING: '입사프로세스',
+}
+
+/** 단계를 5개로 줄이기 전의 값. 시트를 바꾸기 전까지 읽기만 한다. 보류는 어느 단계로도 읽지 않는다. */
+const LEGACY_STAGE_TEXTS: Record<string, ApplicantStage> = {
+    평가: 'INTERVIEW_DONE',
+    오퍼레터: 'ONBOARDING',
+    입사확정: 'ONBOARDING',
 }
 
 export class ApplicantMapper {
@@ -85,11 +89,11 @@ export class ApplicantMapper {
     }
 }
 
-/** 단계 칸의 값을 바꾼다. 한글은 자모가 나뉘어 있을 수 있어(NFD) 완성형으로 맞춰 비교한다. 모르는 값이면 null. */
+/** 단계 칸의 값을 바꾼다. 한글은 자모가 나뉘어 있을 수 있어(NFD) 완성형으로 맞추고, 공백은 무시한다. 모르는 값이면 null. */
 export function toStage(text: string): ApplicantStage | null {
-    const normalized = text.normalize('NFC')
+    const normalized = text.normalize('NFC').replace(/\s/g, '')
     const stages = Object.keys(STAGE_TEXTS) as ApplicantStage[]
-    return stages.find((stage) => STAGE_TEXTS[stage] === normalized) ?? null
+    return stages.find((stage) => STAGE_TEXTS[stage] === normalized) ?? LEGACY_STAGE_TEXTS[normalized] ?? null
 }
 
 /** 차수 칸의 값을 바꾼다. 비었거나 1 이상의 정수가 아니면 null. 저장할 때 빈 칸이 1로 바뀌지 않게 한다. */

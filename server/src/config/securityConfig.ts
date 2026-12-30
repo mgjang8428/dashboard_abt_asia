@@ -18,6 +18,7 @@ export const anonymousRoutes: string[] = [
 export const menuRoutes: Record<string, Menu> = {
     'GET /postings': 'recruit',
     'GET /postings/board': 'recruit',
+    'GET /postings/boards': 'recruit',
     'GET /postings/body': 'recruit',
 }
 

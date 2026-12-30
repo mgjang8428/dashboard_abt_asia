@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BoardResponse, PostingListResponse } from '../../../src/api/dto/postingDto.ts'
+import type { BoardListResponse, BoardResponse, PostingListResponse } from '../../../src/api/dto/postingDto.ts'
 import { runFilterChain } from '../../../src/api/filter/filterChain.ts'
 import type { Handler } from '../../../src/api/types.ts'
 import type { SheetClient } from '../../../src/common/sheet/sheetClient.ts'
@@ -30,7 +30,7 @@ describe('postingController', () => {
             // 오늘은 2026-12-22(가짜 시계)
             addApplicant('1', '서류접수', '2026-12-19T10:00:00+09:00', { applied_on: '2026-12-10' })
             addApplicant('2', '오퍼레터', '2026-12-01T10:00:00+09:00', { applied_on: '2026-12-01', interview_round: '2' })
-            addApplicant('3', '보류', '', { applied_on: '2026-12-02', portfolio_link: 'javascript:alert(1)' })
+            addApplicant('3', '불합격', '', { applied_on: '2026-12-02', portfolio_link: 'javascript:alert(1)' })
             addApplicant('4', '모름', '')
             addApplicant('5', '평가', '2026-12-20T10:00:00+09:00', { deleted_at: '2026-12-21T00:00:00+09:00' })
             addApplicant('6', '평가', '2026-12-20T10:00:00+09:00', { posting_id: 'P-2' })
@@ -98,12 +98,12 @@ describe('postingController', () => {
                     postings: [
                         {
                             posting_id: 'P-1', title: '공고1', status: '진행', link: 'https://example.com/p1', can_view_applicants: true,
-                            stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 1, HIRED: 0 },
+                            stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 1 },
                             overdue_count: 1,
                         },
                         {
                             posting_id: 'P-2', title: '공고2', status: '', link: null, can_view_applicants: true,
-                            stage_counts: { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 1, OFFER: 0, HIRED: 0 },
+                            stage_counts: { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, ONBOARDING: 0 },
                             overdue_count: 0,
                         },
                     ],
@@ -117,7 +117,8 @@ describe('postingController', () => {
                 const data = board(token)
 
                 expect(data.posting).toEqual({ posting_id: 'P-1', title: '공고1', status: '진행', link: 'https://example.com/p1' })
-                expect(data.interviewers).toEqual([])
+                expect(data.interviewer_count).toBe(0)
+                expect(data.invitations).toEqual([])
                 expect(data.excluded_count).toBe(1)
                 expect(applicant(data, 1)).toEqual({
                     applicant_id: 1,
@@ -166,7 +167,8 @@ describe('postingController', () => {
 
                 const data = board(login(3, ['P-1']))
 
-                expect(data.interviewers).toEqual(['사람3'])
+                expect(data.interviewer_count).toBe(1)
+                expect(data).not.toHaveProperty('invitations')
                 expect(applicant(data, 7)).toMatchObject({ career_summary: '경력', portfolio_link: 'https://example.com/portfolio' })
                 expect(data).not.toHaveProperty('excluded_count')
                 for (const item of data.applicants) {
@@ -183,7 +185,7 @@ describe('postingController', () => {
                 }
             })
 
-            it('초대받은 일반에게는 오퍼레터 단계의 며칠째·주황이 없고, 그 카드는 순서에서도 뒤에 둔다', () => {
+            it('초대받은 일반에게는 입사 프로세스 단계의 며칠째·주황이 없고, 그 카드는 순서에서도 뒤에 둔다', () => {
                 const data = board(login(3, ['P-1']))
 
                 expect(applicant(data, 2)).not.toHaveProperty('days_in_stage')
@@ -192,6 +194,31 @@ describe('postingController', () => {
                 expect(applicant(data, 3)).toMatchObject({ days_in_stage: null, is_overdue: false })
                 // 며칠째가 없는 카드끼리는 지원일 순
                 expect(data.applicants.map((item) => item.applicant_id)).toEqual([1, 2, 3])
+            })
+
+            it.each(['입사프로세스', '오퍼레터', '입사확정'])(
+                '시트의 값이 "%s"면 일반에게만 며칠째·주황을 빼고, 관리자와 C레벨에게는 보낸다', (stage) => {
+                    addApplicant('7', stage, '2026-12-20T10:00:00+09:00')
+
+                    const general = applicant(board(login(3, ['P-1'])), 7)
+                    expect(general.stage).toBe('ONBOARDING')
+                    expect(general).not.toHaveProperty('days_in_stage')
+                    expect(general).not.toHaveProperty('is_overdue')
+                    for (const token of [login(1), login(2, ['P-1'])]) {
+                        expect(applicant(board(token), 7)).toMatchObject({ stage: 'ONBOARDING', days_in_stage: 2, is_overdue: false })
+                    }
+                })
+
+            it('보류는 보드와 인원 수에서 빠지고 관리자의 excluded_count에 들어간다', () => {
+                addApplicant('7', '보류', '2026-12-20T10:00:00+09:00')
+                const token = login(1)
+
+                const data = board(token)
+
+                expect(data.excluded_count).toBe(2)
+                expect(applicant(data, 7)).toBeUndefined()
+                expect((getPostings(token).data as PostingListResponse).postings[0].stage_counts)
+                    .toEqual({ DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 1 })
             })
 
             it.each([
@@ -293,6 +320,161 @@ describe('postingController', () => {
             })
         })
 
+        describe('GET /postings/boards', () => {
+            beforeEach(() => {
+                insertPosting(container.cradle, {
+                    posting_id: 'P-3', title: '마감 공고', status: '마감', created_at: '2026-11-01T00:00:00+09:00',
+                })
+                addApplicant('7', '평가', '2026-12-20T10:00:00+09:00', { posting_id: 'P-3', email: 'applicant@example.com' })
+                addApplicant('8', '평가', '2026-12-20T10:00:00+09:00', { posting_id: 'P-9' })
+            })
+
+            const getBoards = (token?: string) => serverApi({ method: 'GET', url: '/postings/boards', token })
+
+            function boards(token: string): BoardResponse[] {
+                const response = getBoards(token)
+                expect(response.status).toBe(200)
+                return (response.data as BoardListResponse).boards
+            }
+
+            const ids = (list: BoardResponse[]) => list.map((item) => item.posting.posting_id)
+
+            /** 탭마다 시트를 읽은 횟수를 센다. 부른 뒤에 센 것만 담는다. */
+            function watchReads() {
+                const { accountSheet, postingSheet, invitationSheet, applicantSheet, employeeSheet } = container.cradle
+                const sheets = {
+                    account: accountSheet, posting: postingSheet, invitation: invitationSheet,
+                    applicant: applicantSheet, employee: employeeSheet,
+                }
+                const spies = Object.entries(sheets).map(([name, sheet]) => [name, [
+                    vi.spyOn(sheet, 'read'), vi.spyOn(sheet, 'readColumns'), vi.spyOn(sheet, 'readRows'),
+                ]] as const)
+                return () => Object.fromEntries(spies.map(([name, methods]) =>
+                    [name, methods.reduce((sum, spy) => sum + spy.mock.calls.length, 0)]))
+            }
+
+            it.each([
+                ['관리자', 1, [], ['P-2', 'P-1', 'P-3']],
+                ['초대받은 C레벨', 2, ['P-1', 'P-3', 'P-9'], ['P-1', 'P-3']],
+                ['초대받은 일반', 3, ['P-1', 'P-3', 'P-9'], ['P-1', 'P-3']],
+            ])('%s의 각 보드는 GET /postings/board의 응답과 같고, 삭제·초대받지 않은 공고는 없고 마감 공고는 있다', (_name, roleId, invitedTo, expected) => {
+                const token = login(roleId, invitedTo)
+
+                const list = boards(token)
+
+                expect(ids(list)).toEqual(expected)
+                for (const item of list) {
+                    // 필드가 더 있거나 빠진 것까지 비교한다
+                    expect(item).toStrictEqual(board(token, item.posting.posting_id))
+                }
+            })
+
+            it('초대받은 일반의 응답에는 연봉·메모·메일·이력서가 없고 입사 프로세스의 기간도 없다', () => {
+                const admin = login(1)
+                const token = login(3, ['P-1', 'P-2', 'P-3'])
+                addApplicant('9', '오퍼레터', '2026-12-01T10:00:00+09:00', { posting_id: 'P-3', email: 'other@example.com' })
+                // 관리자의 응답에는 있는 값이어야 확인이 된다
+                expect(JSON.stringify(boards(admin))).toContain('applicant@example.com')
+
+                const list = boards(token)
+
+                expect(list).toHaveLength(3)
+                const json = JSON.stringify(list)
+                for (const secret of [
+                    SALARY, MEMO, MEMO_AT, 'https://example.com/resume', '@', 'resume_link', 'desired_salary', 'memo',
+                    'email', 'updated_at', 'invitations', 'excluded_count',
+                ]) {
+                    expect(json, secret).not.toContain(secret)
+                }
+                const onboarding = list.flatMap((item) => item.applicants).filter((item) => item.stage === 'ONBOARDING')
+                expect(onboarding.map((item) => item.applicant_id).sort()).toEqual([2, 9])
+                for (const item of onboarding) {
+                    expect(item).not.toHaveProperty('days_in_stage')
+                    expect(item).not.toHaveProperty('is_overdue')
+                }
+            })
+
+            it.each([
+                ['C레벨', 2],
+                ['일반', 3],
+            ])('초대받지 않은 %s은 200과 빈 목록이고 지원자와 직원 탭을 읽지 않는다', (_name, roleId) => {
+                const token = login(roleId)
+                const reads = watchReads()
+
+                expect(getBoards(token)).toEqual({ status: 200, data: { boards: [] } })
+                expect(reads()).toEqual({ account: 1, posting: 1, invitation: 1, applicant: 0, employee: 0 })
+            })
+
+            it.each([
+                ['관리자', 1, 2],
+                ['초대받은 C레벨', 2, 1],
+                ['초대받은 일반', 3, 1],
+            ])('%s은 보드 하나든 전체든 공고·초대·지원자·직원을 한 번씩만 읽고, 공고가 늘어도 같다', (_name, roleId, account) => {
+                const token = login(roleId, ['P-1', 'P-2', 'P-3', 'P-4'])
+                const expected = { account, posting: 1, invitation: 1, applicant: 1, employee: 1 }
+                const reads = watchReads()
+                const count = (request: () => unknown) => {
+                    vi.clearAllMocks()
+                    request()
+                    return reads()
+                }
+
+                expect(count(() => board(token))).toEqual(expected)
+                expect(count(() => boards(token))).toEqual(expected)
+                insertPosting(container.cradle, { posting_id: 'P-4', title: '넷째 공고' })
+                expect(count(() => boards(token))).toEqual(expected)
+                expect(boards(token)).toHaveLength(4)
+            })
+
+            it('로그인하지 않으면 401이고, 메뉴가 꺼졌거나 모르는 권한이면 403이다. 메뉴가 켜진 C레벨과 일반은 200이다', () => {
+                const admin = login(1)
+                const tokens = [login(2, ['P-1']), login(3, ['P-1'])]
+                expect(getBoards().status).toBe(401)
+                expect(getBoards(login(4, ['P-1']))).toEqual(NO_MENU)
+                expect(tokens.map((token) => getBoards(token).status)).toEqual([200, 200])
+
+                for (const roleId of [2, 3]) {
+                    serverApi({ method: 'PUT', url: '/admin/menu-access', token: admin, data: { role_id: roleId, menu: 'recruit', enabled: false } })
+                }
+
+                for (const token of tokens) {
+                    expect(getBoards(token)).toEqual(NO_MENU)
+                }
+            })
+
+            it('초대를 취소하면 그 공고가 boards에서 빠진다', () => {
+                const admin = login(1)
+                const token = login(3, ['P-1', 'P-3'])
+                expect(ids(boards(token))).toEqual(['P-1', 'P-3'])
+                const invitationId = boards(admin).find((item) => item.posting.posting_id === 'P-1')!.invitations![0].invitation_id
+
+                const canceled = serverApi({
+                    method: 'DELETE', url: '/admin/invitations', token: admin, params: { invitation_id: String(invitationId) },
+                })
+
+                expect(canceled.status).toBe(200)
+                expect(ids(boards(token))).toEqual(['P-3'])
+            })
+
+            it('시트의 쓰기 메서드를 실행하지 않는다', () => {
+                const tokens = [login(1), login(2, ['P-1']), login(3, ['P-1']), login(3)]
+                const { cradle } = container
+                const methods = [
+                    'insert', 'insertAll', 'append', 'appendAll', 'update', 'updateAll', 'updateRow', 'delete', 'deleteRows',
+                ] as const
+                const writes = [
+                    cradle.postingSheet, cradle.applicantSheet, cradle.invitationSheet, cradle.employeeSheet, cradle.accountSheet,
+                    cradle.stageHistorySheet,
+                ].flatMap((sheet) => methods.map((method) => vi.spyOn(sheet, method)))
+
+                for (const token of tokens) {
+                    boards(token)
+                }
+
+                expect(writes.filter((spy) => spy.mock.calls.length > 0)).toEqual([])
+            })
+        })
+
         it('로그인하지 않으면 두 API 모두 401이고 controller를 실행하지 않는다', () => {
             const controller = vi.fn<Handler>()
             const config = { ...filterConfig, routes: { 'GET /postings': controller, 'GET /postings/board': controller } }
@@ -333,7 +515,7 @@ describe('postingController', () => {
         /** 오늘(가짜 시계)은 2026-12-22. */
         const daysAgo = (days: number) => `${new Date(Date.UTC(2026, 11, 22 - days)).toISOString().slice(0, 10)}T09:00:00+09:00`
 
-        const STAGES = ['DOCUMENT', 'INTERVIEW_REQUEST', 'INTERVIEW_DONE', 'EVALUATION', 'OFFER', 'HIRED']
+        const STAGES = ['DOCUMENT', 'INTERVIEW_REQUEST', 'INTERVIEW_DONE', 'ONBOARDING']
         const NO_APPLICANTS = Object.fromEntries(STAGES.map((stage) => [stage, 0]))
 
         let applicantCount: number
@@ -402,6 +584,7 @@ describe('postingController', () => {
             addApplicant('P-1', '평가', 30)
             addApplicant('P-1', '오퍼레터', 30)
             addApplicant('P-1', '입사확정', 30)
+            addApplicant('P-1', '입사 프로세스', 30)
             addApplicant('P-1', '보류', 30)
             addApplicant('P-1', '불합격', 30)
             addApplicant('P-1', '모름', 30)
@@ -415,9 +598,9 @@ describe('postingController', () => {
                 expect(first.posting_id).toBe('P-1')
                 expect(first.stage_counts).toEqual(Object.fromEntries(
                     STAGES.map((stage) => [stage, applicants.filter((applicant) => applicant.stage === stage).length])))
-                expect(first.stage_counts).toEqual({ DOCUMENT: 2, INTERVIEW_REQUEST: 1, INTERVIEW_DONE: 1, EVALUATION: 1, OFFER: 1, HIRED: 1 })
+                expect(first.stage_counts).toEqual({ DOCUMENT: 2, INTERVIEW_REQUEST: 1, INTERVIEW_DONE: 2, ONBOARDING: 3 })
                 expect(first.overdue_count).toBe(applicants.filter((applicant) => applicant.is_overdue).length)
-                expect(first.overdue_count).toBe(3)
+                expect(first.overdue_count).toBe(4)
                 expect(second).toMatchObject({ posting_id: 'P-2', stage_counts: NO_APPLICANTS, overdue_count: 0 })
             }
         })
@@ -464,7 +647,7 @@ describe('postingController', () => {
             addPosting('TWO', '진행', 4)
             addApplicant('ONE_SHORT', '서류접수', 5)
             // 주황이 아닌 카드의 날짜는 쓰지 않는다
-            addApplicant('ONE_SHORT', '평가', 30)
+            addApplicant('ONE_SHORT', '입사프로세스', 30)
             addApplicant('ONE_LONG', '서류접수', 9)
             addApplicant('TWO', '서류접수', 3)
             addApplicant('TWO', '서류접수', 3)
@@ -496,16 +679,16 @@ describe('postingController', () => {
                 .toEqual([['P-3', 'P-2', 'P-1'], ['P-3', 'P-2', 'P-1']])
         })
 
-        it('오퍼레터 지원자의 단계 변경 시각이 바뀌어도 초대받은 일반의 순서와 개수가 그대로다', () => {
+        it('입사 프로세스 지원자의 단계 변경 시각이 바뀌어도 초대받은 일반의 순서와 개수가 그대로다', () => {
             addPosting('P-1', '진행', 1)
             addPosting('P-2', '진행', 2)
-            const offer = addApplicant('P-1', '오퍼레터', 0)
+            const onboarding = addApplicant('P-1', '입사프로세스', 0)
             addApplicant('P-1', '서류접수', 5)
             addApplicant('P-2', '서류접수', 5)
             const token = login(3, ['P-1', 'P-2'])
             const before = list(token)
 
-            changeStageChangedAt(offer, 90)
+            changeStageChangedAt(onboarding, 90)
 
             expect(list(token)).toEqual(before)
         })

@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import type { ApplicantProfile, NewApplicant } from '../../../../model/recruit/applicantApi.ts'
 import { koreanDate, MAX_LENGTHS, toEditForm, unreadableFields, type ApplicantForm } from '../../../../model/recruit/applicantForm.ts'
 import type { Applicant } from '../../../../model/recruit/postingApi.ts'
 import { createApplicantEditStore, createApplicantFormStore } from '../../../../store/recruit/applicantFormStore.ts'
+import { useRecruitStore } from '../../../../store/recruit/recruitStore.ts'
 
 interface Options {
   postingId: string
@@ -63,6 +64,12 @@ export function useApplicantEdit(
       onSave(applicant.applicant_id, applicant.updated_at ?? '', changes),
     ),
   )
+
+  // 창이 열려 있는 동안에는 보드를 새로 받은 것으로 바꾸지 않는다
+  useEffect(() => {
+    useRecruitStore.getState().setEditOpen(true)
+    return () => useRecruitStore.getState().setEditOpen(false)
+  }, [])
 
   return { today, unreadable, ...useFormStore(store) }
 }

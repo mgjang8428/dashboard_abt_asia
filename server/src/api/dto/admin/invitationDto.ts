@@ -1,30 +1,55 @@
 import { DomainError } from '../../../common/errors.ts'
-import type { CandidatesResult, InterviewersResult } from '../../../domain/invitation/dto/invitationDto.ts'
+import type {
+    CandidatesResult,
+    InterviewersResult,
+    InviteConfirm,
+    InviteResult,
+} from '../../../domain/invitation/dto/invitationDto.ts'
 import type { ApiRequest } from '../../types.ts'
 import { toInvitationResponse, type InvitationResponse } from '../postingDto.ts'
 
+const CONFIRMS: readonly InviteConfirm[] = ['REGISTER', 'ACTIVATE', 'ACTIVATE_ONLY']
+
 export interface CreateInvitationRequest {
     posting_id: string
-    participant_id: number
-}
-
-export interface CandidatesResponse {
-    candidates: { employee_id: number, name: string, team: string, part: string }[]
-    recent_ids: number[]
+    email: string
+    confirm?: InviteConfirm
+    /** ACTIVATE, ACTIVATE_ONLY일 때만 있다. */
+    account_id?: number
 }
 
 export interface InterviewersResponse {
-    interviewers: string[]
     invitations: InvitationResponse[]
 }
 
+export interface CandidatesResponse {
+    candidates: { name: string, email: string }[]
+}
+
+export type CreateInvitationResponse =
+    | (InterviewersResponse & { result: 'INVITED' | 'ACTIVATED' | 'ALREADY_INVITED' })
+    | { result: 'NOT_REGISTERED', is_company_email: boolean }
+    | { result: 'BLOCKED' | 'BLOCKED_INVITED', account_id: number, name: string, email: string }
+
 /** 초대하는 사람은 로그인한 계정에서 꺼내므로 받지 않는다. */
 export function parseCreateInvitationRequest({ data }: ApiRequest): CreateInvitationRequest {
-    const { posting_id, participant_id } = (data ?? {}) as { posting_id?: unknown, participant_id?: unknown }
+    const { posting_id, email, confirm, account_id } = (data ?? {}) as Record<string, unknown>
     if (typeof posting_id !== 'string' || posting_id === '') {
         throw new DomainError('posting_id이(가) 올바르지 않습니다')
     }
-    return { posting_id, participant_id: requireId(participant_id, 'participant_id') }
+    if (typeof email !== 'string') {
+        throw new DomainError('이메일 형식이 올바르지 않아요')
+    }
+    if (confirm === undefined) {
+        return { posting_id, email }
+    }
+    if (!CONFIRMS.includes(confirm as InviteConfirm)) {
+        throw new DomainError('confirm이(가) 올바르지 않습니다')
+    }
+    if (confirm === 'REGISTER') {
+        return { posting_id, email, confirm }
+    }
+    return { posting_id, email, confirm: confirm as InviteConfirm, account_id: requireId(account_id, 'account_id') }
 }
 
 /** 취소할 초대 번호. params의 값은 문자열이다. */
@@ -33,16 +58,25 @@ export function parseDeleteInvitationRequest({ params }: ApiRequest): number {
     return requireId(typeof value === 'string' && value !== '' ? Number(value) : undefined, 'invitation_id')
 }
 
-/** 메일과 권한은 보내지 않는다. */
-export function toCandidatesResponse({ candidates, recent_ids }: CandidatesResult): CandidatesResponse {
-    return {
-        candidates: candidates.map(({ employee_id, name, team, part }) => ({ employee_id, name, team, part })),
-        recent_ids,
+/** 결과마다 정해진 값만 보낸다. */
+export function toCreateInvitationResponse(result: InviteResult): CreateInvitationResponse {
+    switch (result.result) {
+        case 'NOT_REGISTERED':
+            return { result: result.result, is_company_email: result.is_company_email }
+        case 'BLOCKED':
+        case 'BLOCKED_INVITED':
+            return { result: result.result, account_id: result.account_id, name: result.name, email: result.email }
+        default:
+            return { result: result.result, ...toInterviewersResponse(result) }
     }
 }
 
-export function toInterviewersResponse({ interviewers, invitations }: InterviewersResult): InterviewersResponse {
-    return { interviewers, invitations: invitations.map(toInvitationResponse) }
+export function toCandidatesResponse({ candidates }: CandidatesResult): CandidatesResponse {
+    return { candidates: candidates.map(({ name, email }) => ({ name, email })) }
+}
+
+export function toInterviewersResponse({ invitations }: InterviewersResult): InterviewersResponse {
+    return { invitations: invitations.map(toInvitationResponse) }
 }
 
 /** 1 이상의 정수인지 확인한다. */

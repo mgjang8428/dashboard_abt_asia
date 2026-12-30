@@ -33,9 +33,9 @@ export interface ApplicantResponse {
     portfolio_link: string | null
     /** 관리자, C레벨에게만 있다. 빈 칸이면 빈 문자열, 웹 주소가 아니면 null. */
     resume_link?: string | null
-    /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
+    /** 초대받은 일반이 보는 입사 프로세스 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
     days_in_stage?: number | null
-    /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. */
+    /** 초대받은 일반이 보는 입사 프로세스 단계에는 없다. */
     is_overdue?: boolean
     /** 관리자, C레벨에게만 있다. */
     desired_salary?: string
@@ -49,22 +49,26 @@ export interface ApplicantResponse {
     updated_at?: string
 }
 
-/** 초대 한 건. 취소할 때 invitation_id를 보낸다. */
+/** 초대 한 건. 취소할 때 invitation_id를 보낸다. 관리자에게만 보낸다. */
 export interface InvitationResponse {
     invitation_id: number
     name: string
-    team: string
-    part: string
+    email: string
 }
 
 export interface BoardResponse {
     posting: PostingResponse
-    interviewers: string[]
+    interviewer_count: number
     /** 관리자에게만 있다. */
     invitations?: InvitationResponse[]
     applicants: ApplicantResponse[]
     /** 관리자에게만 있다. */
     excluded_count?: number
+}
+
+/** 볼 수 있는 모든 공고의 보드. */
+export interface BoardListResponse {
+    boards: BoardResponse[]
 }
 
 /** 보드나 본문을 볼 공고의 공고_id. */
@@ -88,18 +92,22 @@ export function toPostingListResponse(postings: PostingSummaryResult[]): Posting
 }
 
 /** service가 뺀 값은 응답에도 필드를 만들지 않는다. */
-export function toBoardResponse({ posting, interviewers, invitations, applicants, excluded_count }: BoardResult): BoardResponse {
+export function toBoardResponse({ posting, interviewer_count, invitations, applicants, excluded_count }: BoardResult): BoardResponse {
     return {
         posting: toPostingResponse(posting),
-        interviewers,
+        interviewer_count,
         ...(invitations !== undefined && { invitations: invitations.map(toInvitationResponse) }),
         applicants: applicants.map(toApplicantResponse),
         ...(excluded_count !== undefined && { excluded_count }),
     }
 }
 
-export function toInvitationResponse({ invitation_id, name, team, part }: InvitationResponse): InvitationResponse {
-    return { invitation_id, name, team, part }
+export function toBoardListResponse(boards: BoardResult[]): BoardListResponse {
+    return { boards: boards.map(toBoardResponse) }
+}
+
+export function toInvitationResponse({ invitation_id, name, email }: InvitationResponse): InvitationResponse {
+    return { invitation_id, name, email }
 }
 
 function toPostingResponse({ posting_id, title, status, link }: PostingResult): PostingResponse {

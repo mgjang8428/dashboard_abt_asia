@@ -34,9 +34,10 @@ export class InvitationRepository {
         this.rowReader = rowReader
     }
 
-    /** 다음 번호를 매겨 저장한다. */
-    insert(invitation: Invitation): void {
-        this.invitationSheet.insert(INVITATION_COLUMNS.invitation_id, this.invitationMapper.toRecord(invitation))
+    /** 다음 번호를 매겨 저장하고, 번호가 붙은 결과를 반환한다. */
+    insert(invitation: Invitation): Invitation {
+        return this.invitationMapper.toEntity(
+            this.invitationSheet.insert(INVITATION_COLUMNS.invitation_id, this.invitationMapper.toRecord(invitation)))
     }
 
     /** 삭제되지 않은 초대를 시트에 적힌 순서대로 모두 읽는다. */

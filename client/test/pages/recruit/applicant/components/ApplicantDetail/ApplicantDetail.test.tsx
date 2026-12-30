@@ -19,7 +19,7 @@ vi.mock('../../../../../../src/store/recruit/recruitStore.ts', () => ({
 const applicant: Applicant = {
   applicant_id: 1,
   name: '지원자A',
-  stage: 'OFFER',
+  stage: 'ONBOARDING',
   interview_round: 1,
   applied_on: '2026-12-01',
   career_summary: '<b>경력</b>',
@@ -39,7 +39,8 @@ interface Options {
 /** 그 지원자를 고른 상태로 만든다. */
 function select(source: Applicant, { admin = false, saving, memoDraft, memoError, deleteError }: Options = {}) {
   const state: Partial<RecruitState> = {
-    board: { posting: { posting_id: 'A', title: '공고', status: '진행', link: null }, interviewers: [], applicants: [source] },
+    expandedId: 'A',
+    boards: { A: { posting: { posting_id: 'A', title: '공고', status: '진행', link: null }, interviewer_count: 0, applicants: [source] } },
     selectedId: source.applicant_id,
     pendingMoves: {},
     savingIds: saving ? [source.applicant_id] : [],
@@ -91,25 +92,30 @@ describe('ApplicantDetail', () => {
   it('옮길 수 있는 사람에게만 단계 칩이 버튼이다', () => {
     const viewer = render(applicant)
 
-    expect(viewer).toContain('오퍼레터</span>')
+    expect(viewer).toContain('입사 프로세스</span>')
     expect(viewer).not.toContain('<button')
 
     const html = render(applicant, { admin: true })
 
-    expect(html).toMatch(/<button type="button" aria-expanded="false" aria-haspopup="dialog"[^>]*>오퍼레터 /)
+    expect(html).toMatch(/<button type="button" aria-expanded="false" aria-haspopup="dialog"[^>]*>입사 프로세스 /)
     expect(html).not.toContain('type="radio"')
   })
 
-  it('옮기는 창은 라디오 8개이고 보류와 불합격을 구분선 아래에 두며, 지금 단계면 옮기기를 막는다', () => {
-    const html = renderToStaticMarkup(<StagePopup stage="OFFER" onMove={() => {}} onCancel={() => {}} />)
+  it('옮기는 창은 라디오 5개이고 불합격만 구분선 아래에 두며, 지금 단계면 옮기기를 막는다', () => {
+    const html = renderToStaticMarkup(<StagePopup stage="ONBOARDING" onMove={() => {}} onCancel={() => {}} />)
     const [above, below] = html.split('border-t border-gray-200 pt-1')
 
-    expect(html.match(/type="radio"/g)).toHaveLength(8)
-    expect(above.match(/type="radio"/g)).toHaveLength(6)
-    expect(below).toContain('보류')
+    expect(html.match(/type="radio"/g)).toHaveLength(5)
+    expect([...above.matchAll(/value="([A-Z_]+)"/g)].map(([, value]) => value)).toEqual([
+      'DOCUMENT',
+      'INTERVIEW_REQUEST',
+      'INTERVIEW_DONE',
+      'ONBOARDING',
+    ])
+    expect(below.match(/type="radio"/g)).toHaveLength(1)
     expect(below).toContain('불합격')
     expect(html.match(/>지금</g)).toHaveLength(1)
-    expect(html).toMatch(/checked="" value="OFFER"\/><span[^>]*>오퍼레터<\/span><span[^>]*>지금</)
+    expect(html).toMatch(/checked="" value="ONBOARDING"\/><span[^>]*>입사 프로세스<\/span><span[^>]*>지금</)
     expect(html).toMatch(/<button type="submit" disabled="">옮기기<\/button>/)
   })
 
@@ -126,7 +132,7 @@ describe('ApplicantDetail', () => {
     const staged = (stage: Applicant['stage']) => render({ ...applicant, stage })
 
     expect(staged('INTERVIEW_DONE')).toContain('1차')
-    expect(staged('EVALUATION')).not.toContain('1차')
+    expect(staged('ONBOARDING')).not.toContain('1차')
   })
 
   it('값이 비어 있으면 "없음"으로, 글은 일반 텍스트로 보여준다', () => {

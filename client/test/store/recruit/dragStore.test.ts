@@ -37,14 +37,14 @@ describe('dragStore', () => {
     expect(store.getState().from).toBe('DOCUMENT')
   })
 
-  it('다른 단계에 놓으면 옮기고 끌기를 끝낸다', () => {
+  it('불합격 같은 다른 단계에 놓으면 옮기고 끌기를 끝낸다', () => {
     const { store, data } = started()
 
-    expect(store.getState().enter('ON_HOLD', data)).toBe(true)
-    expect(store.getState().over).toBe('ON_HOLD')
-    expect(store.getState().drop('ON_HOLD', data)).toBe(true)
+    expect(store.getState().enter('REJECTED', data)).toBe(true)
+    expect(store.getState().over).toBe('REJECTED')
+    expect(store.getState().drop('REJECTED', data)).toBe(true)
 
-    expect(move).toHaveBeenCalledExactlyOnceWith(7, 'ON_HOLD')
+    expect(move).toHaveBeenCalledExactlyOnceWith(7, 'REJECTED')
     expect(store.getState()).toMatchObject({ from: null, over: null })
   })
 
@@ -58,23 +58,23 @@ describe('dragStore', () => {
 
   it('다른 창에서 끌어온 글이나 파일, 끝난 뒤의 끌기는 무시한다', () => {
     const fresh = createDragStore(move)
-    expect(fresh.getState().drop('OFFER', transfer(CARD_TYPE))).toBe(false)
+    expect(fresh.getState().drop('ONBOARDING', transfer(CARD_TYPE))).toBe(false)
 
     const { store, data } = started()
-    expect(store.getState().enter('OFFER', transfer('text/plain', 'Files'))).toBe(false)
+    expect(store.getState().enter('ONBOARDING', transfer('text/plain', 'Files'))).toBe(false)
     store.getState().end()
-    expect(store.getState().drop('OFFER', data)).toBe(false)
+    expect(store.getState().drop('ONBOARDING', data)).toBe(false)
 
     expect(move).not.toHaveBeenCalled()
   })
 
   it('올라간 자리를 벗어나면 표시를 지운다', () => {
     const { store, data } = started()
-    store.getState().enter('OFFER', data)
+    store.getState().enter('ONBOARDING', data)
 
-    store.getState().leave('HIRED')
-    expect(store.getState().over).toBe('OFFER')
-    store.getState().leave('OFFER')
+    store.getState().leave('INTERVIEW_DONE')
+    expect(store.getState().over).toBe('ONBOARDING')
+    store.getState().leave('ONBOARDING')
 
     expect(store.getState().over).toBeNull()
   })

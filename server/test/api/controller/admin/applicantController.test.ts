@@ -364,12 +364,20 @@ describe('PUT /admin/applicants/stage', () => {
         expect(response.data).toMatchObject({ stage: 'INTERVIEW_REQUEST', days_in_stage: 0, updated_at: at })
     })
 
-    it('보류와 불합격은 서로 다른 값으로 저장한다', () => {
-        move({ stage: 'ON_HOLD' })
-        expect(sheets().applicants[1].현재_단계).toBe('보류')
-
-        move({ stage: 'REJECTED', updated_at: sheets().applicants[1].수정시각 })
+    it('불합격과 입사 프로세스는 두 탭에 새 값으로 저장한다', () => {
+        move({ stage: 'REJECTED' })
         expect(sheets().applicants[1].현재_단계).toBe('불합격')
+
+        move({ stage: 'ONBOARDING', updated_at: sheets().applicants[1].수정시각 })
+        expect(sheets().applicants[1].현재_단계).toBe('입사프로세스')
+        expect(sheets().histories.map((history) => history.단계)).toEqual(['불합격', '입사프로세스'])
+    })
+
+    it.each(['EVALUATION', 'OFFER', 'HIRED', 'ON_HOLD'])('없앤 코드 %s는 400이고 두 탭 모두 그대로다', (stage) => {
+        const before = sheets()
+
+        expect(move({ stage })).toMatchObject({ status: 400 })
+        expect(sheets()).toEqual(before)
     })
 
     it('같은 단계면 아무것도 쓰지 않고 로그 없이 지금 지원자를 돌려준다', () => {
@@ -417,10 +425,10 @@ describe('PUT /admin/applicants/stage', () => {
     })
 
     it('잠금을 기다리는 동안 다른 사람이 옮기면 400이다', () => {
-        beforeNextLock(container.cradle.lock, () => { move({ stage: 'OFFER' }) })
+        beforeNextLock(container.cradle.lock, () => { move({ stage: 'ONBOARDING' }) })
 
         expect(move().status).toBe(400)
-        expect(sheets().applicants[1].현재_단계).toBe('오퍼레터')
+        expect(sheets().applicants[1].현재_단계).toBe('입사프로세스')
         expect(sheets().histories).toHaveLength(1)
     })
 
@@ -586,7 +594,7 @@ describe('PUT /admin/applicants, PUT /admin/applicants/memo', () => {
         container.cradle.applicantSheet.updateRow(3, { 메모_수정시각: memoAt })
 
         const updated = update({ name: '새이름' })
-        const moved = put('/admin/applicants/stage', { applicant_id: 1, updated_at: updatedAt(updated), stage: 'OFFER' })
+        const moved = put('/admin/applicants/stage', { applicant_id: 1, updated_at: updatedAt(updated), stage: 'ONBOARDING' })
 
         expect(updated.data).toHaveProperty('memo_updated_at', memoAt)
         expect(moved.data).toHaveProperty('memo_updated_at', memoAt)

@@ -12,18 +12,44 @@ describe('ApplicantMapper', () => {
         ['서류접수', 'DOCUMENT'],
         ['면접요청', 'INTERVIEW_REQUEST'],
         ['면접완료', 'INTERVIEW_DONE'],
-        ['평가', 'EVALUATION'],
-        ['오퍼레터', 'OFFER'],
-        ['입사확정', 'HIRED'],
-        ['보류', 'ON_HOLD'],
+        ['입사프로세스', 'ONBOARDING'],
         ['불합격', 'REJECTED'],
+        ['평가', 'INTERVIEW_DONE'],
+        ['오퍼레터', 'ONBOARDING'],
+        ['입사확정', 'ONBOARDING'],
     ])('%s는 %s이고, 자모가 나뉘어(NFD) 있어도 같다', (text, stage) => {
         for (const value of [text, text.normalize('NFD')]) {
             expect(mapper.toEntity(toRecord({ applicant_id: '1', stage: value })).stage).toBe(stage)
         }
     })
 
-    it('모르는 단계는 null이다', () => {
+    it.each([
+        ['서류 접수', 'DOCUMENT'],
+        [' 면접  요청 ', 'INTERVIEW_REQUEST'],
+        ['면접 완료', 'INTERVIEW_DONE'],
+        ['입사 프로세스', 'ONBOARDING'],
+        ['입사 확정', 'ONBOARDING'],
+    ])('"%s"는 공백을 무시해 %s이고, 자모가 나뉘어 있어도 같다', (text, stage) => {
+        for (const value of [text, text.normalize('NFD')]) {
+            expect(mapper.toEntity(toRecord({ applicant_id: '1', stage: value })).stage).toBe(stage)
+        }
+    })
+
+    it.each([
+        ['REJECTED', '불합격'],
+        ['DOCUMENT', '서류접수'],
+        ['INTERVIEW_REQUEST', '면접요청'],
+        ['INTERVIEW_DONE', '면접완료'],
+        ['ONBOARDING', '입사프로세스'],
+    ] as const)('%s는 %s로 쓴다', (stage, text) => {
+        const applicant = mapper.toEntity(toRecord({ applicant_id: '1' }))
+        applicant.stage = stage
+
+        expect(mapper.toRecord(applicant)[APPLICANT_COLUMNS.stage]).toBe(text)
+    })
+
+    it('모르는 단계와 보류는 null이다', () => {
+        expect(mapper.toEntity(toRecord({ applicant_id: '1', stage: '보류' })).stage).toBeNull()
         expect(mapper.toEntity(toRecord({ applicant_id: '1', stage: '서류' })).stage).toBeNull()
         expect(mapper.toEntity(toRecord({ applicant_id: '1' })).stage).toBeNull()
     })
@@ -33,7 +59,7 @@ describe('ApplicantMapper', () => {
     })
 
     it('엔티티로 바꿨다가 되돌리면 같은 행이다', () => {
-        const record = toRecord({ applicant_id: '3', name: '지원자', stage: '평가', interview_round: '2', desired_salary: '1000' })
+        const record = toRecord({ applicant_id: '3', name: '지원자', stage: '면접완료', interview_round: '2', desired_salary: '1000' })
 
         expect(mapper.toRecord(mapper.toEntity(record))).toEqual(record)
     })

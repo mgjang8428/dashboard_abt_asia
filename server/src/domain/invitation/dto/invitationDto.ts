@@ -1,12 +1,20 @@
+import type { UserResult } from '../../account/dto/accountDto.ts'
 import type { EmployeeResult, SheetPlaceResult } from '../../employee/dto/employeeDto.ts'
 import type { ViewScope } from '../entity/viewScope.ts'
 
 export type { ViewScope }
 
+/** 안내를 보고 확인한 일. */
+export type InviteConfirm = 'REGISTER' | 'ACTIVATE' | 'ACTIVATE_ONLY'
+
 export interface CreateInvitationCommand {
     posting_id: string
-    /** 초대받을 직원 번호. */
-    participant_id: number
+    /** 초대받을 사람의 메일. 정리하기 전의 값이다. */
+    email: string
+    /** 처음 요청에는 없다. */
+    confirm?: InviteConfirm
+    /** ACTIVATE, ACTIVATE_ONLY일 때 안내에서 받은 계정 번호. */
+    account_id?: number
     /** 요청한 관리자의 계정 번호. */
     requester_id: number
 }
@@ -36,31 +44,59 @@ export interface FindViewScopeQuery {
 /** 공고에 초대된 사람. */
 export interface InterviewerResult {
     invitation_id: number
+    /** 성명을 모르면 빈 문자열. */
     name: string
-    team: string
-    part: string
+    /** 유효한 계정이 없으면 빈 문자열. */
+    email: string
 }
 
-/** 공고의 면접관. 두 목록은 같은 사람을 같은 순서로 담는다. */
+/** 보드 하나에 필요한 초대 정보. 볼 수 없는 공고에는 범위만 있다. */
+export type BoardInvitationResult =
+    | { view_scope: 'NONE' }
+    | {
+        view_scope: Exclude<ViewScope, 'NONE'>
+        interviewer_count: number
+        /** 초대된 사람의 이름과 메일. 전부 볼 수 있는 공고에만 담는다. */
+        invitations?: InterviewerResult[]
+    }
+
+/** 공고의 초대 목록. */
 export interface InterviewersResult {
-    interviewers: string[]
     invitations: InterviewerResult[]
 }
 
-/** 초대할 수 있는 사람. */
+/** 초대할 때 추천할 사람. */
 export interface CandidateResult {
-    employee_id: number
+    /** 성명을 모르면 빈 문자열. */
     name: string
-    team: string
-    part: string
+    email: string
 }
 
 export interface CandidatesResult {
-    /** 가나다순. */
     candidates: CandidateResult[]
-    /** 최근에 초대한 사람의 직원 번호. 모두 candidates에 있다. */
-    recent_ids: number[]
 }
+
+/** 초대했거나, 활성으로만 바꿨거나, 이미 초대돼 있었다. */
+export interface InvitedResult extends InterviewersResult {
+    result: 'INVITED' | 'ACTIVATED' | 'ALREADY_INVITED'
+}
+
+/** 처음 보는 메일이라 확인이 필요하다. 아무것도 쓰지 않았다. */
+export interface NotRegisteredResult {
+    result: 'NOT_REGISTERED'
+    is_company_email: boolean
+}
+
+/** 차단된 사람이라 확인이 필요하다. 아무것도 쓰지 않았다. */
+export interface BlockedResult {
+    /** BLOCKED_INVITED는 이미 초대된 사람이다. */
+    result: 'BLOCKED' | 'BLOCKED_INVITED'
+    account_id: number
+    name: string
+    email: string
+}
+
+export type InviteResult = InvitedResult | NotRegisteredResult | BlockedResult
 
 /** 취소 결과. */
 export interface CanceledInvitationResult {
@@ -78,14 +114,14 @@ export interface InvitationResetSnapshotResult {
     invalid_places: SheetPlaceResult[]
 }
 
-export function toInterviewerResult(invitationId: number, { name, team, part }: EmployeeResult): InterviewerResult {
-    return { invitation_id: invitationId, name, team, part }
+export function toCandidatesResult(users: UserResult[]): CandidatesResult {
+    return { candidates: users.map(({ account, employee }) => ({ name: employee.name, email: account.email })) }
+}
+
+export function toInterviewerResult(invitationId: number, { name }: EmployeeResult, email: string): InterviewerResult {
+    return { invitation_id: invitationId, name, email }
 }
 
 export function toInterviewersResult(invitations: InterviewerResult[]): InterviewersResult {
-    return { interviewers: invitations.map(({ name }) => name), invitations }
-}
-
-export function toCandidateResult({ employee_id, name, team, part }: EmployeeResult): CandidateResult {
-    return { employee_id, name, team, part }
+    return { invitations }
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ForbiddenError } from '../../../../src/common/errors.ts'
 import type { ApplicantStage } from '../../../../src/domain/applicant/entity/applicant.ts'
-import { createAccount, createTestContainer, insertApplicant, insertInvitation, insertPosting, takeLogs } from '../../../support/fakes.ts'
+import { createAccount, createTestContainer, insertApplicant, insertPosting, takeLogs } from '../../../support/fakes.ts'
 
 /** 관리자와 공고 하나, 서류접수 지원자 한 명을 둔다. */
 function setUp(values: Parameters<typeof insertApplicant>[1] = {}) {
@@ -24,36 +23,27 @@ function setUp(values: Parameters<typeof insertApplicant>[1] = {}) {
     return { cradle, applicant, histories, move, insertHistory }
 }
 
-describe('applicantService.findBoard', () => {
-    // 메뉴 필터를 거치지 않고 service를 직접 불러, service도 막는지 확인한다
-    it.each([4, 99])('모르는 권한 %i은 초대가 있어도, 공고가 없어도 ForbiddenError다', (roleId) => {
-        const { cradle } = setUp()
-        insertInvitation(cradle, 'P-1', 7)
-        insertInvitation(cradle, 'P-없음', 7)
-        const find = (posting_id: string) =>
-            () => cradle.applicantService.findBoard({ posting_id, is_admin: false, role_id: roleId, employee_id: 7 })
-
-        expect(find('P-1')).toThrow(ForbiddenError)
-        expect(find('P-없음')).toThrow(ForbiddenError)
-    })
-})
-
 describe('applicantService.move', () => {
-    it('면접요청 → 면접완료 → 평가 → 면접요청이면 2차이고, 평가에 있는 동안 시트의 차수는 비어 있다', () => {
+    it('면접요청 → 면접완료 → 입사 프로세스는 차수를 비우고, 면접완료에서 면접요청이면 2차다. 입사 프로세스에 있는 동안 시트의 차수는 비어 있다', () => {
         const { applicant, histories, move } = setUp()
 
         move('INTERVIEW_REQUEST')
         move('INTERVIEW_DONE')
-        move('EVALUATION')
+        expect(move('INTERVIEW_REQUEST').interview_round).toBe(2)
+        move('INTERVIEW_DONE')
+        move('ONBOARDING')
 
         expect(applicant().면접_차수).toBe('')
-        expect(move('INTERVIEW_REQUEST').interview_round).toBe(2)
-        expect(applicant().면접_차수).toBe('2')
-        expect(histories().map((history) => [history.단계, history.면접_차수]))
-            .toEqual([['면접요청', '1'], ['면접완료', '1'], ['평가', ''], ['면접요청', '2']])
+        move('INTERVIEW_DONE')
+        expect(move('INTERVIEW_REQUEST').interview_round).toBe(3)
+        expect(applicant().면접_차수).toBe('3')
+        expect(histories().map((history) => [history.단계, history.면접_차수])).toEqual([
+            ['면접요청', '1'], ['면접완료', '1'], ['면접요청', '2'], ['면접완료', '2'],
+            ['입사프로세스', ''], ['면접완료', '2'], ['면접요청', '3'],
+        ])
     })
 
-    it('지금 차수가 비어 있으면 차수가 있는 가장 최근 이력을 쓰고, 삭제된 이력과 다른 지원자의 이력은 뺀다', () => {
+    it('시트의 값이 평가이고 차수가 비어 있으면 차수가 있는 가장 최근 이력의 차수 + 1이고, 삭제된 이력과 다른 지원자의 이력은 뺀다', () => {
         const { move, insertHistory } = setUp({ stage: '평가' })
         insertHistory('1', '1', '2026-12-01T00:00:00+09:00')
         insertHistory('2', '3', '2026-12-10T00:00:00+09:00')
@@ -63,6 +53,16 @@ describe('applicantService.move', () => {
 
         expect(move('INTERVIEW_REQUEST').interview_round).toBe(4)
     })
+
+    it.each(['입사프로세스', '입사 프로세스', '오퍼레터', '입사확정'])(
+        '시트의 값이 "%s"인 지원자를 ONBOARDING으로 옮기면 아무것도 바뀌지 않는다', (stage) => {
+            const { applicant, histories, move } = setUp({ stage })
+            const before = applicant()
+
+            expect(move('ONBOARDING').stage).toBe('ONBOARDING')
+            expect(applicant()).toEqual(before)
+            expect(histories()).toEqual([])
+        })
 
     it('옮긴 시각이 같은 이력은 번호가 큰 것이 최근이다', () => {
         const { move, insertHistory } = setUp({ stage: '보류' })
@@ -91,7 +91,7 @@ describe('applicantService.move', () => {
         const before = applicant()
         vi.spyOn(cradle.stageHistorySheet, 'insert').mockImplementation(() => { throw new Error('실패') })
 
-        expect(() => move('OFFER')).toThrow('실패')
+        expect(() => move('ONBOARDING')).toThrow('실패')
         expect(applicant()).toEqual(before)
     })
 
@@ -103,7 +103,7 @@ describe('applicantService.move', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {})
         takeLogs(cradle)
 
-        expect(() => move('OFFER')).toThrow()
+        expect(() => move('ONBOARDING')).toThrow()
 
         expect(takeLogs(cradle)).toEqual([
             ['ERROR', '지원자 1번: 단계 이동에 실패했고 이력을 되돌리지 못했습니다. 시트에서 삭제시각을 적어 주세요'],

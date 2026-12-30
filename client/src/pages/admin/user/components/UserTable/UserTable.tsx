@@ -1,10 +1,11 @@
 import type { AccountStatus, Role, User, UserType } from '../../../../../model/admin/userApi.ts'
+import type { UserRow } from '../../hooks/useUserManage.ts'
 import StatusBadge from './components/StatusBadge.tsx'
 import SyncWarning from './components/SyncWarning.tsx'
 
 interface Props {
   type: UserType
-  users: User[]
+  users: UserRow[]
   roles: Role[]
   savingIds: number[]
   /** 보여줄 사용자가 없을 때의 안내. */
@@ -70,7 +71,7 @@ function UserTable({
               return (
                 <tr key={user.account_id}>
                   <td className="font-medium text-gray-900">
-                    {user.name}
+                    {user.displayName}
                     {isEmployee && user.sync_warning && <SyncWarning reason={user.sync_warning} />}
                     {user.is_me && (
                       <span className="ml-1.5 rounded-xs bg-gray-100 px-1.5 py-0.5 text-xs font-semibold text-gray-700">
@@ -85,7 +86,7 @@ function UserTable({
                   <td>{user.email}</td>
                   <td>
                     <select
-                      aria-label={`${user.name} 권한`}
+                      aria-label={`${user.displayName} 권한`}
                       value={user.role_id}
                       disabled={locked}
                       onChange={(event) => onChangeRole(user, Number(event.target.value))}

@@ -1,5 +1,6 @@
 import { getPostingBody, getPostings, type PostingListItem } from '../../model/recruit/postingApi.ts'
-import { emptyBoard } from './boardActions.ts'
+import { emptyBoards, emptyView } from './boardActions.ts'
+import type { BoardSync } from './boardSync.ts'
 import { reason } from './errorReason.ts'
 import type { RecruitState, Requests } from './recruitStore.ts'
 
@@ -10,14 +11,12 @@ export interface PostingSlice {
   postings: PostingListItem[]
   /** 펼친 공고. 화면을 떠나도 남기고, 로그아웃하면 지운다. */
   expandedId: string | null
-  /** 직접 모두 접었는지. 화면을 떠나도 남기고, 로그아웃하면 지운다. */
-  collapsedAll: boolean
   /** 지원자를 볼 수 있는 공고에서 공고 내용을 열었는지. 볼 수 없는 공고는 펼치면 바로 보인다. */
   bodyOpen: boolean
   bodyState: 'idle' | 'loading' | 'error' | 'ready'
   bodyError: string | null
   bodyHtml: string | null
-  /** 화면을 열 때 공고 목록과 펼친 공고의 내용을 불러온다. 새로고침에도 쓴다. */
+  /** 화면을 열 때 공고 목록, 모든 보드, 펼친 공고의 내용을 불러온다. 새로고침에도 쓴다. */
   open: () => Promise<void>
   /** 펼친 공고의 본문을 불러온다. 보여주지 않을 때는 부르지 않는다. */
   loadBody: () => Promise<void>
@@ -36,29 +35,29 @@ export function createPostingActions(
   set: (partial: Partial<RecruitState>) => void,
   get: () => RecruitState,
   requests: Requests,
+  sync: BoardSync,
 ): PostingActions {
   return {
     async open() {
       const request = ++requests.list
-      requests.board++
       requests.body++
-      set({ listState: 'loading', listError: null, postings: [], ...emptyBoard, ...emptyBody })
+      set({ listState: 'loading', listError: null, postings: [], ...emptyBoards, ...emptyBody })
+      // 목록과 동시에 요청한다. 목록이 먼저 보이게 기다리지 않는다
+      const receiveBoards = sync.requestAll()
       try {
         const postings = await getPostings()
         if (request !== requests.list) return
-        const { expandedId, collapsedAll } = get()
-        const first = postings.find((posting) => posting.can_view_applicants)
-        // 처음에는 볼 수 있는 맨 위 공고를 펼치고, 없으면 모두 접어 둔다
-        const opened = collapsedAll ? undefined : (postings.find((posting) => posting.posting_id === expandedId) ?? first)
-        const openedId = opened?.posting_id ?? null
-        set({ listState: 'ready', postings, expandedId: openedId, ...(openedId !== expandedId && { bodyOpen: false }) })
+        // 처음에는 모두 접어 둔다. 펼쳐 둔 공고가 목록에서 사라졌으면 접는다
+        const kept = postings.some((posting) => posting.posting_id === get().expandedId)
+        set({ listState: 'ready', postings, ...(!kept && { expandedId: null, bodyOpen: false }) })
       } catch (error) {
         if (request !== requests.list) return
         console.error(error)
+        sync.cancel()
         set({ listState: 'error', listError: reason(error, '공고를 불러오지 못했습니다') })
         return
       }
-      await Promise.all([get().loadBoard(), get().loadBody()])
+      await Promise.all([receiveBoards(), get().loadBody()])
     },
 
     async loadBody() {
@@ -86,7 +85,7 @@ export function createPostingActions(
 
     async togglePosting(postingId) {
       const collapse = postingId === get().expandedId
-      set({ expandedId: collapse ? null : postingId, collapsedAll: collapse, bodyOpen: false })
+      set({ expandedId: collapse ? null : postingId, bodyOpen: false, ...emptyView })
       await Promise.all([get().loadBoard(), get().loadBody()])
     },
   }

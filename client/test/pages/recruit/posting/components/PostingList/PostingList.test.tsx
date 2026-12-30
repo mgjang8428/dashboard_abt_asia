@@ -10,7 +10,7 @@ const posting: PostingListItem = {
   status: '진행',
   link: 'https://example.com/a',
   can_view_applicants: true,
-  stage_counts: { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, EVALUATION: 1, OFFER: 2, HIRED: 1 },
+  stage_counts: { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, ONBOARDING: 1 },
   overdue_count: 2,
 }
 const hidden: PostingListItem = { posting_id: 'B', title: '공고 B', status: '마감', link: null, can_view_applicants: false }
@@ -25,7 +25,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, '')
 
 describe('PostingList', () => {
   it('줄에 단계별 인원 수와 주황 개수를 보여준다', () => {
-    expect(text(render([posting]))).toContain('서류 2면접요청 0면접완료 1평가 1오퍼 2입사 1오래 멈춤 2')
+    expect(text(render([posting]))).toContain('서류 2면접요청 0면접완료 1입사 1오래 멈춤 2')
   })
 
   it('인원 수가 없는 공고에는 문구가 없고, 주황이 0이면 "오래 멈춤"이 없다', () => {

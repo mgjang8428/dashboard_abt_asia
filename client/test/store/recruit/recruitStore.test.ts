@@ -9,8 +9,9 @@ import {
   updateMemo,
   type NewApplicant,
 } from '../../../src/model/recruit/applicantApi.ts'
-import { cancelInvitation, createInvitation, type InterviewerList } from '../../../src/model/recruit/invitationApi.ts'
-import { getBoard, getPostingBody, getPostings, type Applicant, type Board, type PostingListItem } from '../../../src/model/recruit/postingApi.ts'
+import { cancelInvitation, createInvitation, type InvitationList, type InviteResult } from '../../../src/model/recruit/invitationApi.ts'
+import { getBoard, getBoards, getPostingBody, getPostings, type Applicant, type Board, type PostingListItem } from '../../../src/model/recruit/postingApi.ts'
+import { selectBoard, selectBoardFailure, selectBoardState } from '../../../src/store/recruit/boardActions.ts'
 import { useRecruitStore } from '../../../src/store/recruit/recruitStore.ts'
 
 vi.mock('../../../src/model/recruit/postingApi.ts')
@@ -27,7 +28,7 @@ const posting = (posting_id: string, can_view_applicants = true): PostingListIte
 
 const board = (posting_id: string): Board => ({
   posting: posting(posting_id),
-  interviewers: [],
+  interviewer_count: 0,
   applicants: [],
 })
 
@@ -43,6 +44,9 @@ function deferred<T>() {
 }
 
 const state = () => useRecruitStore.getState()
+const shown = () => selectBoard(state())
+const boardState = () => selectBoardState(state())
+const boardError = () => selectBoardFailure(state())?.message
 
 describe('recruitStore', () => {
   beforeEach(() => {
@@ -51,7 +55,11 @@ describe('recruitStore', () => {
     vi.mocked(getPostings).mockResolvedValue([posting('A'), posting('B'), posting('C', false)])
     vi.mocked(getBoard).mockImplementation(async (postingId) => board(postingId))
     vi.mocked(getPostingBody).mockImplementation(async (postingId) => `<p>${postingId}</p>`)
+    // 한꺼번에 받은 것이 없으면 펼친 공고만 따로 받는다
+    vi.mocked(getBoards).mockResolvedValue([])
     state().reset()
+    // 대부분의 테스트는 A를 펼쳐 둔 채 연다
+    useRecruitStore.setState({ expandedId: 'A' })
   })
 
   afterEach(() => {
@@ -63,21 +71,13 @@ describe('recruitStore', () => {
     expect(getBoard).not.toHaveBeenCalled()
   })
 
-  it('처음 열면 받은 순서에서 볼 수 있는 첫 공고를 펼친다', async () => {
-    vi.mocked(getPostings).mockResolvedValue([posting('C', false), posting('B'), posting('A')])
+  it('처음 열면 볼 수 있는 공고가 있어도 모두 접어 둔다', async () => {
+    state().reset()
 
     await state().open()
 
-    expect(getBoard).toHaveBeenCalledExactlyOnceWith('B')
-    expect(state()).toMatchObject({ listState: 'ready', boardState: 'ready', expandedId: 'B', board: board('B') })
-  })
-
-  it('볼 수 있는 공고가 없으면 처음에는 모두 접어 둔다', async () => {
-    vi.mocked(getPostings).mockResolvedValue([posting('C', false)])
-
-    await state().open()
-
-    expect(state()).toMatchObject({ listState: 'ready', expandedId: null, boardState: 'idle' })
+    expect(state()).toMatchObject({ listState: 'ready', expandedId: null })
+    expect(boardState()).toBe('idle')
     expect(getBoard).not.toHaveBeenCalled()
   })
 
@@ -87,7 +87,9 @@ describe('recruitStore', () => {
     await state().togglePosting('C')
 
     expect(getBoard).toHaveBeenCalledTimes(1)
-    expect(state()).toMatchObject({ expandedId: 'C', boardState: 'idle', board: null })
+    expect(state().expandedId).toBe('C')
+    expect(boardState()).toBe('idle')
+    expect(shown()).toBeNull()
   })
 
   it('볼 수 없는 공고를 펼치면 보드 없이 본문을 바로 불러오고, 다시 누르면 지운다', async () => {
@@ -119,7 +121,8 @@ describe('recruitStore', () => {
     expect(getPostingBody).not.toHaveBeenCalled()
 
     await state().toggleBody()
-    expect(state()).toMatchObject({ bodyOpen: true, bodyState: 'ready', bodyHtml: '<p>A</p>', boardState: 'ready' })
+    expect(state()).toMatchObject({ bodyOpen: true, bodyState: 'ready', bodyHtml: '<p>A</p>' })
+    expect(boardState()).toBe('ready')
 
     await state().toggleBody()
     expect(state()).toMatchObject({ bodyOpen: false, bodyState: 'idle', bodyHtml: null })
@@ -175,7 +178,7 @@ describe('recruitStore', () => {
   })
 
   describe('지원자 옮기기', () => {
-    const counts = { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 }
+    const counts = { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 }
     const person = (applicant_id: number, fields: Partial<Applicant> = {}): Applicant => ({
       applicant_id,
       name: `지원자${applicant_id}`,
@@ -198,7 +201,7 @@ describe('recruitStore', () => {
       stage_counts: { ...counts, DOCUMENT, INTERVIEW_REQUEST },
       overdue_count,
     })
-    const stages = () => state().board?.applicants.map(({ applicant_id, stage }) => `${applicant_id}:${stage}`)
+    const stages = () => shown()?.applicants.map(({ applicant_id, stage }) => `${applicant_id}:${stage}`)
 
     beforeEach(() => {
       vi.mocked(getPostings).mockImplementation(async () =>
@@ -224,7 +227,7 @@ describe('recruitStore', () => {
       await moving
 
       expect(state().pendingMoves).toEqual({})
-      expect(state().board?.applicants).toContainEqual(saved(1, 'INTERVIEW_REQUEST'))
+      expect(shown()?.applicants).toContainEqual(saved(1, 'INTERVIEW_REQUEST'))
       expect(row()).toMatchObject(rowOf(1, 1, 1))
     })
 
@@ -235,7 +238,7 @@ describe('recruitStore', () => {
       await state().moveApplicant(1, 'INTERVIEW_REQUEST')
 
       expect(state()).toMatchObject({ pendingMoves: {}, moveError: '지원자1: 다른 사람이 먼저 바꿨습니다' })
-      expect(state().board?.applicants).toEqual(people())
+      expect(shown()?.applicants).toEqual(people())
       expect(row()).toMatchObject(rowOf(2, 0, 2))
     })
 
@@ -244,18 +247,19 @@ describe('recruitStore', () => {
       vi.mocked(moveStage).mockReturnValue(deferred<Applicant>().promise)
 
       await state().moveApplicant(1, 'DOCUMENT')
-      void state().moveApplicant(1, 'OFFER')
-      await state().moveApplicant(1, 'HIRED')
+      void state().moveApplicant(1, 'ONBOARDING')
+      await state().moveApplicant(1, 'INTERVIEW_DONE')
 
       expect(moveStage).toHaveBeenCalledTimes(1)
     })
 
-    it('보류로 옮기면 6칸의 수에서만 빠진다', async () => {
+    it('불합격으로 옮기면 REJECTED로 저장하고 공고 줄의 수에서만 빠진다', async () => {
       await state().open()
-      vi.mocked(moveStage).mockResolvedValueOnce(saved(1, 'ON_HOLD'))
+      vi.mocked(moveStage).mockResolvedValueOnce(saved(1, 'REJECTED'))
 
-      await state().moveApplicant(1, 'ON_HOLD')
+      await state().moveApplicant(1, 'REJECTED')
 
+      expect(moveStage).toHaveBeenCalledExactlyOnceWith({ applicant_id: 1, updated_at: 'u1', stage: 'REJECTED' })
       expect(row()).toMatchObject(rowOf(1, 0, 1))
     })
 
@@ -298,7 +302,7 @@ describe('recruitStore', () => {
       await moving
 
       expect(state()).toMatchObject({ expandedId: 'B', moveError: null, pendingMoves: {} })
-      expect(state().board?.applicants).toEqual([])
+      expect(shown()?.applicants).toEqual([])
       expect(row()).toMatchObject(result === '성공' ? rowOf(1, 1, 1) : rowOf(2, 0, 2))
     })
 
@@ -346,12 +350,12 @@ describe('recruitStore', () => {
       slow.resolve(saved(1, 'INTERVIEW_REQUEST'))
       await moving
 
-      expect(state()).toMatchObject({ pendingMoves: {}, board: null, postings: [] })
+      expect(state()).toMatchObject({ pendingMoves: {}, boards: {}, postings: [] })
     })
   })
 
   describe('지원자 등록', () => {
-    const counts = { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 }
+    const counts = { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 }
     const input = { posting_id: 'A', name: '지원자A' } as NewApplicant
     const added: Applicant = {
       applicant_id: 7,
@@ -380,7 +384,7 @@ describe('recruitStore', () => {
       await state().addApplicant(input)
 
       expect(createApplicant).toHaveBeenCalledExactlyOnceWith(input)
-      expect(state().board?.applicants).toEqual([added])
+      expect(shown()?.applicants).toEqual([added])
       expect(documentCounts()).toEqual([1, 0])
       expect(state().postings[0].overdue_count).toBe(0)
     })
@@ -391,7 +395,7 @@ describe('recruitStore', () => {
 
       await expect(state().addApplicant(input)).rejects.toThrow('거부')
 
-      expect(state().board?.applicants).toEqual([])
+      expect(shown()?.applicants).toEqual([])
       expect(documentCounts()).toEqual([0, 0])
     })
 
@@ -405,20 +409,17 @@ describe('recruitStore', () => {
       slow.resolve(added)
       await saving
 
-      expect(state().board).toEqual(board('B'))
+      expect(shown()).toEqual(board('B'))
       expect(documentCounts()).toEqual([1, 0])
     })
 
-    it.each([
-      ['새로고침한', () => state().open()],
-      ['화면을 떠난', async () => state().leave()],
-    ])('%s 뒤 늦게 온 결과는 담지 않는다', async (_name, change) => {
+    it('화면을 떠난 뒤 늦게 온 결과는 담지 않는다', async () => {
       await state().open()
       const slow = deferred<Applicant>()
       vi.mocked(createApplicant).mockReturnValueOnce(slow.promise)
 
       const saving = state().addApplicant(input)
-      await change()
+      state().leave()
       const before = state()
       slow.resolve(added)
       await saving
@@ -435,10 +436,11 @@ describe('recruitStore', () => {
 
     state().toggleApplicant(1)
     const loading = state().togglePosting('B')
-    expect(state()).toMatchObject({ expandedId: 'B', selectedId: null, board: null, boardState: 'loading' })
+    expect(state()).toMatchObject({ expandedId: 'B', selectedId: null })
+    expect(boardState()).toBe('loading')
     await loading
 
-    expect(state().board).toEqual(board('B'))
+    expect(shown()).toEqual(board('B'))
   })
 
   it('펼친 공고를 다시 누르면 접고 선택과 보드를 지운다', async () => {
@@ -447,13 +449,8 @@ describe('recruitStore', () => {
 
     await state().togglePosting('A')
 
-    expect(state()).toMatchObject({
-      expandedId: null,
-      collapsedAll: true,
-      selectedId: null,
-      board: null,
-      boardState: 'idle',
-    })
+    expect(state()).toMatchObject({ expandedId: null, selectedId: null })
+    expect(boardState()).toBe('idle')
     expect(getBoard).toHaveBeenCalledTimes(1)
   })
 
@@ -462,23 +459,24 @@ describe('recruitStore', () => {
     ['다른 공고를 펼친', 'B', '실패'],
     ['접은', 'A', '성공'],
     ['접은', 'A', '실패'],
-  ])('%s 뒤 늦게 온 이전 응답은 버린다 (%s, %s)', async (_name, next, result) => {
+  ])('%s 뒤 늦게 온 이전 응답은 화면의 보드와 선택을 바꾸지 않는다 (%s, %s)', async (_name, next, result) => {
     await state().open()
     const slow = deferred<Board>()
     vi.mocked(getBoard).mockReturnValueOnce(slow.promise)
 
     const first = state().loadBoard()
     await state().togglePosting(next)
-    const before = state()
+    const before = shown()
     if (result === '성공') slow.resolve(board('A'))
-    else slow.reject(new ApiError(403, 'CODE', '이전 거부'))
+    else slow.reject(new Error('연결 끊김'))
     await first
 
-    expect(state()).toBe(before)
+    expect(shown()).toBe(before)
+    expect(state().expandedId).toBe(next === 'A' ? null : next)
   })
 
   it('보드가 403이면 보던 지원자 정보와 그 줄의 인원 수를 지우고 서버의 안내를 남긴다', async () => {
-    const counts = { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 }
+    const counts = { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 }
     vi.mocked(getPostings).mockResolvedValue(
       ['A', 'B'].map((id) => ({ ...posting(id), stage_counts: counts, overdue_count: 1 })),
     )
@@ -488,12 +486,9 @@ describe('recruitStore', () => {
 
     await state().loadBoard()
 
-    expect(state()).toMatchObject({
-      boardState: 'forbidden',
-      boardError: '지원자를 볼 권한이 없습니다',
-      board: null,
-      selectedId: null,
-    })
+    expect(boardState()).toBe('forbidden')
+    expect(boardError()).toBe('지원자를 볼 권한이 없습니다')
+    expect(state()).toMatchObject({ boards: {}, selectedId: null })
     expect(state().postings[0]).not.toHaveProperty('stage_counts')
     expect(state().postings[0]).not.toHaveProperty('overdue_count')
     expect(state().postings[1]).toMatchObject({ stage_counts: counts, overdue_count: 1 })
@@ -503,11 +498,14 @@ describe('recruitStore', () => {
     vi.mocked(getBoard).mockRejectedValueOnce(new Error('연결 끊김'))
 
     await state().open()
-    expect(state()).toMatchObject({ boardState: 'error', boardError: '지원자를 불러오지 못했습니다' })
+    expect(boardState()).toBe('error')
+    expect(boardError()).toBe('지원자를 불러오지 못했습니다')
     expect(state().postings).toHaveLength(3)
 
     await state().loadBoard()
-    expect(state()).toMatchObject({ boardState: 'ready', boardError: null, board: board('A') })
+    expect(boardState()).toBe('ready')
+    expect(state().boardFailures).toEqual({})
+    expect(shown()).toEqual(board('A'))
   })
 
   it('공고 목록을 불러오지 못하면 이유를 남기고, 다시 시도할 수 있다', async () => {
@@ -518,7 +516,8 @@ describe('recruitStore', () => {
     expect(getBoard).not.toHaveBeenCalled()
 
     await state().open()
-    expect(state()).toMatchObject({ listState: 'ready', listError: null, boardState: 'ready' })
+    expect(state()).toMatchObject({ listState: 'ready', listError: null })
+    expect(boardState()).toBe('ready')
   })
 
   it.each([
@@ -536,7 +535,8 @@ describe('recruitStore', () => {
     expect(getPostings).toHaveBeenCalledTimes(2)
     expect(getBoard).toHaveBeenCalledTimes(3)
     expect(getBoard).toHaveBeenLastCalledWith('B')
-    expect(state()).toMatchObject({ expandedId: 'B', selectedId: null, board: board('B') })
+    expect(state()).toMatchObject({ expandedId: 'B', selectedId: null })
+    expect(shown()).toEqual(board('B'))
   })
 
   it.each([
@@ -549,7 +549,8 @@ describe('recruitStore', () => {
     leave()
     await state().open()
 
-    expect(state()).toMatchObject({ listState: 'ready', expandedId: null, boardState: 'idle' })
+    expect(state()).toMatchObject({ listState: 'ready', expandedId: null })
+    expect(boardState()).toBe('idle')
     expect(getBoard).toHaveBeenCalledTimes(1)
   })
 
@@ -559,7 +560,7 @@ describe('recruitStore', () => {
 
     state().leave()
 
-    expect(state()).toMatchObject({ expandedId: 'A', postings: [], board: null, selectedId: null })
+    expect(state()).toMatchObject({ expandedId: 'A', postings: [], boards: {}, selectedId: null })
   })
 
   it('화면을 떠난 뒤 늦게 온 응답은 담지 않는다', async () => {
@@ -579,10 +580,10 @@ describe('recruitStore', () => {
     state().leave()
     slowBoard.resolve(board('A'))
     await loading
-    expect(state().board).toBeNull()
+    expect(shown()).toBeNull()
   })
 
-  it('펼친 공고가 목록에서 사라졌으면 볼 수 있는 첫 공고를 펼친다', async () => {
+  it('펼친 공고가 목록에서 사라졌으면 모두 접는다', async () => {
     await state().open()
     await state().togglePosting('B')
     state().leave()
@@ -590,40 +591,33 @@ describe('recruitStore', () => {
 
     await state().open()
 
-    expect(state()).toMatchObject({ expandedId: 'D', board: board('D') })
+    expect(state()).toMatchObject({ listState: 'ready', expandedId: null, bodyOpen: false })
+    expect(shown()).toBeNull()
   })
 
   it.each(['loggedOut', 'checking'] as const)(
-    '로그인 상태가 %s가 되면 펼친 상태까지 지워, 다음에는 맨 위 공고를 펼친다',
+    '로그인 상태가 %s가 되면 펼친 상태까지 지워, 다음에는 모두 접혀 있다',
     async (status) => {
-      for (const toggled of ['B', 'A']) {
-        useAuthStore.setState({ status: 'loggedIn' })
-        await state().open()
-        // B를 펼친 상태와, 모두 접은 상태
-        await state().togglePosting(toggled)
+      useAuthStore.setState({ status: 'loggedIn' })
+      await state().open()
+      await state().togglePosting('B')
 
-        useAuthStore.setState({ status })
-        expect(state()).toMatchObject({
-          expandedId: null,
-          collapsedAll: false,
-          board: null,
-          selectedId: null,
-          postings: [],
-        })
+      useAuthStore.setState({ status })
+      expect(state()).toMatchObject({ expandedId: null, boards: {}, selectedId: null, postings: [] })
 
-        await state().open()
-        expect(state().expandedId).toBe('A')
-        state().reset()
-      }
+      await state().open()
+      expect(state().expandedId).toBeNull()
     },
   )
 
   describe('면접관 초대와 취소', () => {
-    const invitation = (invitation_id: number, name: string) => ({ invitation_id, name, team: '운영', part: '' })
-    const list = (...names: string[]): InterviewerList => ({
-      interviewers: names,
-      invitations: names.map((name, index) => invitation(index + 1, name)),
+    const invitation = (invitation_id: number, name: string) => ({
+      invitation_id,
+      name,
+      email: `user${invitation_id}@example.com`,
     })
+    const list = (...names: string[]) => ({ invitations: names.map((name, index) => invitation(index + 1, name)) })
+    const invited = (...names: string[]): InviteResult => ({ result: 'INVITED', ...list(...names) })
     const applicant: Applicant = {
       applicant_id: 1,
       name: '지원자A',
@@ -637,105 +631,124 @@ describe('recruitStore', () => {
     const adminBoard = (postingId: string, ...names: string[]): Board => ({
       ...board(postingId),
       ...list(...names),
+      interviewer_count: names.length,
       applicants: [applicant],
     })
     const failure = new ApiError(400, 'X', '초대할 수 없는 사람입니다')
+    const invite = () => state().inviteInterviewer('A', 'b@example.com')
 
     beforeEach(async () => {
       vi.mocked(getBoard).mockImplementation(async (postingId) => adminBoard(postingId, '면접관A'))
       await state().open()
     })
 
-    it('초대와 취소 뒤 보드를 다시 부르지 않고 이름을 바꾼다', async () => {
-      vi.mocked(createInvitation).mockResolvedValue(list('면접관A', '면접관B'))
+    it('초대와 취소 뒤 보드를 다시 부르지 않고 인원 수와 목록을 바꾼다', async () => {
+      vi.mocked(createInvitation).mockResolvedValue(invited('면접관A', '면접관B'))
       vi.mocked(cancelInvitation).mockResolvedValue(list())
       state().toggleApplicant(1)
 
-      await expect(state().inviteInterviewer('A', 12)).resolves.toBe(true)
-      expect(createInvitation).toHaveBeenCalledWith('A', 12)
-      expect(state().board).toMatchObject(list('면접관A', '면접관B'))
+      await expect(invite()).resolves.toMatchObject({ result: 'INVITED' })
+      expect(createInvitation).toHaveBeenCalledWith('A', 'b@example.com', undefined)
+      expect(shown()).toMatchObject({ ...list('면접관A', '면접관B'), interviewer_count: 2 })
 
-      await state().cancelInterviewer(1)
+      await expect(state().cancelInterviewer('A', 1)).resolves.toBe(true)
       expect(cancelInvitation).toHaveBeenCalledWith(1)
-      expect(state().board).toMatchObject(list())
+      expect(shown()).toMatchObject({ ...list(), interviewer_count: 0 })
       expect(state()).toMatchObject({ selectedId: 1, savingInvitation: false })
       expect(getBoard).toHaveBeenCalledTimes(1)
     })
 
-    it('초대에 실패하면 그대로 두고 에러를 던진다', async () => {
+    it('확인이 필요한 응답은 보드를 바꾸지 않는다', async () => {
+      vi.mocked(createInvitation).mockResolvedValue({ result: 'NOT_REGISTERED', is_company_email: true })
+      const before = shown()
+
+      await invite()
+
+      expect(shown()).toBe(before)
+    })
+
+    it('실패하면 그대로 두고 에러를 던진다', async () => {
       vi.mocked(createInvitation).mockRejectedValue(failure)
+      vi.mocked(cancelInvitation).mockRejectedValue(failure)
 
-      await expect(state().inviteInterviewer('A', 12)).rejects.toBe(failure)
+      await expect(invite()).rejects.toBe(failure)
+      await expect(state().cancelInterviewer('A', 1)).rejects.toBe(failure)
 
-      expect(state().board).toMatchObject(list('면접관A'))
+      expect(shown()).toMatchObject(list('면접관A'))
       expect(state().savingInvitation).toBe(false)
     })
 
-    it('취소에 실패하면 그대로 두고 이유를 남긴다. 보드를 다시 부르면 지운다', async () => {
-      vi.mocked(cancelInvitation).mockRejectedValue(failure)
-
-      await state().cancelInterviewer(1)
-
-      expect(state().board).toMatchObject(list('면접관A'))
-      expect(state()).toMatchObject({ cancelError: '초대할 수 없는 사람입니다', savingInvitation: false })
-      await state().loadBoard()
-      expect(state().cancelError).toBeNull()
-    })
-
     it('저장하는 동안에는 다시 초대하거나 취소하지 않는다', async () => {
-      const request = deferred<InterviewerList>()
+      const request = deferred<InviteResult>()
       vi.mocked(createInvitation).mockReturnValue(request.promise)
-      const first = state().inviteInterviewer('A', 12)
+      const first = invite()
 
-      await expect(state().inviteInterviewer('A', 13)).resolves.toBe(false)
-      await state().cancelInterviewer(1)
-      request.resolve(list('면접관A', '면접관B'))
+      await expect(invite()).resolves.toBeNull()
+      await expect(state().cancelInterviewer('A', 1)).resolves.toBe(false)
+      request.resolve(invited('면접관A', '면접관B'))
       await first
 
       expect(createInvitation).toHaveBeenCalledTimes(1)
       expect(cancelInvitation).not.toHaveBeenCalled()
     })
 
-    it.each([true, false])('다른 공고를 펼친 뒤에 온 결과는 화면을 바꾸지 않는다 (성공: %s)', async (succeeds) => {
-      const request = deferred<InterviewerList>()
+    it('다른 공고를 펼친 뒤에 온 결과는 화면을 바꾸지 않는다', async () => {
+      const request = deferred<InvitationList>()
       vi.mocked(cancelInvitation).mockReturnValue(request.promise)
-      const canceling = state().cancelInterviewer(1)
+      const canceling = state().cancelInterviewer('A', 1)
       await state().togglePosting('B')
 
-      if (succeeds) request.resolve(list())
-      else request.reject(failure)
+      request.resolve(list())
       await canceling
 
-      expect(state()).toMatchObject({ expandedId: 'B', board: adminBoard('B', '면접관A'), cancelError: null })
+      expect(state()).toMatchObject({
+        expandedId: 'B',
+        boards: { A: { interviewer_count: 0 }, B: adminBoard('B', '면접관A') },
+      })
+    })
+
+    it('다른 공고를 펼친 뒤에 온 초대 결과는 그 공고의 화면을 바꾸지 않는다', async () => {
+      const request = deferred<InviteResult>()
+      vi.mocked(createInvitation).mockReturnValue(request.promise)
+      const inviting = invite()
+      await state().togglePosting('B')
+
+      request.resolve(invited('면접관A', '면접관B'))
+      await inviting
+
+      expect(state()).toMatchObject({
+        expandedId: 'B',
+        boards: { A: { interviewer_count: 2 }, B: adminBoard('B', '면접관A') },
+      })
     })
 
     it('같은 공고를 다시 불러온 뒤에 온 결과는 면접관에 반영한다', async () => {
-      const request = deferred<InterviewerList>()
+      const request = deferred<InviteResult>()
       vi.mocked(createInvitation).mockReturnValue(request.promise)
-      const inviting = state().inviteInterviewer('A', 12)
+      const inviting = invite()
       await state().open()
+      vi.mocked(getBoard).mockResolvedValue(adminBoard('A', '면접관A', '면접관B'))
 
-      request.resolve(list('면접관A', '면접관B'))
+      request.resolve(invited('면접관A', '면접관B'))
       await inviting
 
-      expect(state().board?.interviewers).toEqual(['면접관A', '면접관B'])
+      expect(shown()?.interviewer_count).toBe(2)
     })
 
-    it('보드를 읽는 중에 저장이 끝나면 다시 읽어 옛 값이 남지 않게 한다', async () => {
-      const save = deferred<InterviewerList>()
+    it('보드를 받는 중에 저장이 끝나면 늦게 온 옛 값을 버린다', async () => {
+      const save = deferred<InviteResult>()
       const old = deferred<Board>()
       vi.mocked(createInvitation).mockReturnValue(save.promise)
-      const inviting = state().inviteInterviewer('A', 12)
-      vi.mocked(getBoard)
-        .mockReturnValueOnce(old.promise)
-        .mockResolvedValue(adminBoard('A', '면접관A', '면접관B'))
+      const inviting = invite()
+      vi.mocked(getBoard).mockReturnValueOnce(old.promise)
       const reloading = state().loadBoard()
 
-      save.resolve(list('면접관A', '면접관B'))
+      save.resolve(invited('면접관A', '면접관B'))
       await inviting
       old.resolve(adminBoard('A', '면접관A'))
       await reloading
-      await vi.waitFor(() => expect(state().board?.interviewers).toEqual(['면접관A', '면접관B']))
+
+      expect(shown()?.interviewer_count).toBe(2)
     })
   })
 
@@ -759,7 +772,7 @@ describe('recruitStore', () => {
       vi.mocked(getPostings).mockResolvedValue(
         ['A', 'B'].map((id) => ({
           ...posting(id),
-          stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, EVALUATION: 0, OFFER: 0, HIRED: 0 },
+          stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 },
           overdue_count: 1,
         })),
       )
@@ -777,10 +790,10 @@ describe('recruitStore', () => {
       expect(updateMemo).toHaveBeenCalledExactlyOnceWith({ applicant_id: 1, updated_at: 'u1', memo: '메모' })
       expect(state()).toMatchObject({ memoDrafts: {}, savingIds: [] })
 
-      await state().editApplicant(1, state().board!.applicants[0].updated_at!, { name: '지원자B' })
+      await state().editApplicant(1, shown()!.applicants[0].updated_at!, { name: '지원자B' })
 
       expect(updateApplicant).toHaveBeenCalledExactlyOnceWith({ applicant_id: 1, updated_at: 'u2', name: '지원자B' })
-      expect(state().board!.applicants[0]).toMatchObject({ name: '지원자B', updated_at: 'u3' })
+      expect(shown()!.applicants[0]).toMatchObject({ name: '지원자B', updated_at: 'u3' })
       expect(state().postings[0]).toMatchObject({ overdue_count: 0 })
     })
 
@@ -825,7 +838,7 @@ describe('recruitStore', () => {
 
       const first = state().saveMemo(1)
       await state().saveMemo(1)
-      await state().moveApplicant(1, 'OFFER')
+      await state().moveApplicant(1, 'ONBOARDING')
       await expect(state().editApplicant(1, 'u1', { name: '지원자B' })).rejects.toThrow()
 
       expect(state().savingIds).toEqual([1])
@@ -840,7 +853,7 @@ describe('recruitStore', () => {
     it('옮기는 동안에는 수정과 메모를 보내지 않는다', async () => {
       const slow = deferred<Applicant>()
       vi.mocked(moveStage).mockReturnValue(slow.promise)
-      const moving = state().moveApplicant(1, 'OFFER')
+      const moving = state().moveApplicant(1, 'ONBOARDING')
 
       state().changeMemo(1, '메모')
       await state().saveMemo(1)
@@ -848,7 +861,7 @@ describe('recruitStore', () => {
 
       expect(updateMemo).not.toHaveBeenCalled()
       expect(updateApplicant).not.toHaveBeenCalled()
-      slow.resolve(saved({ stage: 'OFFER' }))
+      slow.resolve(saved({ stage: 'ONBOARDING' }))
       await moving
     })
 
@@ -857,10 +870,11 @@ describe('recruitStore', () => {
 
       await expect(state().editApplicant(1, 'u1', { name: '지원자B' })).rejects.toThrow('실패')
 
-      expect(state()).toMatchObject({ savingIds: [], board: { applicants: [applicant] } })
+      expect(state().savingIds).toEqual([])
+      expect(shown()?.applicants).toEqual([applicant])
     })
 
-    it('다른 공고를 펼친 뒤 늦게 온 결과는 새 보드에 넣지 않는다', async () => {
+    it('다른 공고를 펼친 뒤 늦게 온 결과는 새 보드에 넣지 않고 원래 보드에 넣는다', async () => {
       const slow = deferred<Applicant>()
       vi.mocked(updateApplicant).mockReturnValue(slow.promise)
       const editing = state().editApplicant(1, 'u1', { name: '지원자B' })
@@ -869,7 +883,8 @@ describe('recruitStore', () => {
       slow.resolve(saved({ name: '지원자B' }))
       await editing
 
-      expect(state()).toMatchObject({ expandedId: 'B', board: { applicants: [] }, savingIds: [] })
+      expect(state()).toMatchObject({ expandedId: 'B', savingIds: [], boards: { A: { applicants: [{ name: '지원자B' }] } } })
+      expect(shown()?.applicants).toEqual([])
     })
 
     it.each(['성공', '실패'])('다른 공고를 펼친 뒤 메모 저장이 늦게 %s해도 새 보드와 이유에 섞이지 않는다', async (result) => {
@@ -883,7 +898,8 @@ describe('recruitStore', () => {
       else slow.reject(new ApiError(500, 'CODE', '실패'))
       await saving
 
-      expect(state()).toMatchObject({ expandedId: 'B', board: { applicants: [] }, memoErrors: {}, savingIds: [] })
+      expect(state()).toMatchObject({ expandedId: 'B', memoErrors: {}, savingIds: [] })
+      expect(shown()?.applicants).toEqual([])
     })
 
     it('삭제하면 카드, 선택, 메모 초안이 사라지고 공고 줄의 수가 보드와 같다', async () => {
@@ -894,7 +910,8 @@ describe('recruitStore', () => {
       await state().removeApplicant(1)
 
       expect(deleteApplicant).toHaveBeenCalledExactlyOnceWith(1, 'u1')
-      expect(state()).toMatchObject({ board: { applicants: [] }, selectedId: null, memoDrafts: {}, savingIds: [] })
+      expect(state()).toMatchObject({ selectedId: null, memoDrafts: {}, savingIds: [] })
+      expect(shown()?.applicants).toEqual([])
       expect(state().postings[0]).toMatchObject({ stage_counts: { DOCUMENT: 0 }, overdue_count: 0 })
     })
 
@@ -917,8 +934,8 @@ describe('recruitStore', () => {
 
       await state().removeApplicant(1)
 
+      expect(shown()?.applicants).toEqual([applicant])
       expect(state()).toMatchObject({
-        board: { applicants: [applicant] },
         selectedId: 1,
         deleteErrors: { 1: '다른 사람이 먼저 바꿨습니다' },
         savingIds: [],
@@ -934,7 +951,7 @@ describe('recruitStore', () => {
 
       await state().removeApplicant(1)
       await state().saveMemo(1)
-      await state().moveApplicant(1, 'OFFER')
+      await state().moveApplicant(1, 'ONBOARDING')
       await expect(state().editApplicant(1, 'u1', { name: '지원자B' })).rejects.toThrow()
 
       expect(deleteApplicant).toHaveBeenCalledTimes(1)
@@ -954,22 +971,23 @@ describe('recruitStore', () => {
       slow.resolve()
       await removing
 
-      expect(state()).toMatchObject({ expandedId: 'B', board: { applicants: [] } })
+      expect(state().expandedId).toBe('B')
+      expect(shown()?.applicants).toEqual([])
       expect(state().postings[0]).toMatchObject({ stage_counts: { DOCUMENT: 0 }, overdue_count: 0 })
-      expect(state().postings[1]).toMatchObject({ stage_counts: { DOCUMENT: 1 }, overdue_count: 1 })
+      expect(state().postings[1]).toMatchObject({ stage_counts: { DOCUMENT: 0 }, overdue_count: 0 })
     })
 
-    it('삭제하는 사이 같은 공고의 보드를 다시 불러왔으면 한 번 더 받아 맞춘다', async () => {
+    it('삭제하는 사이 새로고침했으면 한 번 더 받아 맞춘다', async () => {
       const slow = deferred<void>()
       vi.mocked(deleteApplicant).mockReturnValue(slow.promise)
       const removing = state().removeApplicant(1)
-      await state().loadBoard()
+      await state().open()
       vi.mocked(getBoard).mockResolvedValue(board('A'))
 
       slow.resolve()
       await removing
 
-      expect(state().board!.applicants).toEqual([])
+      expect(shown()!.applicants).toEqual([])
       expect(state().postings[0]).toMatchObject({ stage_counts: { DOCUMENT: 0 }, overdue_count: 0 })
     })
   })

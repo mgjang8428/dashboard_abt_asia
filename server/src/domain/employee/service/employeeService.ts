@@ -32,7 +32,7 @@ export class EmployeeService {
         this.now = now
     }
 
-    /** 새 직원을 만든다. 이름이 없거나 사번이 중복이면 에러를 낸다. */
+    /** 새 직원을 만든다. 사번이 있는데 이름이 없거나 사번이 중복이면 에러를 낸다. */
     create(command: CreateEmployeeCommand): EmployeeResult {
         return this.lock.run(() => {
             const employee = Employee.create(command, this.timestamp())

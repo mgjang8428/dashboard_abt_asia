@@ -62,7 +62,7 @@ export class Employee {
         this.deleted_at = fields.deleted_at
     }
 
-    /** 저장할 새 직원을 만든다. 문자열 값은 앞뒤 공백을 지운다. 이름이 없으면 에러를 낸다. */
+    /** 저장할 새 직원을 만든다. 문자열 값은 앞뒤 공백을 지운다. 사번이 있는데 이름이 없으면 에러를 낸다. */
     static create(profile: EmployeeProfile, at: string): Employee {
         const employee = new Employee({
             ...normalizeProfile(profile),
@@ -123,9 +123,9 @@ export class Employee {
         return this.employee_no === ''
     }
 
-    /** 직원 한 명만 보고 알 수 있는 규칙을 확인한다. 이름은 필수다. */
+    /** 직원 한 명만 보고 알 수 있는 규칙을 확인한다. 사번이 있으면 이름은 필수다. 임의 사용자는 이름을 모른 채 등록할 수 있다. */
     private assertValid(): void {
-        if (this.name === '') {
+        if (this.name === '' && !this.isCustom()) {
             throw new DomainError('성명은 필수입니다')
         }
     }

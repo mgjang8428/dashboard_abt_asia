@@ -16,6 +16,7 @@ import {
     type CreateAccountCommand,
     type CreateCustomUserCommand,
     type DeleteCustomUserCommand,
+    type EmailAccountsResult,
     type SyncAccountChange,
     type SyncAccountCommand,
     type UpdateCustomUserCommand,
@@ -73,6 +74,7 @@ export class AccountService {
             const normalizedEmail = Account.normalizeEmail(email)
             this.assertEmailUnique(normalizedEmail)
             this.assertRoleExists(role_id)
+            this.assertNamePresent(profile.name)
             const employee = this.employeeService.create({
                 ...profile, employee_no: '', joined_on: '', english_nickname: '', position: '', job: '', category: '',
             })
@@ -90,6 +92,20 @@ export class AccountService {
             const employee = employees.get(account.employee_id)
             return employee ? [{ account: toAccountResult(account), employee }] : []
         })
+    }
+
+    /** 삭제되지 않은 계정을 모두 찾는다. */
+    findAll(): AccountResult[] {
+        return this.accountRepository.findAll().map(toAccountResult)
+    }
+
+    /** 메일이 같은 계정을 삭제된 계정까지 찾는다. 저장하는 형식(소문자)의 메일을 넘긴다. */
+    findByEmailWithDeleted(email: string): EmailAccountsResult {
+        const { accounts, invalidRows } = this.accountRepository.findAllByEmailWithDeleted(email)
+        return {
+            accounts: accounts.map(toAccountResult),
+            invalid_rows_message: invalidRows.length > 0 ? toInvalidRowsMessage(invalidRows) : null,
+        }
     }
 
     /**
@@ -208,6 +224,7 @@ export class AccountService {
             if (emailChanged) {
                 this.assertEmailUnique(account.email)
             }
+            this.assertNamePresent(name)
             // 직원 값이 잘못되면 여기서 에러가 나므로, 계정은 그 뒤에 저장한다
             const updated = this.employeeService.update(employee.employee_id, { name, corporation, team, part })
             if (emailChanged) {
@@ -402,6 +419,13 @@ export class AccountService {
     private assertNotSelf(accountId: number, requesterId: number, message: string): void {
         if (accountId === requesterId) {
             throw new DomainError(message)
+        }
+    }
+
+    /** 사용자 관리에서는 임의 사용자도 성명이 필수다. 직원 엔티티는 임의 사용자의 빈 성명을 허용하므로 여기서 확인한다. */
+    private assertNamePresent(name: string): void {
+        if (name.trim() === '') {
+            throw new DomainError('성명은 필수입니다')
         }
     }
 

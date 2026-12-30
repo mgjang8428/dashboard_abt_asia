@@ -20,7 +20,7 @@ describe('applicantApi', () => {
 
   it('옮길 값을 PUT data로 보내고 지원자를 받는다', async () => {
     vi.mocked(callServer).mockResolvedValue({ status: 200, data: { applicant_id: 1 } })
-    const move = { applicant_id: 1, updated_at: 'u', stage: 'ON_HOLD' as const }
+    const move = { applicant_id: 1, updated_at: 'u', stage: 'REJECTED' as const }
 
     await expect(moveStage(move)).resolves.toEqual({ applicant_id: 1 })
     expect(callServer).toHaveBeenCalledWith({ method: 'PUT', url: '/admin/applicants/stage', data: move, token: 'a' })

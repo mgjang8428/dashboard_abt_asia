@@ -6,10 +6,13 @@ import DeletedUserList from '../../../../src/pages/admin/user/components/Deleted
 import UserManagePage from '../../../../src/pages/admin/user/UserManagePage.tsx'
 import UserTable from '../../../../src/pages/admin/user/components/UserTable/UserTable.tsx'
 import { toDeletedRow } from '../../../../src/pages/admin/user/hooks/useDeletedUsers.ts'
-import { useUserManage } from '../../../../src/pages/admin/user/hooks/useUserManage.ts'
+import { toUserRow, useUserManage } from '../../../../src/pages/admin/user/hooks/useUserManage.ts'
 
 // 화면 전체는 상태만 바꿔 그린다
-vi.mock('../../../../src/pages/admin/user/hooks/useUserManage.ts', () => ({ useUserManage: vi.fn() }))
+vi.mock('../../../../src/pages/admin/user/hooks/useUserManage.ts', async (original) => ({
+  ...(await original<object>()),
+  useUserManage: vi.fn(),
+}))
 
 const reason = '인사 명부와 퇴사자명부에 모두 있습니다'
 
@@ -49,7 +52,7 @@ const text = (element: ReactElement) =>
 const table = (type: User['type'], shown: User) => (
   <UserTable
     type={type}
-    users={[shown]}
+    users={[toUserRow(shown)]}
     roles={[]}
     savingIds={[]}
     emptyMessage=""
@@ -73,7 +76,7 @@ const page = (state: Partial<ReturnType<typeof useUserManage>> = {}) => {
     statusFilter: 'ALL',
     setStatusFilter: vi.fn(),
     counts: { EMPLOYEE: 1, CUSTOM: 0 },
-    shownUsers: [user()],
+    shownUsers: [toUserRow(user())],
     savingIds: [],
     saveError: null,
     setStatus: vi.fn(),
@@ -147,5 +150,14 @@ describe('삭제된 직원 탭', () => {
 
     expect(text(page())).not.toMatch(/삭제된 직원 +\d/)
     expect(text(page({ deleted }))).toContain('삭제된 직원 1')
+  })
+})
+
+describe('성명이 빈 사용자', () => {
+  it('성명 칸과 권한의 읽기용 이름에 이메일이 나온다', () => {
+    const html = renderToStaticMarkup(table('CUSTOM', user({ type: 'CUSTOM', name: '', email: 'a@example.com' })))
+
+    expect(html).toMatch(/<td class="font-medium text-gray-900">a@example\.com/)
+    expect(html).toContain('aria-label="a@example.com 권한"')
   })
 })

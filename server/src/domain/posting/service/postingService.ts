@@ -25,8 +25,12 @@ export class PostingService {
 
     /** 삭제되지 않은 공고를 등록시각 최신순으로 찾는다. 보는 사람에 따라 볼 수 있는 범위가 다르다. */
     findAll(query: FindPostingQuery): PostingViewResult[] {
-        const postings = this.postingRepository.findAll().sort((a, b) => b.created_at.localeCompare(a.created_at))
-        return this.toViews(postings, query)
+        return this.toViews(this.findSorted(), query)
+    }
+
+    /** 삭제되지 않은 공고를 등록시각 최신순으로 찾는다. 볼 수 있는 범위를 정하지 않아 초대를 읽지 않는다. */
+    findAllWithoutScope(): PostingResult[] {
+        return this.findSorted().map(toPostingResult)
     }
 
     /** 공고_id로 찾는다. 없거나 삭제됐으면 null. */
@@ -46,6 +50,11 @@ export class PostingService {
             throw new DomainError('공고가 없습니다')
         }
         return body
+    }
+
+    /** 삭제되지 않은 공고를 등록시각 최신순으로 읽는다. */
+    private findSorted(): Posting[] {
+        return this.postingRepository.findAll().sort((a, b) => b.created_at.localeCompare(a.created_at))
     }
 
     /** 공고에 볼 수 있는 범위와 상태 구분을 붙인다. */

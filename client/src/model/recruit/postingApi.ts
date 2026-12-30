@@ -5,10 +5,7 @@ export type ApplicantStage =
   | 'DOCUMENT'
   | 'INTERVIEW_REQUEST'
   | 'INTERVIEW_DONE'
-  | 'EVALUATION'
-  | 'OFFER'
-  | 'HIRED'
-  | 'ON_HOLD'
+  | 'ONBOARDING'
   | 'REJECTED'
 
 export interface Posting {
@@ -19,14 +16,12 @@ export interface Posting {
   link: string | null
 }
 
-/** 6칸에 있는 단계별 인원 수. */
+/** 불합격을 뺀 단계별 인원 수. */
 export interface StageCounts {
   DOCUMENT: number
   INTERVIEW_REQUEST: number
   INTERVIEW_DONE: number
-  EVALUATION: number
-  OFFER: number
-  HIRED: number
+  ONBOARDING: number
 }
 
 export interface PostingListItem extends Posting {
@@ -49,9 +44,9 @@ export interface Applicant {
   portfolio_link: string | null
   /** 관리자, 초대받은 C레벨에게만 있다. */
   resume_link?: string | null
-  /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
+  /** 초대받은 일반이 보는 입사 프로세스 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
   days_in_stage?: number | null
-  /** 초대받은 일반이 보는 오퍼레터 단계에는 없다. */
+  /** 초대받은 일반이 보는 입사 프로세스 단계에는 없다. */
   is_overdue?: boolean
   /** 관리자, C레벨에게만 있다. */
   desired_salary?: string
@@ -67,7 +62,8 @@ export interface Applicant {
 
 export interface Board {
   posting: Posting
-  interviewers: string[]
+  /** 초대된 면접관의 수. 0명이면 0이다. */
+  interviewer_count: number
   /** 관리자에게만 있다. */
   invitations?: Invitation[]
   /** 서버가 정렬해 보낸다. */
@@ -83,6 +79,11 @@ export async function getPostings(): Promise<PostingListItem[]> {
 
 export async function getBoard(postingId: string): Promise<Board> {
   return (await api.get<Board>('/postings/board', { posting_id: postingId })).data
+}
+
+/** 볼 수 있는 모든 공고의 보드. */
+export async function getBoards(): Promise<Board[]> {
+  return (await api.get<{ boards: Board[] }>('/postings/boards')).data.boards
 }
 
 /** 공고 본문 HTML. 격리된 iframe 밖에서 쓰지 않는다. */

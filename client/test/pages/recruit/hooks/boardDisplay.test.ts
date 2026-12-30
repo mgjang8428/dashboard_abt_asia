@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Applicant, PostingListItem } from '../../../../src/model/recruit/postingApi.ts'
-import { STAGE_OPTIONS, toCardColumns, toClosedCard, toDetail, toPostingRow } from '../../../../src/pages/recruit/hooks/boardDisplay.ts'
+import { STAGE_OPTIONS, toCardColumns, toDetail, toPostingRow } from '../../../../src/pages/recruit/hooks/boardDisplay.ts'
 
 const applicant: Applicant = {
   applicant_id: 1,
@@ -21,7 +21,7 @@ const posting: PostingListItem = {
   status: '진행',
   link: null,
   can_view_applicants: true,
-  stage_counts: { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, EVALUATION: 1, OFFER: 2, HIRED: 1 },
+  stage_counts: { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, ONBOARDING: 1 },
   overdue_count: 2,
 }
 
@@ -32,7 +32,7 @@ describe('boardDisplay', () => {
     const row = toPostingRow(posting)
 
     expect(row.counts.map(({ label, count }) => `${label} ${count}`).join(' · ')).toBe(
-      '서류 2 · 면접요청 0 · 면접완료 1 · 평가 1 · 오퍼 2 · 입사 1',
+      '서류 2 · 면접요청 0 · 면접완료 1 · 입사 1',
     )
     expect(row).toMatchObject({ statusKind: 'open', overdue: '오래 멈춤 2' })
     expect(toPostingRow({ ...posting, stage_counts: undefined, overdue_count: 0 })).toMatchObject({
@@ -52,15 +52,14 @@ describe('boardDisplay', () => {
   it('칸의 카드에 차수, 며칠째, 주황 여부를 담는다', () => {
     const columns = toCardColumns([applicant])
 
-    expect(columns).toHaveLength(6)
-    expect(columns[2].cards).toEqual([
+    expect(columns).toHaveLength(5)
+    expect(columns[3].cards).toEqual([
       {
         applicant_id: 1,
         stage: 'INTERVIEW_DONE',
         saving: false,
         name: '지원자A',
         round: '2차',
-        stageLabel: null,
         daysText: '8일째',
         overdue: true,
       },
@@ -68,20 +67,20 @@ describe('boardDisplay', () => {
   })
 
   it('면접요청과 면접완료 카드에만 1차부터 차수를 담는다', () => {
-    const stages = ['DOCUMENT', 'INTERVIEW_REQUEST', 'INTERVIEW_DONE', 'EVALUATION', 'OFFER', 'HIRED'] as const
+    const stages = ['REJECTED', 'DOCUMENT', 'INTERVIEW_REQUEST', 'INTERVIEW_DONE', 'ONBOARDING'] as const
     const columns = toCardColumns(
       stages.map((stage, index) => ({ ...applicant, applicant_id: index + 1, stage, interview_round: 1 })),
     )
 
-    expect(columns.map(({ cards }) => cards[0].round)).toEqual([null, '1차', '1차', null, null, null])
+    expect(columns.map(({ cards }) => cards[0].round)).toEqual([null, null, '1차', '1차', null])
   })
 
   it('저장 중인 카드와 상세에는 차수를 보여주지 않는다', () => {
-    expect(toCardColumns([applicant], { 1: 'INTERVIEW_DONE' })[2].cards[0]).toMatchObject({
+    expect(toCardColumns([applicant], { 1: 'INTERVIEW_DONE' })[3].cards[0]).toMatchObject({
       saving: true,
       round: null,
     })
-    expect(toDetail(applicant, { moving: true })).toMatchObject({ saving: true, stageText: '면접완료' })
+    expect(toDetail(applicant, { moving: true })).toMatchObject({ saving: true, stageText: '면접 완료' })
   })
 
   it('메모는 항목이 아니라 따로 만들고, 초안이 있으면 입력 상태다', () => {
@@ -112,33 +111,22 @@ describe('boardDisplay', () => {
   })
 
   it('정보나 메모를 저장 중인 카드는 막되 차수는 그대로 보여준다', () => {
-    expect(toCardColumns([applicant], {}, [1])[2].cards[0]).toMatchObject({ saving: true, round: '2차' })
+    expect(toCardColumns([applicant], {}, [1])[3].cards[0]).toMatchObject({ saving: true, round: '2차' })
   })
 
-  it('단계를 고르는 항목은 보류와 불합격까지 8개다', () => {
+  it('단계를 고르는 항목은 불합격까지 5개다', () => {
     expect(STAGE_OPTIONS.map(({ label }) => label)).toEqual([
-      '서류접수',
-      '면접요청',
-      '면접완료',
-      '평가',
-      '오퍼레터',
-      '입사확정',
-      '보류',
       '불합격',
+      '서류 접수',
+      '면접 요청',
+      '면접 완료',
+      '입사 프로세스',
     ])
   })
 
-  it('보류와 불합격 카드에는 단계 이름을 담는다', () => {
-    expect(toClosedCard({ ...applicant, stage: 'ON_HOLD', is_overdue: false })).toMatchObject({
-      stageLabel: '보류',
-      round: null,
-      overdue: false,
-    })
-  })
-
   it('상세 패널의 단계에는 차수를 붙인다', () => {
-    expect(toDetail(applicant).stageText).toBe('면접완료 · 2차')
-    expect(toDetail({ ...applicant, stage: 'EVALUATION' }).stageText).toBe('평가')
+    expect(toDetail(applicant).stageText).toBe('면접 완료 · 2차')
+    expect(toDetail({ ...applicant, stage: 'ONBOARDING' }).stageText).toBe('입사 프로세스')
   })
 
   it('응답에 없는 값은 항목을 만들지 않는다', () => {
