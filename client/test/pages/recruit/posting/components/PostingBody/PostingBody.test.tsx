@@ -17,8 +17,10 @@ describe('PostingBody', () => {
   it.each(['', ' \n '])('본문이 비어 있으면 안내 글만 보여준다', (bodyHtml) => {
     const html = render(bodyHtml)
 
-    expect(html).toContain('등록된 공고 내용이 없습니다')
+    expect(html).toContain('아직 공고 내용이 없어요')
     expect(html).not.toContain('<iframe')
+    // 줄 안의 본문에는 버튼이 없다
+    expect(html).not.toContain('<button')
   })
 
   it('본문이 있으면 iframe에 담아 보여준다', () => {
@@ -26,6 +28,6 @@ describe('PostingBody', () => {
 
     expect(html).toContain('<iframe')
     expect(html).toContain('본문A')
-    expect(html).not.toContain('등록된 공고 내용이 없습니다')
+    expect(html).not.toContain('아직 공고 내용이 없어요')
   })
 })

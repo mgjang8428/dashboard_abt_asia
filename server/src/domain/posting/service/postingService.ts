@@ -1,26 +1,44 @@
-import { DomainError } from '../../../common/errors.ts'
+import { formatDateTime } from '../../../common/dateTime.ts'
+import { DomainError, ForbiddenError } from '../../../common/errors.ts'
+import type { Lock } from '../../../common/lock/scriptLock.ts'
+import type { Logger } from '../../../common/logger/logger.ts'
+import type { AccountService } from '../../account/service/accountService.ts'
 import type { InvitationService } from '../../invitation/service/invitationService.ts'
 import {
     toPostingResult,
     type FindPostingQuery,
     type PostingResult,
     type PostingViewResult,
+    type UpdatePostingBodyCommand,
 } from '../dto/postingDto.ts'
 import type { Posting } from '../entity/posting.ts'
+import { PostingBody } from '../entity/postingBody.ts'
 import type { PostingRepository } from '../repository/postingRepository.ts'
 
 export interface PostingServiceDeps {
     postingRepository: PostingRepository
     invitationService: InvitationService
+    accountService: AccountService
+    lock: Lock
+    logger: Logger
+    now: () => Date
 }
 
 export class PostingService {
     private readonly postingRepository: PostingRepository
     private readonly invitationService: InvitationService
+    private readonly accountService: AccountService
+    private readonly lock: Lock
+    private readonly logger: Logger
+    private readonly now: () => Date
 
-    constructor({ postingRepository, invitationService }: PostingServiceDeps) {
+    constructor({ postingRepository, invitationService, accountService, lock, logger, now }: PostingServiceDeps) {
         this.postingRepository = postingRepository
         this.invitationService = invitationService
+        this.accountService = accountService
+        this.lock = lock
+        this.logger = logger
+        this.now = now
     }
 
     /** 삭제되지 않은 공고를 등록시각 최신순으로 찾는다. 보는 사람에 따라 볼 수 있는 범위가 다르다. */
@@ -50,6 +68,43 @@ export class PostingService {
             throw new DomainError('공고가 없습니다')
         }
         return body
+    }
+
+    /**
+     * 공고의 본문을 고치고 저장된 값을 돌려준다. 관리자만 쓴다.
+     * 지금 본문과 같으면 쓰지 않고, 편집을 시작한 뒤 본문이 바뀌었으면 저장하지 않는다.
+     */
+    updateBody({ posting_id, body_html, original_body_html, requester_id }: UpdatePostingBodyCommand): string {
+        return this.runAsAdmin(requester_id, () => {
+            const body = PostingBody.create(body_html)
+            const row = this.postingRepository.findRowById(posting_id)
+            const current = row && this.postingRepository.findBody(row)
+            if (!row || current === null) {
+                throw new DomainError('공고가 없습니다')
+            }
+            if (body.isSameAs(current)) {
+                return body.value
+            }
+            if (!new PostingBody(original_body_html).isSameAs(current)) {
+                throw new DomainError('다른 사람이 먼저 고쳤습니다. 내용을 복사해 두고 다시 열어 주세요')
+            }
+            row.posting.markUpdated(formatDateTime(this.now()))
+            this.postingRepository.updateBody(row, body.value)
+            this.logger.info(`공고 본문 수정: 공고 ${posting_id}`)
+            return body.value
+        })
+    }
+
+    /** 잠금 안에서 요청한 사람이 아직 활성 관리자인지 다시 확인하고 실행한다. 잠금을 기다리는 동안 권한을 잃을 수 있다. */
+    private runAsAdmin<T>(requesterId: number, task: () => T): T {
+        return this.lock.run(() => {
+            const requester = this.accountService.findById(requesterId)
+            if (!requester || requester.status !== 'ACTIVE' || !requester.is_admin) {
+                this.logger.warn('관리자 API 접근 거부')
+                throw new ForbiddenError('관리자만 사용할 수 있습니다')
+            }
+            return task()
+        })
     }
 
     /** 삭제되지 않은 공고를 등록시각 최신순으로 읽는다. */

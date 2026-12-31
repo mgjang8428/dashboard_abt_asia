@@ -22,7 +22,7 @@ export function usePostingBoard(posting: PostingRow) {
     /** 관리자는 마감 공고에도 면접관을 초대한다. */
     canInvite: isAdmin,
     bodyOpen,
-    toggleBody: () => void useRecruitStore.getState().toggleBody(),
+    openBody: () => void useRecruitStore.getState().openBody(),
     boardState,
     boardError: failure?.message,
     hasBoard: board !== null,

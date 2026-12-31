@@ -3,6 +3,7 @@ import { applicantRoutes } from './admin/applicantRoute.ts'
 import { invitationRoutes } from './admin/invitationRoute.ts'
 import { logRoutes } from './admin/logRoute.ts'
 import { menuAccessRoutes } from './admin/menuAccessRoute.ts'
+import { postingRoutes as adminPostingRoutes } from './admin/postingRoute.ts'
 import { settingRoutes } from './admin/settingRoute.ts'
 import { syncRoutes } from './admin/syncRoute.ts'
 import { userRoutes } from './admin/userRoute.ts'
@@ -15,6 +16,7 @@ export const routes: Routes = {
     ...authRoutes,
     ...meRoutes,
     ...postingRoutes,
+    ...adminPostingRoutes,
     ...userRoutes,
     ...applicantRoutes,
     ...invitationRoutes,

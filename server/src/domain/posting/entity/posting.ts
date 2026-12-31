@@ -9,7 +9,7 @@ export type PostingStatusGroup = 'OPEN' | 'OTHER' | 'CLOSED'
 const OPEN_STATUS = '진행'
 const CLOSED_STATUS = '마감'
 
-/** 채용 공고. 1단계에서는 읽기만 한다. */
+/** 채용 공고. 앱에서는 본문과 수정시각만 고친다. */
 export class Posting {
     /** 원본(RAW)의 공고ID. 형식을 모르므로 숫자로 바꾸지 않는다. */
     readonly posting_id: string
@@ -47,6 +47,11 @@ export class Posting {
             return 'OPEN'
         }
         return status === CLOSED_STATUS ? 'CLOSED' : 'OTHER'
+    }
+
+    /** 본문이 바뀐 시각을 적는다. */
+    markUpdated(at: string): void {
+        this.updated_at = at
     }
 
     /** 화면에 보낼 공고 주소. `https://`나 `http://`로 시작하지 않으면 null. */

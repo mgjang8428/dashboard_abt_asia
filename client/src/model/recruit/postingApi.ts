@@ -92,3 +92,9 @@ export async function getBoards(): Promise<Board[]> {
 export async function getPostingBody(postingId: string): Promise<string> {
   return (await api.get<{ body_html: string }>('/postings/body', { posting_id: postingId })).data.body_html
 }
+
+/** 본문을 저장하고 저장된 값을 받는다. originalBodyHtml은 편집을 시작할 때 읽은 본문이다. */
+export async function savePostingBody(postingId: string, bodyHtml: string, originalBodyHtml: string): Promise<string> {
+  const data = { posting_id: postingId, body_html: bodyHtml, original_body_html: originalBodyHtml }
+  return (await api.put<{ body_html: string }>('/admin/postings/body', data)).data.body_html
+}

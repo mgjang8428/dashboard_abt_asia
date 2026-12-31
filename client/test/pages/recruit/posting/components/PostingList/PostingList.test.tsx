@@ -54,6 +54,13 @@ describe('PostingList', () => {
     expect(text(html)).not.toContain('서류')
   })
 
+  it('지원자를 볼 수 없는 공고의 줄에만 "공고 보기"가 있다', () => {
+    const link = 'https://example.com/b'
+
+    expect(text(render([{ ...hidden, link }]))).toContain('공고 보기')
+    expect(text(render([posting]))).not.toContain('공고 보기')
+  })
+
   it('모든 줄에 공유 버튼이 있고, 펼치는 버튼 안에 다른 버튼이나 링크가 없다', () => {
     const html = render([posting, { ...hidden, link: 'https://example.com/b' }])
 
