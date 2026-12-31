@@ -1,6 +1,7 @@
 import type { IconName } from '../../../../hooks/boardDisplay.ts'
 
 const paths: Record<IconName, string> = {
+  job: 'M5 5h14v16H5zM9 5V3h6v2M12 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8.5 18a3.5 3 0 0 1 7 0',
   career: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
   date: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
   email: 'M3 6h18v12H3zM3 7l9 7 9-7',

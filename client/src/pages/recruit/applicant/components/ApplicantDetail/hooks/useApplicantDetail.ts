@@ -1,6 +1,7 @@
 import type { ApplicantProfile } from '../../../../../../model/recruit/applicantApi.ts'
 import type { ApplicantStage } from '../../../../../../model/recruit/postingApi.ts'
 import { useAuthStore } from '../../../../../../store/auth/authStore.ts'
+import { selectBoard } from '../../../../../../store/recruit/boardActions.ts'
 import { useRecruitStore } from '../../../../../../store/recruit/recruitStore.ts'
 import { toDetail } from '../../../../hooks/boardDisplay.ts'
 import { useShownApplicants } from '../../../../hooks/useShownApplicants.ts'
@@ -29,6 +30,7 @@ const move = (applicantId: number, stage: ApplicantStage) =>
 /** 고른 지원자의 상세와, 관리자가 옮기고 고치는 동작. */
 export function useApplicantDetail() {
   const isAdmin = useAuthStore((s) => s.me?.is_admin ?? false)
+  const job = useRecruitStore((s) => selectBoard(s)?.posting.job)
   const selectedId = useRecruitStore((s) => s.selectedId)
   const pendingMoves = useRecruitStore((s) => s.pendingMoves)
   const savingIds = useRecruitStore((s) => s.savingIds)
@@ -41,6 +43,7 @@ export function useApplicantDetail() {
     /** 고른 지원자가 없으면 null. */
     detail: selected
       ? toDetail(selected, {
+          job,
           moving: selected.applicant_id in pendingMoves,
           saving: selected.applicant_id in pendingMoves || savingIds.includes(selected.applicant_id),
           memoDraft: memoDrafts[selected.applicant_id],

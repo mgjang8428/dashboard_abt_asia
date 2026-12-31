@@ -12,6 +12,8 @@ export interface FindPostingQuery {
 export interface PostingResult {
     posting_id: string
     title: string
+    /** 없으면 빈 문자열. */
+    job: string
     status: string
     /** 웹 주소가 아니면 null. */
     link: string | null
@@ -30,6 +32,7 @@ export function toPostingResult(posting: Posting): PostingResult {
     return {
         posting_id: posting.posting_id,
         title: posting.title,
+        job: posting.job,
         status: posting.status,
         link: posting.webLink(),
         is_closed: posting.statusGroup() === 'CLOSED',

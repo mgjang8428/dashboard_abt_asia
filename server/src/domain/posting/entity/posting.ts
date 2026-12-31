@@ -14,6 +14,8 @@ export class Posting {
     /** 원본(RAW)의 공고ID. 형식을 모르므로 숫자로 바꾸지 않는다. */
     readonly posting_id: string
     title: string
+    /** 공고의 직무. 없으면 빈 문자열. */
+    job: string
     /** 값의 종류가 정해지지 않아 적힌 그대로 둔다. */
     status: string
     /** 공고 주소. 없으면 빈 문자열. */
@@ -25,6 +27,7 @@ export class Posting {
     constructor(fields: Fields<Posting>) {
         this.posting_id = fields.posting_id
         this.title = fields.title
+        this.job = fields.job
         this.status = fields.status
         this.link = fields.link
         this.created_at = fields.created_at

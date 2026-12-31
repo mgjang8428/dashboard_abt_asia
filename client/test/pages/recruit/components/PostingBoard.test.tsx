@@ -30,6 +30,7 @@ const posting: PostingListItem = {
   title: '공고 A',
   status: '진행',
   link: null,
+  job: '',
   can_view_applicants: true,
 }
 

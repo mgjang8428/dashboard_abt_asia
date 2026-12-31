@@ -23,6 +23,7 @@ const posting = (posting_id: string, can_view_applicants = true): PostingListIte
   title: `공고 ${posting_id}`,
   status: '진행',
   link: null,
+  job: '',
   can_view_applicants,
 })
 

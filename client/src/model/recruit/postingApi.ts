@@ -14,6 +14,8 @@ export interface Posting {
   status: string
   /** 웹 주소가 아니면 null. */
   link: string | null
+  /** 비어 있으면 빈 문자열. */
+  job: string
 }
 
 /** 불합격을 뺀 단계별 인원 수. */

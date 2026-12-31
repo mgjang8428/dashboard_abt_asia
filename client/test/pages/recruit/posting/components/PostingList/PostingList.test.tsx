@@ -9,11 +9,12 @@ const posting: PostingListItem = {
   title: '공고 A',
   status: '진행',
   link: 'https://example.com/a',
+  job: '',
   can_view_applicants: true,
   stage_counts: { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, ONBOARDING: 1 },
   overdue_count: 2,
 }
-const hidden: PostingListItem = { posting_id: 'B', title: '공고 B', status: '마감', link: null, can_view_applicants: false }
+const hidden: PostingListItem = { posting_id: 'B', title: '공고 B', status: '마감', link: null, job: '', can_view_applicants: false }
 
 const render = (postings: PostingListItem[], expandedId: string | null = null) =>
   renderToStaticMarkup(
