@@ -282,6 +282,61 @@ describe('recruitStore', () => {
       expect(state()).toMatchObject({ bodyOpen: true, asking: null, editDraft: null, bodyHtml: '<p>최신</p>' })
     })
 
+    /** 첫 저장은 응답을 못 받고, 더 고친 두 번째 저장은 400이며 시트에는 latest가 있다. */
+    async function saveAfterLost(lost: unknown, latest: string) {
+      vi.mocked(savePostingBody).mockRejectedValueOnce(lost).mockRejectedValueOnce(rejected)
+      await edit('<p>첫 저장</p>')
+      await state().saveBody()
+      state().changeDraft('<p>더 고침</p>')
+      vi.mocked(getPostingBody).mockResolvedValue(latest)
+      vi.mocked(savePostingBody).mockResolvedValueOnce('<p>더 고침</p>')
+      await state().saveBody()
+    }
+
+    it.each([
+      ['통신 실패', new Error('끊김')],
+      ['500', new ApiError(500, 'CODE', '서버 에러')],
+    ])('%s 뒤에 내가 저장한 것이 있으면 거기서 이어 한 번 더 저장한다', async (_name, lost) => {
+      await saveAfterLost(lost, '<p>첫 저장</p>')
+
+      expect(savePostingBody).toHaveBeenCalledTimes(3)
+      expect(savePostingBody).toHaveBeenLastCalledWith('A', '<p>더 고침</p>', '<p>첫 저장</p>')
+      expect(state()).toMatchObject({ asking: null, editDraft: null, bodyHtml: '<p>더 고침</p>' })
+    })
+
+    it('결과를 모르는 저장 뒤라도 다른 사람이 바꿨으면 겹쳤다고 묻는다', async () => {
+      await saveAfterLost(new Error('끊김'), '<p>남의 것</p>')
+
+      expect(savePostingBody).toHaveBeenCalledTimes(2)
+      expect(state()).toMatchObject({ asking: 'conflict', editDraft: '<p>더 고침</p>' })
+    })
+
+    it('한 번 더 저장해도 400이면 다시 시도하지 않는다', async () => {
+      vi.mocked(savePostingBody).mockRejectedValueOnce(new Error('끊김')).mockRejectedValue(rejected)
+      await edit('<p>첫 저장</p>')
+      await state().saveBody()
+      state().changeDraft('<p>더 고침</p>')
+      vi.mocked(getPostingBody).mockResolvedValue('<p>첫 저장</p>')
+
+      await state().saveBody()
+
+      expect(savePostingBody).toHaveBeenCalledTimes(3)
+      expect(state()).toMatchObject({ saveError: 'server가 준 이유', savingBody: false })
+    })
+
+    it('수정 화면을 새로 열거나 닫으면 기억을 지운다', async () => {
+      vi.mocked(savePostingBody).mockRejectedValue(new Error('끊김'))
+      await edit()
+      await state().saveBody()
+      state().startEdit()
+      expect(state().unconfirmedBodies).toEqual([])
+
+      state().changeDraft('<p>다시</p>')
+      await state().saveBody()
+      state().closeBody()
+      expect(state().unconfirmedBodies).toEqual([])
+    })
+
     it('화면을 떠난 뒤에 온 저장 응답은 버린다', async () => {
       const slow = deferred<string>()
       vi.mocked(savePostingBody).mockReturnValue(slow.promise)

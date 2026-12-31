@@ -23,7 +23,7 @@ function paste(data: Record<string, string>, savingBody = false) {
   editor.paste({
     preventDefault,
     currentTarget: { focus: () => {} },
-    clipboardData: { getData: (type: string) => data[type] ?? '', items: [{ kind: 'file', type: 'image/png' }] },
+    clipboardData: { getData: (type: string) => data[type] ?? '', types: Object.keys(data), items: [{ kind: 'file', type: 'image/png' }] },
   } as unknown as ClipboardEvent<HTMLTextAreaElement>)
   return { preventDefault, execCommand }
 }
@@ -38,6 +38,12 @@ describe('usePostingEditor의 붙여넣기', () => {
       expect(preventDefault).not.toHaveBeenCalled()
       expect(execCommand).not.toHaveBeenCalled()
     }
+  })
+
+  it('VS Code에서 복사한 것은 막지 않는다', () => {
+    const { preventDefault } = paste({ 'text/plain': 'color: red', 'text/html': '<div/>', 'vscode-editor-data': '{}' })
+
+    expect(preventDefault).not.toHaveBeenCalled()
   })
 
   it('이미지 파일만 있으면 기본 동작을 막고 아무것도 넣지 않는다', () => {

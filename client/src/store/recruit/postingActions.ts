@@ -29,6 +29,8 @@ export interface PostingSlice {
   asking: 'unsaved' | 'conflict' | null
   /** 저장이 겹쳤을 때 다시 읽은 본문. */
   latestBody: string
+  /** 저장됐는지 모르는 채 실패한 본문들. */
+  unconfirmedBodies: readonly string[]
   /** 화면을 열 때 공고 목록, 모든 보드, 펼친 공고의 내용을 불러온다. 새로고침에도 쓴다. */
   open: () => Promise<void>
   /** 펼친 공고의 본문을 불러온다. 보여주지 않을 때는 부르지 않는다. */
@@ -72,6 +74,7 @@ export const emptyEditor = {
   saveError: null,
   asking: null,
   latestBody: '',
+  unconfirmedBodies: [],
 } as const
 
 export const emptyBody = { bodyState: 'idle', bodyError: null, bodyHtml: null, ...emptyEditor } as const
@@ -160,23 +163,36 @@ export function createPostingActions(
       if (savingBody || expandedId === null || editDraft === null || bodyLength(editDraft) > MAX_BODY_LENGTH) return
       const request = requests.body
       set({ savingBody: true, saveError: null })
-      try {
-        const bodyHtml = await savePostingBody(expandedId, editDraft, editOriginal)
-        if (request !== requests.body) return
-        set({ ...emptyEditor, bodyHtml })
-      } catch (error) {
-        if (request !== requests.body) return
-        console.error(error)
-        // 겹친 저장도 400이라, 본문을 다시 읽어 그사이 바뀌었는지 본다
-        if (error instanceof ApiError && error.status === 400) {
-          const latest = await getPostingBody(expandedId).catch(() => null)
+      // 내가 저장한 것을 모르고 있었으면 그 본문에서 이어 한 번만 더 저장한다
+      for (let original = editOriginal, retried = false; ; retried = true) {
+        try {
+          const bodyHtml = await savePostingBody(expandedId, editDraft, original)
           if (request !== requests.body) return
-          if (latest !== null && normalizeBody(latest) !== normalizeBody(editOriginal)) {
-            set({ savingBody: false, asking: 'conflict', latestBody: latest })
-            return
+          set({ ...emptyEditor, bodyHtml })
+          return
+        } catch (error) {
+          if (request !== requests.body) return
+          console.error(error)
+          // 겹친 저장도 400이라, 본문을 다시 읽어 그사이 바뀌었는지 본다
+          if (error instanceof ApiError && error.status === 400) {
+            const latest = await getPostingBody(expandedId).catch(() => null)
+            if (request !== requests.body) return
+            if (latest !== null && normalizeBody(latest) !== normalizeBody(original)) {
+              const mine = get().unconfirmedBodies.some((body) => normalizeBody(body) === normalizeBody(latest))
+              if (mine && !retried) {
+                original = latest
+                set({ editOriginal: latest })
+                continue
+              }
+              set({ savingBody: false, asking: 'conflict', latestBody: latest })
+              return
+            }
+          } else if (!(error instanceof ApiError) || error.status >= 500) {
+            set({ unconfirmedBodies: [...get().unconfirmedBodies, editDraft] })
           }
+          set({ savingBody: false, saveError: toErrorMessage(error) })
+          return
         }
-        set({ savingBody: false, saveError: toErrorMessage(error) })
       }
     },
 

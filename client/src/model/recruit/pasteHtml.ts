@@ -17,6 +17,8 @@ export interface Clipboard {
   text: string
   /** 클립보드에 든 이미지 파일의 수. */
   imageFiles: number
+  /** 코드 편집기가 남긴 형식이 클립보드에 있는지. */
+  fromCodeEditor?: boolean
 }
 
 export type Paste =
@@ -25,12 +27,24 @@ export type Paste =
   /** text를 넣는다. 비어 있으면 넣을 것 없이 빠진 이미지만 알린다. */
   | { kind: 'insert'; text: string; droppedImages: number }
 
-const TAG_NAMES =
-  'a|abbr|article|aside|b|blockquote|body|br|button|caption|center|code|col|colgroup|dd|div|dl|dt|em|figcaption|figure|font|footer|form|h[1-6]|head|header|hr|html|i|iframe|img|input|label|li|link|main|mark|meta|nav|ol|p|path|pre|s|script|section|small|source|span|strong|style|sub|sup|svg|table|tbody|td|tfoot|th|thead|tr|u|ul|video'
+const TAG_NAMES = [
+  'a|abbr|address|area|article|aside|audio|b|base|blockquote|body|br|button|canvas|caption|center|cite|code|col|colgroup',
+  'data|datalist|dd|del|details|dfn|dialog|div|dl|dt|em|embed|fieldset|figcaption|figure|font|footer|form|h[1-6]|head',
+  'header|hr|html|i|iframe|img|input|ins|kbd|label|legend|li|link|main|map|mark|menu|meta|meter|nav|noscript|object|ol',
+  'optgroup|option|output|p|param|path|picture|pre|progress|q|s|samp|script|search|section|select|slot|small|source|span',
+  'strong|style|sub|summary|sup|svg|table|tbody|td|template|textarea|tfoot|th|thead|time|title|tr|track|u|ul|var|video|wbr',
+].join('|')
 
-/** 주석, 닫는 태그, 속성이 없거나 `=`가 있는 여는 태그. `a < b`, `1<2`는 태그가 아니다. */
+/** 값 없이 쓰는 속성. 아무 낱말이나 속성으로 보면 `a<b and c>d` 같은 글이 태그가 된다. */
+const BARE_ATTRIBUTES =
+  'allowfullscreen|async|autofocus|autoplay|checked|compact|contenteditable|controls|default|defer|disabled|download|formnovalidate|hidden|inert|ismap|itemscope|loop|multiple|muted|noresize|noshade|novalidate|nowrap|open|playsinline|readonly|required|reversed|selected|data-[\\w-]+'
+
+/**
+ * 주석, 닫는 태그, 속성이 없거나 `=`나 값 없는 속성이 있는 여는 태그. `a < b`, `1<2`는 태그가 아니다.
+ * 긴 글에서 느려지지 않게 `=`의 앞은 `=`를 빼고 찾는다.
+ */
 const HTML_CODE = new RegExp(
-  `<!--|<!doctype\\s|</[a-z][a-z0-9:-]*\\s*>|<(?:${TAG_NAMES})(?:\\s*/?>|\\s[^<>]*=[^<>]*>)`,
+  `<!--|<!doctype\\s|</[a-z][a-z0-9:-]*\\s*>|<(?:${TAG_NAMES})(?:\\s*/?>|\\s[^<>=]*=[^<>]*>|(?:\\s+(?:${BARE_ATTRIBUTES}))+\\s*/?>)`,
   'i',
 )
 
@@ -43,11 +57,29 @@ function parseHtml(html: string): PasteNode {
   return new DOMParser().parseFromString(html, 'text/html').body as unknown as PasteNode
 }
 
-export function readPaste({ html, text, imageFiles }: Clipboard, parse = parseHtml): Paste {
+/**
+ * 코드 편집기에서 복사한 모양인지 본다. 맨 바깥 요소 하나가 `<pre>`이거나 고정폭 글꼴, `white-space: pre`를 쓴다.
+ * 웹페이지의 글 중간에 있는 코드 블록은 맨 바깥에 혼자 있지 않다.
+ */
+function isEditorCode(root: PasteNode): boolean {
+  const outer = Array.from(root.childNodes).filter((node) => {
+    if (node.nodeType === 3) return (node.nodeValue ?? '').trim() !== ''
+    return node.nodeType === 1 && !/^(meta|style|br)$/i.test(node.nodeName)
+  })
+  const [first] = outer
+  if (outer.length !== 1 || first.nodeType !== 1) return false
+  const style = first.getAttribute?.('style') ?? ''
+  return first.nodeName.toLowerCase() === 'pre' || /font-family:[^;]*monospace|white-space:\s*pre(?![-\w])/i.test(style)
+}
+
+export function readPaste({ html, text, imageFiles, fromCodeEditor }: Clipboard, parse = parseHtml): Paste {
   // HTML 코드는 글자를 하나도 바꾸지 않아야 하므로 text/plain을 넣는 기본 동작에 맡긴다
-  if (looksLikeHtml(text)) return { kind: 'default' }
+  // 온전한 태그가 없는 코드 조각은 편집기에서 복사한 것인지로 알아본다
+  if (fromCodeEditor || looksLikeHtml(text)) return { kind: 'default' }
   if (html) {
-    const converted = toCleanHtml(parse(html))
+    const root = parse(html)
+    if (isEditorCode(root)) return { kind: 'default' }
+    const converted = toCleanHtml(root)
     if (converted.text || converted.droppedImages) return { kind: 'insert', ...converted }
   }
   if (!text && imageFiles > 0) return { kind: 'insert', text: '', droppedImages: imageFiles }

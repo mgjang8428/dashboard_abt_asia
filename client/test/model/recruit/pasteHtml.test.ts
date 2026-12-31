@@ -17,14 +17,54 @@ const body = (...children: Child[]) => el('body', {}, ...children)
 const clean = (...children: Child[]) => toCleanHtml(body(...children)).text
 
 describe('looksLikeHtml', () => {
-  it.each(['<p>a</p>', '끝</div>', '<br/>', '<BR>', '<!-- 주석 -->', '<img src="x">', '<!DOCTYPE html>', '<o:p></o:p>'])(
+  it.each(['<p>a</p>', '끝</div>', '<br/>', '<BR>', '<!-- 주석 -->', '<img src="x">', '<!DOCTYPE html>', '<o:p></o:p>', '<td nowrap>', '<input disabled />', '<picture>', '<details open>'])(
     '%s는 HTML 코드다',
     (value) => expect(looksLikeHtml(value)).toBe(true),
   )
 
-  it.each(['a < b', '1<2', 'a<b and c>d', '<담당 업무>', 'x -> y', '<3', ''])('%s는 글이다', (value) =>
+  it.each(['a < b', '1<2', 'a<b and c>d', 'if (a<b) x = y', '<담당 업무>', 'x -> y', '<3', ''])('%s는 글이다', (value) =>
     expect(looksLikeHtml(value)).toBe(false),
   )
+})
+
+it('긴 글도 태그를 바로 판별한다', () => {
+  const started = performance.now()
+
+  expect(looksLikeHtml(`<a ${'= '.repeat(50000)}`)).toBe(false)
+  expect(looksLikeHtml(`<td${' nowrap'.repeat(20000)}`)).toBe(false)
+  expect(performance.now() - started).toBeLessThan(1000)
+})
+
+describe('코드 편집기에서 복사한 조각', () => {
+  // VS Code와 JetBrains가 클립보드에 넣는 모양
+  const editors = [
+    ['VS Code', el('div', { style: "font-family: Consolas, 'Courier New', monospace;white-space: pre;" }, el('div', {}, 'x'))],
+    ['JetBrains', el('pre', { style: "font-family:'JetBrains Mono',monospace;" }, el('span', {}, 'x'))],
+  ] as const
+  const snippets = ['style="color:red"', '<p class="a"\n   id="b"', '.a { color: red }', '<td nowrap>', '<picture>', '&nbsp;a']
+
+  it.each(editors)('%s에서 온 것은 그대로 붙여넣게 둔다', (_name, outer) => {
+    const parse = () => body({ nodeType: 8, nodeName: '#comment', nodeValue: 'StartFragment', childNodes: [] }, outer, el('br'))
+
+    for (const value of snippets) {
+      expect(readPaste({ html: '<x>', text: value, imageFiles: 0 }, parse)).toEqual({ kind: 'default' })
+    }
+  })
+
+  it('VS Code 형식이 있으면 변환하지 않는다', () => {
+    const parse = () => body(el('p', {}, 'x'))
+
+    expect(readPaste({ html: '<x>', text: 'x', imageFiles: 0, fromCodeEditor: true }, parse)).toEqual({ kind: 'default' })
+  })
+
+  it.each([
+    ['글 중간의 코드 블록', body(el('p', {}, '글'), el('pre', {}, 'x'))],
+    ['코드 블록으로 시작하는 글', body(el('pre', {}, 'x'), el('p', {}, '글'))],
+    ['pre-wrap인 글', body(el('span', { style: 'white-space: pre-wrap' }, '글'))],
+    ['Google 문서', body(el('b', { style: 'font-weight:normal' }, el('p', {}, el('span', { style: 'white-space:pre' }, '글'))))],
+  ])('%s은 변환한다', (_name, root) => {
+    expect(readPaste({ html: '<x>', text: '글', imageFiles: 0 }, () => root)).toMatchObject({ kind: 'insert' })
+  })
 })
 
 describe('readPaste', () => {

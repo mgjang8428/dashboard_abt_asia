@@ -33,6 +33,7 @@ export function usePostingEditor() {
       html: data.getData('text/html'),
       text: data.getData('text/plain'),
       imageFiles: Array.from(data.items).filter((item) => item.kind === 'file' && item.type.startsWith('image/')).length,
+      fromCodeEditor: Array.from(data.types).includes('vscode-editor-data'),
     })
     setDroppedImages(result.kind === 'insert' ? result.droppedImages : 0)
     if (result.kind === 'default') return
