@@ -7,7 +7,8 @@ const bandStyle = 'bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-900'
 /** 왼쪽에 HTML 입력 칸, 오른쪽에 미리보기. 좁은 화면에서는 위아래로 둔다. */
 function PostingEditor() {
   const inputId = useId()
-  const { draft, saving, error, previewDoc, lengthText, tooLong, change, save, cancel } = usePostingEditor()
+  const { draft, saving, error, previewDoc, lengthText, tooLong, pasteNotice, change, paste, save, cancel } =
+    usePostingEditor()
 
   return (
     <div className="flex flex-col gap-3">
@@ -23,6 +24,7 @@ function PostingEditor() {
             value={draft}
             disabled={saving}
             onChange={(event) => change(event.target.value)}
+            onPaste={paste}
             className="h-64 w-full resize-none font-mono md:h-[55vh]"
           />
         </div>
@@ -31,6 +33,10 @@ function PostingEditor() {
           <PostingBodyFrame srcDoc={previewDoc} title="미리보기" className="h-64 md:h-[55vh]" />
         </div>
       </div>
+
+      <p role="status" className="text-sm text-yellow-800 empty:hidden">
+        {pasteNotice}
+      </p>
 
       {error && (
         <p role="alert" className="text-sm text-red-700">
