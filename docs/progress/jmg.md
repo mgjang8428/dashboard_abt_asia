@@ -10,8 +10,17 @@
 - [x] 명세 9장의 질문에 답하기. `pdfjs-dist` 추가 승인, 경력과 전화번호는 가져오지 않음 (사용자, 2026-12-30)
 - [x] 명세 승인 (2026-12-30)
 - [ ] 1단계 실험: `pdfjs-dist`가 GAS 웹앱에서 한글 PDF를 읽는지 확인
+    - [x] 임시 화면(관리 > PDF 읽기 실험 (임시))과 `client/src/model/recruit/pdfText.ts` 구현. 로컬 Chrome과 제한한 iframe에서 한글 PDF를 읽음. client 461개, server 1031개 통과 (2026-12-30)
+    - [x] 최신 `develop`(#9) 반영. 전체 검사 통과, client 549개, server 1122개 (2026-12-31)
+    - [x] `jmg` 시트에 `보류`인 지원자가 없는 것을 확인 (사용자, 2026-12-31)
+    - [x] 사용자 확인을 받아 커밋하고 push (2026-12-31)
+    - [ ] 배포한 뒤 `jmg` 시트의 단계 값 바꾸기(사용자). `docs/sheet-changes.md`의 2026-12-28 항목 4~6번
+    - [ ] 웹앱에서 확인(사용자, 지어낸 PDF): `worker`와 `main` 두 방식, Word와 한글에서 저장한 PDF, 첫 화면이 느려졌는지. `FAILED`가 나오면 라이브러리를 넣는 방식을 바꿈
+    - [ ] 결과를 보고 계속할지 정하기. `dist/index.html`이 416KB에서 2.4MB(gzip 약 127KB에서 754KB)로 커짐
+    - [ ] 임시 화면 지우기: `pages/admin/pdf-test` 폴더, `AdminRoutes.tsx`와 `useAdminPage.ts`의 `pdfTest`
 - [ ] `kjw`에게 알리기: `kjw`의 할 일 "이력서 PDF에서 전화번호와 이메일 자동 입력"의 이메일을 0012에 합침, 전화번호는 만들지 않음, 0007의 등록·수정 창과 희망 연봉 규칙이 바뀜
-- [ ] `feature/kjw/board-columns`가 `develop`에 합쳐지면 최신 `develop`을 반영하고 구현 시작. 라이브러리 실험은 그 전에 할 수 있음
+- [x] `feature/kjw/board-columns`가 `develop`에 합쳐짐 (#9, 2026-12-30)
+- [ ] 실험이 되고 `kjw`가 0007 변경을 확인하면 명세 7장의 2단계부터 구현
 
 ## client 폴더 구조 개편 (완료)
 
