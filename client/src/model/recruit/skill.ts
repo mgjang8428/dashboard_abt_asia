@@ -8,6 +8,16 @@ export function hasSkill(skills: string[], skill: string): boolean {
   return skills.some((item) => skillKey(item) === key)
 }
 
+/** 쉼표나 줄바꿈으로 나눈 글을 스킬에 더한다. 빈 값과 이미 있는 스킬은 넣지 않는다. */
+export function addSkills(skills: string[], text: string): string[] {
+  const next = [...skills]
+  for (const part of text.split(/[,\n]/)) {
+    const skill = part.trim()
+    if (skill && !hasSkill(next, skill)) next.push(skill)
+  }
+  return next
+}
+
 /** 가진 사람이 많은 순, 같으면 가나다순. people에는 사람마다의 스킬을 넘긴다. */
 export function rankSkills(people: string[][]): string[] {
   const counts = new Map<string, { name: string; count: number }>()

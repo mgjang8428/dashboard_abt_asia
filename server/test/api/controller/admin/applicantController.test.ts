@@ -30,6 +30,7 @@ const FULL_VALUES = {
     portfolio_link: 'https://example.com/secret-portfolio',
     desired_salary: '4500',
     memo: '@비밀메모',
+    skills: [] as string[],
 }
 
 const EMPTY_VALUES = {
@@ -281,6 +282,77 @@ describe('POST /admin/applicants', () => {
 
         expect(error.mock.calls[0]).toEqual(['지원자 1번: 단계 이력 저장에 실패했고 되돌리지 못했습니다. 시트에서 삭제시각을 적어 주세요'])
         expect(JSON.stringify(error.mock.calls.map(([message]) => message))).not.toContain('비밀')
+        vi.restoreAllMocks()
+    })
+
+    it.each<[string, string[], string, string[]]>([
+        ['공백, 빈 값, 겹친 값', ['포토샵', ' 일본어 ', '', '포토샵'], '포토샵, 일본어', ['포토샵', '일본어']],
+        ['대소문자만 다른 값', ['Figma', 'figma'], 'Figma', ['Figma']],
+        ['한글 자모만 다른 값', ['포토샵', '포토샵'.normalize('NFD')], '포토샵', ['포토샵']],
+        ['빈 배열', [], '', []],
+    ])('스킬이 %s이면 정리해서 태그에 적는다', (_name, skills, cell, saved) => {
+        const response = create({ ...FULL_VALUES, skills })
+
+        expect(response.status).toBe(200)
+        expect(response.data).toHaveProperty('skills', saved)
+        expect(rows().applicants[0].태그).toBe(cell)
+        expect(board().applicants[0].skills).toEqual(saved)
+    })
+
+    const numberedSkills = (count: number) => Array.from({ length: count }, (_, index) => `스킬${index + 1}`)
+
+    it.each<[string, string[]]>([
+        ['50자', ['가'.repeat(50)]],
+        ['30개', numberedSkills(30)],
+        ['겹친 값을 빼면 30개', [...numberedSkills(30), '스킬1', '']],
+    ])('스킬이 %s이면 저장한다', (_name, skills) => {
+        expect(create({ ...FULL_VALUES, skills }).status).toBe(200)
+    })
+
+    it.each<[string, unknown, string]>([
+        ['없음', undefined, 'skills이(가) 올바르지 않습니다'],
+        ['문자열', '비밀스킬', 'skills이(가) 올바르지 않습니다'],
+        ['문자열이 아닌 값이 있는 배열', ['비밀스킬', 1], 'skills이(가) 올바르지 않습니다'],
+        ['쉼표', ['비밀스킬, 일본어'], '스킬 이름에는 쉼표와 줄바꿈을 넣을 수 없습니다'],
+        ['줄바꿈', ['비밀스킬\n일본어'], '스킬 이름에는 쉼표와 줄바꿈을 넣을 수 없습니다'],
+        ['51자', ['비'.repeat(51)], '스킬은(는) 50자까지 적을 수 있습니다'],
+        ['31개', numberedSkills(31), '스킬은 30개까지 적을 수 있습니다'],
+        ['= 시작', ['일본어', ' =비밀스킬'], "'='로 시작하는 값은 적을 수 없습니다"],
+    ])('skills가 %s이면 400이고 시트가 그대로이며 메시지에 값이 없다', (_name, skills, message) => {
+        expect(create({ ...FULL_VALUES, skills })).toEqual({ status: 400, data: { code: 'INVALID', message } })
+        expect(rows()).toEqual({ applicants: [], histories: [] })
+    })
+
+    it('정보를 수정해도 태그가 그대로이고, 보낸 skills는 쓰지 않는다', () => {
+        const created = create({ ...FULL_VALUES, skills: ['포토샵', '일본어'] }).data as ApplicantResponse
+
+        const response = serverApi({
+            method: 'PUT', url: '/admin/applicants', token: adminToken,
+            data: { applicant_id: 1, updated_at: created.updated_at, name: '새이름', skills: [] },
+        })
+
+        expect(response.status).toBe(200)
+        expect(response.data).toHaveProperty('skills', ['포토샵', '일본어'])
+        expect(rows().applicants[0]).toMatchObject({ 이름: '새이름', 태그: '포토샵, 일본어' })
+    })
+
+    it('등록한 스킬은 재추천으로 추가한 카드에도 복사되고, 로그에는 스킬 값이 없다', () => {
+        insertPosting(container.cradle, { posting_id: 'P-3', title: '새 공고', status: '진행' })
+        takeLogs(container.cradle)
+        const spies = (['debug', 'info', 'warn', 'error'] as const).map((level) => vi.spyOn(container.cradle.logger, level))
+        const created = create({ ...FULL_VALUES, skills: ['비밀스킬'] }).data as ApplicantResponse
+        serverApi({
+            method: 'PUT', url: '/admin/applicants/stage', token: adminToken,
+            data: { applicant_id: 1, updated_at: created.updated_at, stage: 'REJECTED' },
+        })
+
+        const response = serverApi({
+            method: 'POST', url: '/admin/applicants/recommend', token: adminToken, data: { applicant_id: 1, posting_id: 'P-3' },
+        })
+
+        expect(response.status).toBe(200)
+        expect(rows().applicants.map((row) => row.태그)).toEqual(['비밀스킬', '비밀스킬'])
+        expect(JSON.stringify(spies.map((spy) => spy.mock.calls))).not.toContain('비밀스킬')
         vi.restoreAllMocks()
     })
 

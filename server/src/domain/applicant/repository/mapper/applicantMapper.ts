@@ -1,6 +1,6 @@
 import type { Fields } from '../../../../common/fields.ts'
 import { toNum, type SheetRecord } from '../../../../common/sheet/sheetFormat.ts'
-import { Applicant, type ApplicantStage } from '../../entity/applicant.ts'
+import { Applicant, uniqueSkills, type ApplicantStage } from '../../entity/applicant.ts'
 
 /** 엔티티의 값 이름 → `지원자` 탭의 열 이름. */
 export const APPLICANT_COLUMNS = {
@@ -57,7 +57,7 @@ export class ApplicantMapper {
             interview_round: toRound(record[APPLICANT_COLUMNS.interview_round]),
             email: record[APPLICANT_COLUMNS.email],
             phone: record[APPLICANT_COLUMNS.phone],
-            skills: toSkills(record[APPLICANT_COLUMNS.skills]),
+            skills: uniqueSkills(record[APPLICANT_COLUMNS.skills].split(',')),
             source_applicant_id: toSourceId(record[APPLICANT_COLUMNS.source_applicant_id]),
             career_summary: record[APPLICANT_COLUMNS.career_summary],
             portfolio_link: record[APPLICANT_COLUMNS.portfolio_link],
@@ -103,18 +103,6 @@ export function toStage(text: string): ApplicantStage | null {
     const normalized = text.normalize('NFC').replace(/\s/g, '')
     const stages = Object.keys(STAGE_TEXTS) as ApplicantStage[]
     return stages.find((stage) => STAGE_TEXTS[stage] === normalized) ?? LEGACY_STAGE_TEXTS[normalized] ?? null
-}
-
-/** 쉼표로 나눈 스킬. 빈 값은 버리고, 대소문자, 앞뒤 공백, 한글 자모만 다른 것은 처음 것만 남긴다. */
-function toSkills(text: string): string[] {
-    const skills = new Map<string, string>()
-    for (const skill of text.split(',').map((part) => part.trim())) {
-        const key = skill.normalize('NFC').toLowerCase()
-        if (skill !== '' && !skills.has(key)) {
-            skills.set(key, skill)
-        }
-    }
-    return [...skills.values()]
 }
 
 /** 원래 지원자 번호. 비었거나 1 이상의 정수가 아니면 null. */

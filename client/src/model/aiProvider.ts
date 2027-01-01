@@ -33,3 +33,6 @@ export async function getAiSetting(): Promise<AiSetting> {
 export async function updateAiSetting(change: AiSettingChange): Promise<AiSetting> {
   return (await api.put<AiSetting>('/admin/settings/ai', change)).data
 }
+
+/** AI 기능이 꺼져 있을 때 입력 창에 보이는 안내. */
+export const AI_OFF = 'AI 기능이 비활성화되어 있습니다. 내용을 직접 적어 주세요'

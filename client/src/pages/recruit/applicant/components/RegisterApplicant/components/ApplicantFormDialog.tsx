@@ -1,9 +1,11 @@
 import type { NewApplicant } from '../../../../../../model/recruit/applicantApi.ts'
 import { useApplicantForm } from '../../../hooks/useApplicantForm.ts'
-import ApplicantFormFrame from '../../ApplicantFormFrame/ApplicantFormFrame.tsx'
+import { useBlockFileDrop } from '../hooks/useBlockFileDrop.ts'
+import RegisterFormFrame from './RegisterFormFrame.tsx'
 
 interface Props {
   postingId: string
+  postingTitle: string
   /** 이 공고에 있는 지원자의 이름. */
   names: string[]
   onSave: (applicant: NewApplicant) => Promise<void>
@@ -11,20 +13,11 @@ interface Props {
 }
 
 /** 지원자 등록 창. 그리면 바로 열린다. */
-function ApplicantFormDialog({ postingId, names, onSave, onClose }: Props) {
+function ApplicantFormDialog({ postingId, postingTitle, names, onSave, onClose }: Props) {
   const model = useApplicantForm({ postingId, names, onSave })
+  useBlockFileDrop()
 
-  return (
-    <ApplicantFormFrame
-      title="지원자 등록"
-      submitLabel="등록"
-      savingLabel="등록하는 중..."
-      discardTitle="등록 취소"
-      model={model}
-      withMemo
-      onClose={onClose}
-    />
-  )
+  return <RegisterFormFrame postingTitle={postingTitle} model={model} onClose={onClose} />
 }
 
 export default ApplicantFormDialog

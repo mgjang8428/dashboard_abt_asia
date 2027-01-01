@@ -40,6 +40,7 @@ describe('applicantApi', () => {
       portfolio_link: '',
       desired_salary: '4500',
       memo: '',
+      skills: ['포토샵'],
     }
     vi.mocked(callServer).mockResolvedValue({ status: 200, data: { applicant_id: 1 } })
 

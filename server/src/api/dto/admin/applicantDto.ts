@@ -16,6 +16,7 @@ export interface CreateApplicantRequest {
     portfolio_link: string
     desired_salary: string
     memo: string
+    skills: string[]
 }
 
 export interface RecommendApplicantRequest {
@@ -80,7 +81,7 @@ export interface UpdateApplicantMemoRequest {
     memo: string
 }
 
-/** 값의 규칙은 엔티티가 확인하고, 여기서는 모두 문자열인지만 본다. 선택 항목은 빈 문자열로 받는다. */
+/** 값의 규칙은 엔티티가 확인하고, 여기서는 형식만 본다. 선택 항목은 빈 문자열, 스킬이 없으면 빈 배열로 받는다. */
 export function parseCreateApplicantRequest({ data }: ApiRequest): CreateApplicantRequest {
     const body = (data ?? {}) as Record<string, unknown>
     return {
@@ -94,6 +95,7 @@ export function parseCreateApplicantRequest({ data }: ApiRequest): CreateApplica
         portfolio_link: requireText(body.portfolio_link, 'portfolio_link'),
         desired_salary: requireText(body.desired_salary, 'desired_salary'),
         memo: requireText(body.memo, 'memo'),
+        skills: requireTexts(body.skills, 'skills'),
     }
 }
 
@@ -167,6 +169,14 @@ function requireText(value: unknown, name: string): string {
         throw new DomainError(`${name}이(가) 올바르지 않습니다`)
     }
     return value
+}
+
+/** 문자열의 배열인지 확인한다. */
+function requireTexts(value: unknown, name: string): string[] {
+    if (!Array.isArray(value)) {
+        throw new DomainError(`${name}이(가) 올바르지 않습니다`)
+    }
+    return value.map((item) => requireText(item, name))
 }
 
 /** 1 이상의 정수인지 확인한다. */

@@ -84,11 +84,11 @@ export class ApplicantService {
      * 공고에 지원자를 서류접수로 등록하고 단계 이력을 한 행 남긴다. 같은 이름은 화면에서 묻고 여기서는 막지 않는다.
      * 관리자가 보드에서 받는 모양으로 돌려준다.
      */
-    create({ posting_id, requester_id, ...profile }: CreateApplicantCommand): ApplicantResult {
+    create({ posting_id, requester_id, skills, ...profile }: CreateApplicantCommand): ApplicantResult {
         const applicant = this.runAsAdmin(requester_id, () => {
             this.assertOpenPosting(posting_id)
             const at = formatDateTime(this.now())
-            const created = Applicant.create(posting_id, profile, at)
+            const created = Applicant.create(posting_id, profile, skills, at)
             // 한쪽 탭만 쓰이지 않게, 쓰기 전에 두 탭을 읽어 본다
             this.assertAllRowsReadable()
             return this.insertWithHistory(created, at)

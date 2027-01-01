@@ -376,6 +376,7 @@ describe('연락처와 전화번호', () => {
         portfolio_link: '',
         desired_salary: '',
         memo: '',
+        skills: [],
     }
 
     const create = (values: Record<string, unknown> = {}) =>

@@ -45,6 +45,10 @@ const NEW_LINK_PATTERN = /^https:\/\//i
 
 const MAX_SALARY = 100_000
 
+const MAX_SKILL_LENGTH = 50
+
+const MAX_SKILLS = 30
+
 /** 숫자와 소수점만 있는 희망 연봉은 금액(만원)으로 보고, 그 밖의 값은 글로 본다. */
 const NUMERIC_SALARY_PATTERN = /^[\d.]+$/
 
@@ -80,7 +84,7 @@ export class Applicant {
     email: string
     /** 전화번호. 민감한 값. 적지 않은 기존 행은 빈 문자열. */
     phone: string
-    /** 이력서에서 찾은 스킬. 없으면 빈 배열. */
+    /** 스킬. 등록할 때 적는다. 없으면 빈 배열. */
     skills: string[]
     /** 재추천으로 추가할 때 고른 불합격 지원자의 번호. 직접 등록했으면 null. */
     readonly source_applicant_id: number | null
@@ -123,13 +127,15 @@ export class Applicant {
      * 서류접수에서 시작하는 새 지원자를 만든다. 값의 앞뒤 공백을 지우고, 규칙에 어긋난 값이 있으면 에러를 낸다.
      * 에러 메시지에는 적은 값을 넣지 않는다.
      */
-    static create(posting_id: string, profile: ApplicantProfile, at: string): Applicant {
+    static create(posting_id: string, profile: ApplicantProfile, skills: string[], at: string): Applicant {
         const values = normalizeProfile(profile)
         assertProfile(values, at.slice(0, 10))
         assertContacts(values)
+        const cleanedSkills = uniqueSkills(skills)
+        assertSkills(cleanedSkills)
         return new Applicant({
             ...values,
-            skills: [],
+            skills: cleanedSkills,
             source_applicant_id: null,
             applicant_id: null,
             posting_id,
@@ -283,6 +289,18 @@ export class Applicant {
     }
 }
 
+/** 앞뒤 공백과 빈 값을 버리고, 대소문자, 앞뒤 공백, 한글 자모만 다른 것은 처음 것만 남긴다. */
+export function uniqueSkills(values: readonly string[]): string[] {
+    const skills = new Map<string, string>()
+    for (const skill of values.map((value) => value.trim())) {
+        const key = skill.normalize('NFC').toLowerCase()
+        if (skill !== '' && !skills.has(key)) {
+            skills.set(key, skill)
+        }
+    }
+    return [...skills.values()]
+}
+
 /**
  * 옮긴 뒤의 면접 차수. 면접요청과 면접완료에만 차수가 있다.
  * 면접을 본 뒤(면접완료) 다시 면접요청으로 가면 다음 차수다. 마지막 차수를 모르면 1차로 본다.
@@ -349,6 +367,18 @@ function assertProfile(values: Partial<ApplicantProfile>, today: string): void {
 function assertNotFormula(values: readonly string[]): void {
     if (values.some((value) => value.trim().startsWith('='))) {
         throw new DomainError("'='로 시작하는 값은 적을 수 없습니다")
+    }
+}
+
+/** 새로 적는 스킬의 규칙. 시트에는 쉼표로 이어 적으므로 이름에 쉼표가 있으면 나뉘어 읽힌다. */
+function assertSkills(skills: readonly string[]): void {
+    assertNotFormula(skills)
+    if (skills.some((skill) => /[,\r\n]/.test(skill))) {
+        throw new DomainError('스킬 이름에는 쉼표와 줄바꿈을 넣을 수 없습니다')
+    }
+    skills.forEach((skill) => assertLength(skill, MAX_SKILL_LENGTH, '스킬'))
+    if (skills.length > MAX_SKILLS) {
+        throw new DomainError(`스킬은 ${MAX_SKILLS}개까지 적을 수 있습니다`)
     }
 }
 

@@ -4,7 +4,6 @@ import { emptyApplicantForm, MAX_LENGTHS } from '../../../../../../src/model/rec
 import type { Applicant } from '../../../../../../src/model/recruit/postingApi.ts'
 import ApplicantEditDialog from '../../../../../../src/pages/recruit/applicant/components/ApplicantDetail/components/ApplicantEditDialog.tsx'
 import ApplicantFormFrame from '../../../../../../src/pages/recruit/applicant/components/ApplicantFormFrame/ApplicantFormFrame.tsx'
-import ApplicantFormDialog from '../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/components/ApplicantFormDialog.tsx'
 import { toResumeNotice, type ApplicantFormModel } from '../../../../../../src/pages/recruit/applicant/hooks/useApplicantForm.ts'
 
 const applicant: Applicant = {
@@ -73,25 +72,24 @@ const withSalary = (desired_salary: string) => ({ ...emptyApplicantForm('2026-12
 
 describe('ApplicantFormFrame', () => {
   it('창을 열면 AI를 확인하는 중이라, 안내 두 줄과 막힌 파일 입력이 보인다', () => {
-    const register = renderToStaticMarkup(
-      <ApplicantFormDialog postingId="P-1" names={[]} onSave={async () => {}} onClose={() => {}} />,
-    )
     const edit = renderToStaticMarkup(
       <ApplicantEditDialog applicant={applicant} onSave={async () => {}} onClose={() => {}} />,
     )
 
-    for (const html of [register, edit]) {
-      for (const guide of guides) expect(html).toContain(guide)
-      expect(html).toContain('AI로 지원자 정보 입력')
-      expect(html).toContain('사용하는 AI를 확인하는 중...')
-      expect(html).toContain('aria-label="이력서 파일 선택"')
-      expect(html.match(/type="file"[^>]*disabled=""/g)).toHaveLength(1)
-      expect(html).not.toContain('Gemini')
-      expect(html).not.toContain('Claude')
-      expect(html.match(/type="file"/g)).toHaveLength(1)
-      expect(html).not.toContain('읽는 중...')
-      expect(html).not.toContain('에서 읽음')
-    }
+    for (const guide of guides) expect(edit).toContain(guide)
+    expect(edit).toContain('AI로 지원자 정보 입력')
+    expect(edit).toContain('사용하는 AI를 확인하는 중...')
+    expect(edit).toContain('aria-label="이력서 파일 선택"')
+    expect(edit.match(/type="file"[^>]*disabled=""/g)).toHaveLength(1)
+    expect(edit).not.toContain('Gemini')
+    expect(edit).not.toContain('Claude')
+    expect(edit.match(/type="file"/g)).toHaveLength(1)
+    expect(edit).not.toContain('읽는 중...')
+    expect(edit).not.toContain('에서 읽음')
+    // 수정 창에는 등록 창의 스킬 칸, 끌어다 놓기 안내, 메모 칸이 없다
+    expect(edit).not.toContain('스킬')
+    expect(edit).not.toContain('끌어다')
+    expect(edit).not.toContain('한 줄 메모')
   })
 
   it.each(providers)('%s가 켜져 있으면 제목에 이름이 나오고 파일을 고를 수 있다', (provider, name, other) => {

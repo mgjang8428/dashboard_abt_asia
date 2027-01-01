@@ -1,8 +1,8 @@
 import type { ApplicantProfile, NewApplicant } from './applicantApi.ts'
 import type { Applicant } from './postingApi.ts'
 
-/** 등록 창에 입력한 값. */
-export type ApplicantForm = Omit<NewApplicant, 'posting_id'>
+/** 등록 창과 수정 창의 글자 칸. 스킬은 알약으로 따로 다룬다. */
+export type ApplicantForm = Omit<NewApplicant, 'posting_id' | 'skills'>
 
 /** 칸마다 적을 수 있는 글자 수. */
 export const MAX_LENGTHS = {
@@ -48,7 +48,7 @@ function missingContact({ email, phone }: { email: string; phone: string }): str
 }
 
 /** 앞뒤 공백을 지운 보낼 값. 필수 값이 비었으면 안내 문구를 돌려준다. 나머지 규칙은 서버가 판단한다. */
-export function toNewApplicant(form: ApplicantForm, postingId: string): NewApplicant | string {
+export function toNewApplicant(form: ApplicantForm, postingId: string, skills: string[] = []): NewApplicant | string {
   const applicant: NewApplicant = {
     posting_id: postingId,
     name: form.name.trim(),
@@ -60,6 +60,7 @@ export function toNewApplicant(form: ApplicantForm, postingId: string): NewAppli
     portfolio_link: form.portfolio_link.trim(),
     desired_salary: form.desired_salary.trim(),
     memo: form.memo.trim(),
+    skills,
   }
   if (!applicant.name) return '이름을 입력해 주세요'
   if (!applicant.applied_on) return '지원일을 입력해 주세요'

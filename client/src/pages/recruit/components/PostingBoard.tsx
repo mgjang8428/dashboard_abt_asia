@@ -71,7 +71,7 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
             >
               지난 지원자 찾기
             </button>
-            <RegisterApplicant postingId={posting.posting_id} />
+            <RegisterApplicant postingId={posting.posting_id} postingTitle={posting.title} />
           </div>
         )}
       </div>

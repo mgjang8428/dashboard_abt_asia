@@ -1,4 +1,4 @@
-import { AI_NAMES } from '../../../../../../model/aiProvider.ts'
+import { AI_NAMES, AI_OFF } from '../../../../../../model/aiProvider.ts'
 import type { FormAi, ResumeFileState } from '../../../../../../store/recruit/applicantFormStore.ts'
 
 interface Props {
@@ -17,8 +17,6 @@ interface Props {
 }
 
 const secondaryButton = 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-
-const AI_OFF = 'AI 기능이 비활성화되어 있습니다. 내용을 직접 적어 주세요'
 
 /** 이력서를 골라 AI로 읽는 영역. */
 function ResumePicker({ ai, file, notice, disabled, onRetry, onPick, onRemove }: Props) {

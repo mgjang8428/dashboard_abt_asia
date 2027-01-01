@@ -15,10 +15,12 @@ export interface NewApplicant {
   /** 만원 단위의 숫자이거나 글. */
   desired_salary: string
   memo: string
+  /** 없으면 빈 배열. */
+  skills: string[]
 }
 
 /** 수정 창에서 고치는 값. 메모는 따로 저장한다. */
-export type ApplicantProfile = Omit<NewApplicant, 'posting_id' | 'memo'>
+export type ApplicantProfile = Omit<NewApplicant, 'posting_id' | 'memo' | 'skills'>
 
 /** 정보를 고칠 때 보내는 값. 바뀐 항목만 담고, 빈 문자열은 값을 지운다. */
 export interface ApplicantUpdate extends Partial<ApplicantProfile> {

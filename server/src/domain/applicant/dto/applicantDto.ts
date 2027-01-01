@@ -17,6 +17,7 @@ export interface FindBoardQuery extends FindBoardsQuery {
 
 export interface CreateApplicantCommand extends ApplicantProfile {
     posting_id: string
+    skills: string[]
     /** 요청한 관리자의 계정 번호. */
     requester_id: number
 }

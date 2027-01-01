@@ -9,6 +9,7 @@ import {
   createApplicantEditStore,
   createApplicantFormStore,
   selectReading,
+  type ApplicantFormState,
 } from '../../../../store/recruit/applicantFormStore.ts'
 import { useRecruitStore } from '../../../../store/recruit/recruitStore.ts'
 
@@ -26,21 +27,38 @@ const FIELD_LABELS: Record<AutofillField, string> = {
   desired_salary: '희망 연봉',
 }
 
-/** 다 읽은 뒤의 안내. 바꾸거나 직접 확인할 칸이 없으면 null이고, 파일 옆의 안내만 보인다. */
-export function toResumeNotice(result: ResumeExtract | null): string | null {
-  if (!result) return null
+// 칸 이름은 모두 받침으로 끝나 조사가 같다
+const fieldNames = (fields: AutofillField[]) => fields.map((field) => FIELD_LABELS[field]).join(', ')
+
+/** 읽은 결과의 칸을 바꾼 칸, 찾지 못한 칸, 직접 확인할 칸으로 나눈다. */
+function sortFields(result: ResumeExtract) {
   const changed = AUTOFILL_FIELDS.filter((field) => result[field])
   const empty = AUTOFILL_FIELDS.filter((field) => !result[field])
   const invalid = empty.filter((field) => result.invalid_fields.includes(field))
   const missing = empty.filter((field) => !invalid.includes(field))
+  return { changed, missing, invalid }
+}
+
+/** 등록 창에서 못 찾은 칸을 알리는 글. 바꾸거나 직접 확인할 칸이 없으면 파일 옆의 안내만 보인다. */
+export function toResumeNotes(result: ResumeExtract | null): string[] {
+  if (!result) return []
+  const { changed, missing, invalid } = sortFields(result)
+  if (changed.length === 0 && invalid.length === 0) return []
+  return [
+    missing.length > 0 && `${fieldNames(missing)}은 찾지 못했습니다.`,
+    invalid.length > 0 && `${fieldNames(invalid)}은 직접 확인해 주세요.`,
+  ].filter((note) => note !== false)
+}
+
+/** 다 읽은 뒤의 안내. 바꾸거나 직접 확인할 칸이 없으면 null이고, 파일 옆의 안내만 보인다. */
+export function toResumeNotice(result: ResumeExtract | null): string | null {
+  if (!result) return null
+  const { changed, invalid } = sortFields(result)
   if (changed.length === 0 && invalid.length === 0) return null
 
-  // 칸 이름은 모두 받침으로 끝나 조사가 같다
-  const names = (fields: AutofillField[]) => fields.map((field) => FIELD_LABELS[field]).join(', ')
   return [
-    changed.length > 0 && `${names(changed)}을 바꿨습니다.`,
-    missing.length > 0 && `${names(missing)}은 찾지 못했습니다.`,
-    invalid.length > 0 && `${names(invalid)}은 직접 확인해 주세요.`,
+    changed.length > 0 && `${fieldNames(changed)}을 바꿨습니다.`,
+    ...toResumeNotes(result),
     changed.length > 0 && `${AI_NAMES[result.provider]}가 읽은 값이라 틀릴 수 있으니 PDF와 비교한 뒤 저장해 주세요`,
   ]
     .filter(Boolean)
@@ -99,12 +117,36 @@ export type ApplicantFormModel = ReturnType<typeof useFormStore> & {
   today: string
 }
 
+export type RegisterFormModel = ApplicantFormModel &
+  Pick<ApplicantFormState, 'skills' | 'skillDraft' | 'dropError' | 'typeSkill' | 'commitSkill' | 'removeSkill'> & {
+    /** 못 찾은 칸을 알리는 글. */
+    resumeNotes: string[]
+    dropFiles: (files: File[]) => void
+  }
+
 /** 지원자 등록 창의 상태와 동작. */
-export function useApplicantForm({ postingId, names, onSave }: Options): ApplicantFormModel {
+export function useApplicantForm({ postingId, names, onSave }: Options): RegisterFormModel {
   const [today] = useState(() => koreanDate(new Date()))
   const [store] = useState(() => createApplicantFormStore({ postingId, names, today, save: onSave }))
 
-  return { today, ...useFormStore(store) }
+  const model = useFormStore(store)
+  const skills = useStore(store, (s) => s.skills)
+  const skillDraft = useStore(store, (s) => s.skillDraft)
+  const dropError = useStore(store, (s) => s.dropError)
+  const result = useStore(store, (s) => s.result)
+
+  return {
+    today,
+    ...model,
+    skills,
+    skillDraft,
+    dropError,
+    resumeNotes: model.reading ? [] : toResumeNotes(result),
+    dropFiles: (files) => void store.getState().dropFiles(files),
+    typeSkill: (text) => store.getState().typeSkill(text),
+    commitSkill: () => store.getState().commitSkill(),
+    removeSkill: (skill) => store.getState().removeSkill(skill),
+  }
 }
 
 /** 정보 수정 창의 상태와 동작. 창을 열 때의 값을 채우고, 그때의 수정시각을 함께 보낸다. */

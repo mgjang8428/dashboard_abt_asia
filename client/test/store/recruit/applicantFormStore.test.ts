@@ -611,3 +611,100 @@ describe('applicantFormStore 지금 AI', () => {
     expect(store.getState().ai).toStrictEqual({ status: 'checking' })
   })
 })
+
+describe('applicantFormStore 스킬', () => {
+  beforeEach(() => {
+    save.mockReset().mockResolvedValue()
+    extract.mockReset().mockResolvedValue(resume)
+    loadSetting.mockReset().mockResolvedValue(aiSetting())
+  })
+
+  it('쉼표를 적거나 붙여넣으면 알약이 되고, 같은 스킬은 더하지 않는다', () => {
+    const store = closedRegister()
+
+    store.getState().typeSkill('Figma')
+    expect(store.getState()).toMatchObject({ skills: [], skillDraft: 'Figma' })
+    store.getState().typeSkill('Figma,')
+    store.getState().typeSkill('포토샵, 일본어')
+    store.getState().typeSkill(' figma ')
+    store.getState().commitSkill()
+
+    expect(store.getState()).toMatchObject({ skills: ['Figma', '포토샵', '일본어'], skillDraft: '' })
+    store.getState().removeSkill('포토샵')
+    expect(store.getState().skills).toStrictEqual(['Figma', '일본어'])
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('적다 만 글자도 등록할 때 함께 보낸다', async () => {
+    const store = opened('지원자B')
+    store.getState().typeSkill('포토샵,')
+    store.getState().typeSkill('일본어')
+
+    await store.getState().submit()
+
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ skills: ['포토샵', '일본어'] }))
+  })
+
+  it.each(['포토샵', '포토샵,'])('스킬만 적어도("%s") 닫을 때 한 번 더 묻는다', (text) => {
+    const store = closedRegister()
+    store.getState().typeSkill(text)
+
+    store.getState().requestClose()
+
+    expect(store.getState()).toMatchObject({ confirming: 'discard', done: false })
+  })
+
+  it('이력서를 올려도 전화번호와 스킬은 바뀌지 않는다', async () => {
+    const store = await registering()
+    store.getState().change('phone', '010-0000-0000')
+    store.getState().typeSkill('포토샵,')
+
+    await store.getState().pickFile(pdf())
+
+    expect(store.getState().form.phone).toBe('010-0000-0000')
+    expect(store.getState().skills).toStrictEqual(['포토샵'])
+  })
+
+  it('놓은 파일이 하나면 고른 것처럼 읽는다', async () => {
+    const store = await registering()
+
+    await store.getState().dropFiles([pdf()])
+
+    expect(extract).toHaveBeenCalledTimes(1)
+    expect(store.getState().file).toMatchObject({ status: 'done' })
+  })
+
+  it('파일을 여러 개 놓으면 읽지 않고 알리며, 다시 고르면 안내를 지운다', async () => {
+    const store = await registering()
+    store.getState().change('name', '적은이름')
+
+    await store.getState().dropFiles([pdf(), pdf()])
+
+    expect(extract).not.toHaveBeenCalled()
+    expect(store.getState()).toMatchObject({ dropError: '파일을 하나만 올려 주세요', file: null })
+    expect(store.getState().form.name).toBe('적은이름')
+    await store.getState().pickFile(pdf())
+    expect(store.getState().dropError).toBeNull()
+  })
+
+  it('AI가 꺼져 있거나 확인 중이면 놓아도 읽지 않는다', async () => {
+    const checking = closedRegister()
+    await checking.getState().dropFiles([pdf()])
+    loadSetting.mockResolvedValue(aiSetting({ enabled: false }))
+    const off = await registering()
+    await off.getState().dropFiles([pdf()])
+    await off.getState().dropFiles([pdf(), pdf()])
+
+    expect(extract).not.toHaveBeenCalled()
+    for (const store of [checking, off]) expect(store.getState()).toMatchObject({ file: null, dropError: null })
+  })
+
+  it('놓은 파일도 형식을 확인하고, 보내지 않은 파일은 따로 표시한다', async () => {
+    const store = await registering()
+
+    await store.getState().dropFiles([pdf('a.txt')])
+
+    expect(extract).not.toHaveBeenCalled()
+    expect(store.getState().file).toMatchObject({ status: 'failed', rejected: true })
+  })
+})

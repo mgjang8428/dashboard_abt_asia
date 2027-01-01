@@ -46,7 +46,9 @@ describe('applicantForm', () => {
       portfolio_link: '',
       desired_salary: '',
       memo: '',
+      skills: [],
     })
+    expect(toNewApplicant(form, 'P-1', ['포토샵'])).toMatchObject({ skills: ['포토샵'] })
   })
 
   it('이름과 지원일이 없으면 안내를 돌려준다', () => {
