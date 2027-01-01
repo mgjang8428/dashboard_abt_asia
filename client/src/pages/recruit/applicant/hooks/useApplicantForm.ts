@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
-import type { ApplicantProfile, NewApplicant } from '../../../../model/recruit/applicantApi.ts'
+import type { ApplicantProfile, NewApplicant, ResumeExtract } from '../../../../model/recruit/applicantApi.ts'
 import { koreanDate, MAX_LENGTHS, toEditForm, unreadableFields, type ApplicantForm } from '../../../../model/recruit/applicantForm.ts'
 import type { Applicant } from '../../../../model/recruit/postingApi.ts'
-import {
-  AUTOFILL_FIELDS,
-  mergeResumes,
-  type AutofillField,
-  type ResumeResults,
-  type ResumeSource,
-} from '../../../../model/recruit/resumeAutofill.ts'
+import { AUTOFILL_FIELDS, type AutofillField } from '../../../../model/recruit/resumeAutofill.ts'
 import {
   createApplicantEditStore,
   createApplicantFormStore,
@@ -32,10 +26,13 @@ const FIELD_LABELS: Record<AutofillField, string> = {
 }
 
 /** 다 읽은 뒤의 안내. 바꾸거나 직접 확인할 칸이 없으면 null이고, 파일 옆의 안내만 보인다. */
-export function toResumeNotice(results: ResumeResults): string | null {
-  const { values, missing, invalid } = mergeResumes(results)
-  const changed = AUTOFILL_FIELDS.filter((field) => values[field])
-  if (Object.keys(results).length === 0 || (changed.length === 0 && invalid.length === 0)) return null
+export function toResumeNotice(result: ResumeExtract | null): string | null {
+  if (!result) return null
+  const changed = AUTOFILL_FIELDS.filter((field) => result[field])
+  const empty = AUTOFILL_FIELDS.filter((field) => !result[field])
+  const invalid = empty.filter((field) => result.invalid_fields.includes(field))
+  const missing = empty.filter((field) => !invalid.includes(field))
+  if (changed.length === 0 && invalid.length === 0) return null
 
   // 칸 이름은 모두 받침으로 끝나 조사가 같다
   const names = (fields: AutofillField[]) => fields.map((field) => FIELD_LABELS[field]).join(', ')
@@ -56,8 +53,8 @@ function useFormStore(store: ReturnType<typeof createApplicantFormStore>) {
   const error = useStore(store, (s) => s.error)
   const confirming = useStore(store, (s) => s.confirming)
   const done = useStore(store, (s) => s.done)
-  const files = useStore(store, (s) => s.files)
-  const results = useStore(store, (s) => s.results)
+  const file = useStore(store, (s) => s.file)
+  const result = useStore(store, (s) => s.result)
   const marks = useStore(store, (s) => s.marks)
   const reading = useStore(store, selectReading)
 
@@ -68,13 +65,13 @@ function useFormStore(store: ReturnType<typeof createApplicantFormStore>) {
     error,
     confirming,
     done,
-    files,
+    file,
     marks,
     reading,
     /** 다 읽기 전에는 알리지 않는다. */
-    resumeNotice: reading ? null : toResumeNotice(results),
-    pickFile: (source: ResumeSource, file: File) => void store.getState().pickFile(source, file),
-    removeFile: (source: ResumeSource) => store.getState().removeFile(source),
+    resumeNotice: reading ? null : toResumeNotice(result),
+    pickFile: (picked: File) => void store.getState().pickFile(picked),
+    removeFile: () => store.getState().removeFile(),
     /** 화면이 다시 그려지기 전에도 닫아도 되는지 알 수 있게 store에서 바로 읽는다. */
     isDone: () => store.getState().done,
     change: (field: keyof ApplicantForm, value: string) => store.getState().change(field, value),

@@ -16,8 +16,6 @@ import {
   removeResume,
   type AutofillField,
   type AutofillMarks,
-  type ResumeResults,
-  type ResumeSource,
 } from '../../model/recruit/resumeAutofill.ts'
 import { checkResumeFile, toBase64 } from '../../model/recruit/resumeFile.ts'
 
@@ -42,16 +40,16 @@ export interface ApplicantFormState {
   confirming: 'duplicate' | 'discard' | null
   /** 창을 닫아도 되는 상태. 저장했거나 닫기로 했다. */
   done: boolean
-  /** 고른 파일. 고르지 않은 종류는 없다. */
-  files: Partial<Record<ResumeSource, ResumeFileState>>
-  /** 지금 고른 파일들에서 읽은 값. */
-  results: ResumeResults
+  /** 고른 파일. 고르지 않았으면 null이다. */
+  file: ResumeFileState | null
+  /** 지금 고른 파일에서 읽은 값. 아직 읽지 못했으면 null이다. */
+  result: ResumeExtract | null
   /** 자동으로 바꾼 뒤 고치지 않은 칸. */
   marks: AutofillMarks
   /** 파일을 골라 읽는다. 앞에 고른 파일이 있으면 먼저 뺀다. 저장하는 동안에는 고를 수 없다. */
-  pickFile: (source: ResumeSource, file: File) => Promise<void>
+  pickFile: (file: File) => Promise<void>
   /** 읽기 취소와 빼기. 늦게 오는 결과는 버린다. */
-  removeFile: (source: ResumeSource) => void
+  removeFile: () => void
   change: (field: keyof ApplicantForm, value: string) => void
   submit: () => Promise<void>
   /** 같은 이름 확인에서 그래도 등록한다. */
@@ -82,9 +80,9 @@ interface FormOptions<T> {
   extract: Extract
 }
 
-/** 읽는 중인 파일이 있는지. 있으면 저장하지 않는다. */
-export function selectReading({ files }: Pick<ApplicantFormState, 'files'>): boolean {
-  return Object.values(files).some((file) => file.status === 'reading')
+/** 파일을 읽는 중인지. 읽는 중이면 저장하지 않는다. */
+export function selectReading({ file }: Pick<ApplicantFormState, 'file'>): boolean {
+  return file?.status === 'reading'
 }
 
 function isAutofillField(field: keyof ApplicantForm): field is AutofillField {
@@ -95,20 +93,12 @@ function isAutofillField(field: keyof ApplicantForm): field is AutofillField {
 function createFormStore<T extends object>({ initial, toPayload, isDirty, isDuplicate, save, extract }: FormOptions<T>) {
   return createStore<ApplicantFormState>()((set, get) => {
     // 취소했거나 다른 파일을 고른 뒤에 온 결과를 버리려고 번호를 매긴다
-    const reads: Record<ResumeSource, number> = { resume: 0, portfolio: 0 }
+    let reads = 0
 
-    function setFile(source: ResumeSource, file: ResumeFileState) {
-      set({ files: { ...get().files, [source]: file } })
-    }
-
-    /** 그 파일을 빼고, 그 파일에서 채운 칸을 되돌린다. */
-    function drop(source: ResumeSource) {
-      reads[source]++
-      const files = { ...get().files }
-      const results = { ...get().results }
-      delete files[source]
-      delete results[source]
-      set({ files, results, ...removeResume({ form: get().form, marks: get().marks }, results) })
+    /** 고른 파일을 빼고, 그 파일에서 채운 칸을 되돌린다. */
+    function drop() {
+      reads++
+      set({ file: null, result: null, ...removeResume({ form: get().form, marks: get().marks }) })
     }
 
     /** 한 번에 하나만 보낸다. 실패하면 입력한 값은 두고 이유를 보여준다. */
@@ -129,32 +119,31 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
       error: null,
       confirming: null,
       done: false,
-      files: {},
-      results: {},
+      file: null,
+      result: null,
       marks: {},
 
-      async pickFile(source, file) {
+      async pickFile(picked) {
         if (get().saving || get().done) return
-        drop(source)
-        const read = reads[source]
-        const { name } = file
+        drop()
+        const read = reads
+        const { name } = picked
         // 창을 닫은 뒤에 온 결과도 버린다
-        const isStale = () => read !== reads[source] || get().done
-        const fail = (error: string) => setFile(source, { name, status: 'failed', error })
+        const isStale = () => read !== reads || get().done
+        const fail = (error: string) => set({ file: { name, status: 'failed', error } })
 
-        setFile(source, { name, status: 'reading' })
+        set({ file: { name, status: 'reading' } })
         try {
-          const problem = await checkResumeFile(file)
+          const problem = await checkResumeFile(picked)
           if (isStale()) return
           if (problem) return fail(problem)
-          const data = await toBase64(file)
+          const data = await toBase64(picked)
           if (isStale()) return
           const result = await extract(data)
           if (isStale()) return
-          const results = { ...get().results, [source]: result }
-          set({ results, ...addResume({ form: get().form, marks: get().marks }, results, source) })
+          set({ result, ...addResume({ form: get().form, marks: get().marks }, result) })
           const found = AUTOFILL_FIELDS.some((field) => result[field])
-          if (found) setFile(source, { name, status: 'done' })
+          if (found) set({ file: { name, status: 'done' } })
           else fail(NOTHING_FOUND)
         } catch (error) {
           // 파일 이름이나 읽은 값이 섞일 수 있어 console에 남기지 않는다
@@ -163,9 +152,9 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
         }
       },
 
-      removeFile(source) {
+      removeFile() {
         if (get().saving || get().done) return
-        drop(source)
+        drop()
       },
 
       change(field, value) {

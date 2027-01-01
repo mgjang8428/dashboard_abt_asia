@@ -27,7 +27,7 @@ function render(state: Partial<ApplicantFormModel> = {}) {
     error: null,
     confirming: null,
     done: false,
-    files: {},
+    file: null,
     marks: {},
     reading: false,
     resumeNotice: null,
@@ -55,16 +55,15 @@ function render(state: Partial<ApplicantFormModel> = {}) {
 }
 
 const guides = [
-  'Gemini로 파일에서 채우기',
-  '시험 중입니다. 실제 지원자의 파일을 고르지 마세요',
-  '고른 PDF는 Google Gemini로 보내 읽고, 이 앱에는 저장하지 않습니다',
-  'PDF를 추가하면 지금 입력된 내용이 PDF 기준으로 변경됩니다',
+  'Gemini로 지원자 정보 입력',
+  'PDF 파일 형식만 가능합니다.',
+  'AI는 실수할 수 있습니다. 데이터를 검토 후 저장해주세요.',
 ]
 
 const withSalary = (desired_salary: string) => ({ ...emptyApplicantForm('2026-12-25'), desired_salary })
 
 describe('ApplicantFormFrame', () => {
-  it('등록 창과 수정 창에 제목과 안내 세 줄, 이름표를 단 파일 입력이 보인다', () => {
+  it('등록 창과 수정 창에 제목과 안내 두 줄, 이름표를 단 파일 입력이 보인다', () => {
     const register = renderToStaticMarkup(
       <ApplicantFormDialog postingId="P-1" names={[]} onSave={async () => {}} onClose={() => {}} />,
     )
@@ -75,14 +74,14 @@ describe('ApplicantFormFrame', () => {
     for (const html of [register, edit]) {
       for (const guide of guides) expect(html).toContain(guide)
       expect(html).toContain('aria-label="이력서 파일 선택"')
-      expect(html).toContain('aria-label="포트폴리오 파일 선택"')
+      expect(html.match(/type="file"/g)).toHaveLength(1)
       expect(html).not.toContain('Gemini가 읽는 중...')
       expect(html).not.toContain('에서 읽음')
     }
   })
 
   it('읽는 동안에는 알림과 취소를 보여주고 저장을 막는다', () => {
-    const html = render({ reading: true, files: { resume: { name: 'resume.pdf', status: 'reading' } } })
+    const html = render({ reading: true, file: { name: 'resume.pdf', status: 'reading' } })
 
     expect(html).toMatch(/role="status"[^>]*>Gemini가 읽는 중\.\.\./)
     expect(html).toMatch(/aria-label="이력서 읽기 취소"[^>]*>취소</)
@@ -91,21 +90,20 @@ describe('ApplicantFormFrame', () => {
 
   it('읽은 칸에는 출처와 이전 값을, 끝난 뒤에는 완료 안내를 글자로 보여준다', () => {
     const html = render({
-      files: { resume: { name: 'resume.pdf', status: 'done' } },
+      file: { name: 'resume.pdf', status: 'done' },
       form: { ...emptyApplicantForm('2026-12-25'), name: '새이름', email: 'new@example.com', career_summary: '새 경력', desired_salary: '4500' },
       marks: {
-        name: { source: 'resume', previous: '' },
-        email: { source: 'portfolio', previous: 'old@example.com' },
-        career_summary: { source: 'resume', previous: '옛 경력' },
-        desired_salary: { source: 'resume', previous: '4500' },
+        name: { previous: '' },
+        email: { previous: 'old@example.com' },
+        career_summary: { previous: '옛 경력' },
+        desired_salary: { previous: '4500' },
       },
       resumeNotice: '완료 안내',
     })
 
     expect(html).toContain('Gemini가 읽음')
-    expect(html).toContain('aria-label="이력서 빼기"')
+    expect(html).toMatch(/<button[^>]*aria-label="이력서 빼기"[^>]*>✕<\/button>/)
     expect(html).toContain('Gemini가 이력서에서 읽음')
-    expect(html).toContain('Gemini가 포트폴리오에서 읽음')
     expect(html).toContain('이전 값: old@example.com')
     expect(html).toMatch(/<summary[^>]*>이전 값 보기<\/summary><p[^>]*>옛 경력</)
     // 처음이 비었거나 읽은 값과 같으면 이전 값을 숨긴다
@@ -116,11 +114,11 @@ describe('ApplicantFormFrame', () => {
   })
 
   it('읽지 못한 이유를 파일 옆에 알리고, 저장하는 동안에는 고르거나 뺄 수 없다', () => {
-    const files = { resume: { name: 'a.pdf', status: 'failed', error: '안내' } } as const
+    const file = { name: 'a.pdf', status: 'failed', error: '안내' } as const
 
-    expect(render({ files })).toMatch(/role="alert"[^>]*>안내</)
-    const saving = render({ files, saving: true })
-    expect(saving.match(/type="file"[^>]*disabled=""/g)).toHaveLength(2)
+    expect(render({ file })).toMatch(/role="alert"[^>]*>안내</)
+    const saving = render({ file, saving: true })
+    expect(saving.match(/type="file"[^>]*disabled=""/g)).toHaveLength(1)
     expect(saving).toMatch(/<button[^>]*disabled=""[^>]*aria-label="이력서 빼기"/)
   })
 
@@ -145,16 +143,16 @@ describe('toResumeNotice', () => {
   const empty = { name: null, email: null, career_summary: null, desired_salary: null, invalid_fields: [] }
 
   it('바꾼 칸, 찾지 못한 칸, 직접 확인할 칸을 알린다', () => {
-    expect(toResumeNotice({ resume: { ...empty, name: 'A', career_summary: 'B', desired_salary: '1' } })).toBe(
+    expect(toResumeNotice({ ...empty, name: 'A', career_summary: 'B', desired_salary: '1' })).toBe(
       '이름, 경력 요약, 희망 연봉을 바꿨습니다. 이메일은 찾지 못했습니다. Gemini가 읽은 값이라 틀릴 수 있으니 PDF와 비교한 뒤 저장해 주세요',
     )
-    expect(toResumeNotice({ resume: { ...empty, invalid_fields: ['desired_salary'] } })).toBe(
+    expect(toResumeNotice({ ...empty, invalid_fields: ['desired_salary'] })).toBe(
       '이름, 이메일, 경력 요약은 찾지 못했습니다. 희망 연봉은 직접 확인해 주세요.',
     )
   })
 
   it('읽은 결과가 없거나 아무것도 찾지 못하면 알리지 않는다', () => {
-    expect(toResumeNotice({})).toBeNull()
-    expect(toResumeNotice({ resume: empty })).toBeNull()
+    expect(toResumeNotice(null)).toBeNull()
+    expect(toResumeNotice(empty)).toBeNull()
   })
 })

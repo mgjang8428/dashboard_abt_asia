@@ -31,8 +31,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 const labelStyle = 'flex min-w-0 flex-col gap-1'
 
-const SOURCE_NAMES = { resume: '이력서', portfolio: '포트폴리오' }
-
 const markId = (name: AutofillField) => `applicant-${name}-mark`
 
 interface MarkNoteProps {
@@ -42,7 +40,7 @@ interface MarkNoteProps {
   value: string
 }
 
-/** 자동으로 바꾼 칸의 출처와 이전 값. 읽은 값이 이전 값과 같으면 이전 값은 숨긴다. */
+/** 자동으로 바꾼 칸의 표시와 이전 값. 읽은 값이 이전 값과 같으면 이전 값은 숨긴다. */
 function MarkNote({ name, mark, value }: MarkNoteProps) {
   if (!mark) return null
 
@@ -52,7 +50,7 @@ function MarkNote({ name, mark, value }: MarkNoteProps) {
 
   return (
     <div id={markId(name)} className="text-xs break-all text-blue-700">
-      <span>Gemini가 {SOURCE_NAMES[mark.source]}에서 읽음</span>
+      <span>Gemini가 이력서에서 읽음</span>
       {previous && !folded && <span> · 이전 값: {previous}</span>}
       {previous && folded && (
         <details>
@@ -85,7 +83,7 @@ function ApplicantFormFrame({
     error,
     confirming,
     done,
-    files,
+    file,
     marks,
     reading,
     resumeNotice,
@@ -159,7 +157,7 @@ function ApplicantFormFrame({
           <h4>{title}</h4>
 
           <ResumePicker
-            files={files}
+            file={file}
             notice={resumeNotice}
             disabled={saving}
             onPick={pickFile}
