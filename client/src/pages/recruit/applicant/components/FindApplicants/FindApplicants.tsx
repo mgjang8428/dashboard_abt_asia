@@ -1,0 +1,49 @@
+import { useEffect, useId, useRef } from 'react'
+import FindContent from './components/FindContent.tsx'
+import { useFindApplicants } from './hooks/useFindApplicants.ts'
+import { useWideScreen } from './hooks/useWideScreen.ts'
+
+interface FrameProps {
+  finder: ReturnType<typeof useFindApplicants>
+  onClose: () => void
+}
+
+/** 뒤를 막지 않는 오른쪽 패널. */
+function FindPanel({ finder, onClose }: FrameProps) {
+  const titleId = useId()
+
+  return (
+    <aside aria-labelledby={titleId} className="w-80 shrink-0 rounded-xl border border-gray-200 bg-white p-4 shadow-md">
+      <FindContent finder={finder} titleId={titleId} onClose={onClose} />
+    </aside>
+  )
+}
+
+/** 가운데 창. 그리면 바로 열린다. */
+function FindDialog({ finder, onClose }: FrameProps) {
+  const titleId = useId()
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    if (!dialogRef.current?.open) {
+      dialogRef.current?.showModal()
+    }
+  }, [])
+
+  return (
+    <dialog ref={dialogRef} aria-labelledby={titleId} onClose={onClose} className="w-full max-w-lg">
+      <FindContent finder={finder} titleId={titleId} onClose={() => dialogRef.current?.close()} />
+    </dialog>
+  )
+}
+
+/** 지난 지원자 찾기. 넓은 화면에서는 오른쪽 패널, 좁은 화면에서는 가운데 창이다. */
+function FindApplicants({ postingId, onClose }: { postingId: string; onClose: () => void }) {
+  // 화면 너비가 바뀌어도 고른 스킬이 남게 상태를 틀의 바깥에 둔다
+  const finder = useFindApplicants(postingId)
+  const Frame = useWideScreen() ? FindPanel : FindDialog
+
+  return <Frame finder={finder} onClose={onClose} />
+}
+
+export default FindApplicants

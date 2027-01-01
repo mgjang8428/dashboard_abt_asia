@@ -56,6 +56,12 @@ export interface Applicant {
   memo_updated_at?: string
   /** 관리자에게만 있다. */
   email?: string
+  /** 관리자에게만 있다. 적지 않았으면 빈 문자열. */
+  phone?: string
+  /** 지원자를 볼 수 있으면 모두에게 있다. */
+  skills?: string[]
+  /** 관리자에게만 있다. 재추천이면 전에 불합격한 지원자의 번호, 아니면 null. */
+  source_applicant_id?: number | null
   /** 관리자에게만 있다. */
   updated_at?: string
 }

@@ -5,6 +5,7 @@ import {
   createApplicant,
   deleteApplicant,
   moveStage,
+  recommendApplicant,
   updateApplicant,
   updateMemo,
   type NewApplicant,
@@ -749,6 +750,93 @@ describe('recruitStore', () => {
       await reloading
 
       expect(shown()?.interviewer_count).toBe(2)
+    })
+  })
+
+  describe('지난 지원자 추가', () => {
+    const counts = { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 }
+    const added: Applicant = {
+      applicant_id: 40,
+      name: '지원자A',
+      stage: 'DOCUMENT',
+      interview_round: 0,
+      applied_on: '2026-12-30',
+      career_summary: '',
+      portfolio_link: null,
+      days_in_stage: 0,
+      source_applicant_id: 12,
+      updated_at: 'added',
+    }
+
+    beforeEach(async () => {
+      vi.mocked(getPostings).mockResolvedValue(['A', 'B'].map((id) => ({ ...posting(id), stage_counts: counts })))
+      await state().open()
+    })
+
+    it('저장하는 동안에는 한 번만 보내고, 성공하면 카드와 인원 수가 바뀐다', async () => {
+      const slow = deferred<Applicant>()
+      vi.mocked(recommendApplicant).mockReturnValue(slow.promise)
+
+      const first = state().recommendApplicant(12, 'A')
+      await state().recommendApplicant(12, 'A')
+      expect(state().recommending).toBe(true)
+      slow.resolve(added)
+      await first
+
+      expect(recommendApplicant).toHaveBeenCalledExactlyOnceWith({ applicant_id: 12, posting_id: 'A' })
+      expect(state().recommending).toBe(false)
+      expect(shown()?.applicants).toEqual([added])
+      expect(state().postings[0].stage_counts?.DOCUMENT).toBe(1)
+    })
+
+    it('추가한 카드를 삭제하면 받은 수정시각을 보내고 카드와 인원 수가 준다', async () => {
+      vi.mocked(recommendApplicant).mockResolvedValue(added)
+      vi.mocked(deleteApplicant).mockResolvedValue()
+      await state().recommendApplicant(12, 'A')
+
+      await state().removeApplicant(40)
+
+      expect(deleteApplicant).toHaveBeenCalledExactlyOnceWith(40, 'added')
+      expect(shown()?.applicants).toEqual([])
+      expect(state().postings[0].stage_counts?.DOCUMENT).toBe(0)
+    })
+
+    it('이전 기록을 열면 그 공고를 펼치고 지원자를 고르며 적던 메모를 버린다', async () => {
+      vi.mocked(getBoard).mockImplementation(async (id) => ({
+        ...board(id),
+        applicants: id === 'B' ? [{ ...added, applicant_id: 12, stage: 'REJECTED' }] : [],
+      }))
+      state().changeMemo(1, '적던 메모')
+
+      await state().showApplicant('B', 12)
+
+      expect(state()).toMatchObject({ expandedId: 'B', selectedId: 12, memoDrafts: {} })
+    })
+
+    it('실패하면 에러를 던지고 잠금을 푼다', async () => {
+      vi.mocked(recommendApplicant).mockRejectedValue(new ApiError(400, 'CODE', '이미 이 공고에 있는 지원자입니다'))
+
+      await expect(state().recommendApplicant(12, 'A')).rejects.toThrow('이미 이 공고에')
+
+      expect(state().recommending).toBe(false)
+      expect(shown()?.applicants).toEqual([])
+    })
+
+    it('모든 보드를 받아 두었으면 다시 받지 않고, 없는 것이 있으면 한 번 더 받는다', async () => {
+      // 화면을 열 때의 한꺼번에 받기는 빈 목록이었다
+      vi.mocked(getBoards).mockClear().mockResolvedValue([board('A'), board('B')])
+
+      await state().loadAllBoards()
+      await state().loadAllBoards()
+
+      expect(getBoards).toHaveBeenCalledTimes(1)
+      expect(Object.keys(state().boards).sort()).toEqual(['A', 'B'])
+    })
+
+    it('모든 보드를 받지 못하면 에러를 던진다', async () => {
+      vi.mocked(getBoards).mockRejectedValue(new ApiError(500, 'CODE', '서버 오류'))
+
+      await expect(state().loadAllBoards()).rejects.toThrow('서버 오류')
     })
   })
 

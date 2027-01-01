@@ -153,6 +153,29 @@ describe('PostingBoard', () => {
     }
   })
 
+  it('지난 지원자 찾기는 관리자에게만 있고 마감 공고에는 없으며, 지원자 등록 왼쪽이다', () => {
+    const html = render(true)
+
+    expect(html.indexOf('지난 지원자 찾기')).toBeGreaterThan(-1)
+    expect(html.indexOf('지난 지원자 찾기')).toBeLessThan(html.indexOf('+ 지원자 등록'))
+    expect(render(true, { ...posting, status: '마감' })).not.toContain('지난 지원자 찾기')
+    expect(render(false)).not.toContain('지난 지원자 찾기')
+  })
+
+  it('재추천이면 카드에 "재추천"이 있고 공고 이름은 없다', () => {
+    const cardWith = (source_applicant_id: number | null | undefined) => {
+      setState({
+        boards: { A: { ...board, applicants: [{ ...applicant, days_in_stage: 0, source_applicant_id }] } },
+        selectedId: null,
+      })
+      return render(true)
+    }
+
+    expect(cardWith(12)).toContain('재추천')
+    expect(cardWith(12)).not.toContain('에서 ·')
+    for (const none of [null, undefined]) expect(cardWith(none)).not.toContain('재추천')
+  })
+
   it('윗줄은 공고 내용, 면접관 초대, 인원 수, 공고 보기, 지원자 등록 순서다', () => {
     const linked = { ...posting, link: 'https://example.com/a' }
     setState({ postings: [linked], boards: { A: { ...board, interviewer_count: 2 } } })

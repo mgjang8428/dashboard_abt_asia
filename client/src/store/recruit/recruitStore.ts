@@ -34,6 +34,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     pendingMoves: {},
     savingIds: [],
     savingInvitation: false,
+    recommending: false,
     editOpen: false,
     ...emptyBoards,
     ...emptyBody,
@@ -53,7 +54,7 @@ export const useRecruitStore = create<RecruitState>()((set, get) => {
     reset() {
       get().leave()
       sync.reset()
-      set({ expandedId: null, pendingMoves: {}, savingIds: [], savingInvitation: false, editOpen: false })
+      set({ expandedId: null, pendingMoves: {}, savingIds: [], savingInvitation: false, recommending: false, editOpen: false })
     },
   }
 })

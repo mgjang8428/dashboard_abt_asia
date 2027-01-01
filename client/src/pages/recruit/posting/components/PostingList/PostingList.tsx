@@ -34,7 +34,7 @@ function ExpandableRow({ posting, expanded, onToggle, children }: RowProps) {
   }
 
   return (
-    <li className={`rounded-md border bg-white ${expanded ? 'border-blue-600 ring-1 ring-blue-600' : 'border-gray-200'}`}>
+    <li id={`posting-${posting.posting_id}`} className={`rounded-md border bg-white ${expanded ? 'border-blue-600 ring-1 ring-blue-600' : 'border-gray-200'}`}>
       {/* 버튼 안에 버튼과 링크를 넣지 않으려고 펼치는 버튼 옆에 둔다 */}
       <div className={`flex flex-col sm:flex-row sm:items-center ${expanded ? 'bg-blue-50' : ''}`}>
         <button

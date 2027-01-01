@@ -1,6 +1,7 @@
 import { useId, type FormEvent } from 'react'
 import type { ApplicantStage } from '../../../../../../model/recruit/postingApi.ts'
 import { useStageSelect } from '../hooks/useStageSelect.ts'
+import { keepOnScreen } from './keepOnScreen.ts'
 
 interface Props {
   stage: ApplicantStage
@@ -8,11 +9,10 @@ interface Props {
   onCancel: () => void
 }
 
-/** 그려지면 화면 오른쪽을 벗어난 만큼 왼쪽으로 당기고, 지금 단계에 초점을 둔다. */
+/** 그려지면 화면 안으로 당기고, 지금 단계에 초점을 둔다. */
 function place(popup: HTMLFormElement | null) {
   if (!popup) return
-  const over = popup.getBoundingClientRect().right - document.documentElement.clientWidth + 8
-  if (over > 0) popup.style.marginLeft = `${-over}px`
+  keepOnScreen(popup)
   popup.querySelector<HTMLInputElement>('input:checked')?.focus()
 }
 

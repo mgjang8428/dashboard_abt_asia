@@ -80,6 +80,7 @@ describe('ApplicantDetail', () => {
     expect(html).not.toContain('희망 연봉')
     expect(html).not.toContain('메모')
     expect(html).not.toContain('이메일')
+    expect(html).not.toContain('전화번호')
   })
 
   it('관리자에게 온 이메일을 보여주고, 희망 연봉은 만원으로 보여준다', () => {
@@ -87,6 +88,84 @@ describe('ApplicantDetail', () => {
 
     expect(html).toMatch(/이메일<\/dt><dd[^>]*>a@example.com<\/dd>/)
     expect(html).toMatch(/희망 연봉<\/dt><dd[^>]*>4,500만원<\/dd>/)
+  })
+
+  it('관리자에게 온 전화번호를 보여주고, 비었으면 "없음"이다', () => {
+    expect(render({ ...applicant, phone: '010-0000-0000' })).toMatch(/전화번호<\/dt><dd[^>]*>010-0000-0000<\/dd>/)
+    expect(render({ ...applicant, phone: '' })).toMatch(/전화번호<\/dt><dd[^>]*>없음<\/dd>/)
+  })
+
+  it('스킬은 누구에게나 보이고, 없으면 "없음"이며, 받지 못하면 줄이 없다', () => {
+    const html = render({ ...applicant, skills: ['포토샵', '일본어'] })
+
+    expect(html).toMatch(/스킬<\/dt>.*>포토샵<\/span>.*>일본어<\/span>/)
+    expect(render({ ...applicant, skills: [] })).toMatch(/스킬<\/dt><dd[^>]*>없음<\/dd>/)
+    expect(render(applicant)).not.toContain('스킬')
+    for (const text of ['관리자만 보여요', '이전 지원', '재추천']) expect(html).not.toContain(text)
+  })
+
+  it('항목은 스킬, 지원일, 경력 요약, 희망 연봉, 서류 순서이고 이메일은 "관리자만 보여요" 아래다', () => {
+    const html = render({ ...applicant, skills: [], desired_salary: '4500', email: 'a@example.com' }, { admin: true })
+    const places = ['스킬', '지원일', '경력 요약', '희망 연봉', '서류', '관리자만 보여요', '이메일'].map((text) =>
+      html.indexOf(text),
+    )
+
+    expect(places.every((place) => place >= 0)).toBe(true)
+    expect(places).toEqual([...places].sort((a, b) => a - b))
+  })
+
+  describe('이전 지원', () => {
+    const recommended: Applicant = { ...applicant, stage: 'DOCUMENT', email: '', source_applicant_id: 12 }
+    const before = { posting_id: 'B', title: '공고 B', status: '마감', link: null }
+
+    /** 원래 카드가 그 값인 공고 B의 보드를 함께 받은 상태로 그린다. */
+    function renderWith(source: Partial<Applicant> | null, loaded = true) {
+      select(recommended, { admin: true })
+      const state = recruit.state as RecruitState
+      const postings = [...Object.values(state.boards).map((item) => item.posting), before].map((item) => ({
+        ...item,
+        can_view_applicants: true,
+      }))
+      const applicants = source ? [{ ...applicant, applicant_id: 12, ...source }] : []
+      recruit.state = {
+        ...state,
+        postings,
+        boards: loaded ? { ...state.boards, B: { posting: before, interviewer_count: 0, applicants } } : state.boards,
+      }
+      return renderToStaticMarkup(<ApplicantDetail />)
+    }
+
+    it('원래 카드의 공고 이름, 불합격한 날, "이전 기록 보기"를 보여준다', () => {
+      const html = renderWith({ stage: 'REJECTED', days_in_stage: 0 })
+
+      expect(html).toContain('재추천')
+      expect(html).toContain('공고 B')
+      expect(html).toMatch(/\d{1,2}\/\d{1,2} 불합격/)
+      expect(html).toContain('이전 기록 보기</button>')
+    })
+
+    it('원래 카드가 불합격이 아니면 지금 단계를 보여준다', () => {
+      const html = renderWith({ stage: 'ONBOARDING' })
+
+      expect(html).toContain('입사 프로세스</p>')
+      expect(html).toContain('이전 기록 보기')
+    })
+
+    it('원래 카드가 없거나 받는 중이면 문구만 있고 버튼이 없다', () => {
+      expect(renderWith(null)).toContain('이전 지원 정보를 찾을 수 없어요')
+      expect(renderWith(null)).not.toContain('이전 기록 보기')
+      expect(renderWith(null, false)).toContain('불러오는 중')
+      expect(renderWith(null, false)).not.toContain('이전 기록 보기')
+    })
+
+    it('번호가 null이거나 필드가 없으면 "재추천"과 이전 지원이 없다', () => {
+      for (const source_applicant_id of [null, undefined]) {
+        const html = render({ ...recommended, source_applicant_id }, { admin: true })
+
+        expect(html).not.toContain('재추천')
+        expect(html).not.toContain('이전 지원')
+      }
+    })
   })
 
   it('옮길 수 있는 사람에게만 단계 칩이 버튼이다', () => {

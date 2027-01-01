@@ -132,15 +132,11 @@ describe('boardDisplay', () => {
   it('응답에 없는 값은 항목을 만들지 않는다', () => {
     const { days_in_stage: _days, is_overdue: _overdue, resume_link: _resume, ...hidden } = applicant
 
-    expect(labels(hidden)).toEqual(['경력', '지원일', '서류'])
+    expect(labels(hidden)).toEqual(['지원일', '경력 요약', '서류'])
     expect(toDetail(hidden).days).toBeNull()
-    expect(labels({ ...applicant, email: '', desired_salary: '', memo: '' })).toEqual([
-      '경력',
-      '지원일',
-      '이메일',
-      '희망 연봉',
-      '서류',
-    ])
+    const admin = { ...applicant, skills: [], email: '', desired_salary: '', memo: '' }
+    expect(labels(admin)).toEqual(['스킬', '지원일', '경력 요약', '희망 연봉', '서류'])
+    expect(toDetail(admin).adminItems.map(({ label }) => label)).toEqual(['이메일'])
   })
 
   it('며칠째, 연봉, 서류를 보여줄 값으로 만든다', () => {

@@ -182,11 +182,16 @@ function ApplicantFormFrame({
             </div>
             <div className={labelStyle}>
               <label className={labelStyle}>
-                이메일
-                <input type="email" maxLength={maxLengths.email} {...autofillField('email')} />
+                이메일 *
+                {/* required를 쓰면 브라우저의 안내가 먼저 나온다 */}
+                <input type="email" aria-required maxLength={maxLengths.email} {...autofillField('email')} />
               </label>
               {markNote('email')}
             </div>
+            <label className={labelStyle}>
+              전화번호 *
+              <input type="tel" aria-required maxLength={maxLengths.phone} {...field('phone')} />
+            </label>
           </Section>
 
           <Section title="경력">

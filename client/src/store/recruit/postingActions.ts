@@ -24,9 +24,11 @@ export interface PostingSlice {
   toggleBody: () => Promise<void>
   /** 공고를 펼치고 먼저 것은 접는다. 펼친 공고를 다시 고르면 접는다. */
   togglePosting: (postingId: string) => Promise<void>
+  /** 그 공고를 펼치고 그 지원자의 상세를 연다. */
+  showApplicant: (postingId: string, applicantId: number) => Promise<void>
 }
 
-type PostingActions = Pick<PostingSlice, 'open' | 'loadBody' | 'toggleBody' | 'togglePosting'>
+type PostingActions = Pick<PostingSlice, 'open' | 'loadBody' | 'toggleBody' | 'togglePosting' | 'showApplicant'>
 
 export const emptyBody = { bodyState: 'idle', bodyError: null, bodyHtml: null } as const
 
@@ -87,6 +89,13 @@ export function createPostingActions(
       const collapse = postingId === get().expandedId
       set({ expandedId: collapse ? null : postingId, bodyOpen: false, ...emptyView })
       await Promise.all([get().loadBoard(), get().loadBody()])
+    },
+
+    async showApplicant(postingId, applicantId) {
+      const opening = get().expandedId === postingId ? null : get().togglePosting(postingId)
+      // 펼치면서 고른 지원자를 비우므로 펼친 뒤에 고른다
+      set({ selectedId: applicantId })
+      await opening
     },
   }
 }

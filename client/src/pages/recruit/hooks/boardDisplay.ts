@@ -39,6 +39,8 @@ export interface Card {
   round: string | null
   daysText: string
   overdue: boolean
+  /** 전에 다른 공고에서 불합격한 사람. 관리자에게만 있다. */
+  recommended?: true
 }
 
 export interface Column {
@@ -49,7 +51,7 @@ export interface Column {
 }
 
 /** 상세 칸의 아이콘. */
-export type IconName = 'career' | 'date' | 'email' | 'salary' | 'documents' | 'pdf' | 'link'
+export type IconName = 'skill' | 'career' | 'date' | 'email' | 'phone' | 'salary' | 'documents' | 'pdf' | 'link'
 
 /** 새 탭에서 여는 서류. */
 export interface DocumentLink {
@@ -65,6 +67,8 @@ export interface DetailItem {
   value: string | null
   /** 서류 항목에만 있다. 열 수 있는 것만 담는다. */
   links?: DocumentLink[]
+  /** 스킬 항목에만 있다. */
+  skills?: string[]
 }
 
 /** 메모. 저장하지 않은 초안이 있으면 입력 칸으로, 없으면 글로 보여준다. */
@@ -89,6 +93,10 @@ export interface Detail {
   /** 며칠째 칩. 응답에 값이 없으면 null. */
   days: { text: string; overdue: boolean } | null
   items: DetailItem[]
+  /** "관리자만 보여요" 아래의 항목. 관리자가 아니면 비어 있다. */
+  adminItems: DetailItem[]
+  /** 재추천이면 전에 불합격한 지원자의 번호, 아니면 null. */
+  sourceApplicantId: number | null
   /** 관리자에게만 있다. */
   memo: Memo | null
   /** 삭제하지 못한 이유. */
@@ -102,6 +110,11 @@ export const STAGE_OPTIONS = (Object.keys(STAGE_LABELS) as Applicant['stage'][])
   value,
   label: STAGE_LABELS[value],
 }))
+
+/** `11/20 불합격`. 날짜가 없으면 `불합격`. */
+export function rejectedText(applicant: Applicant): string {
+  return typeof applicant.days_in_stage === 'number' ? `${cardDaysText(applicant)} 불합격` : '불합격'
+}
 
 function statusKind(status: string): PostingRow['statusKind'] {
   if (isClosedPosting(status)) return 'closed'
@@ -135,11 +148,16 @@ function toCard(applicant: Applicant, moves: Moves, savingIds: number[]): Card {
     round: moving ? null : roundText(applicant),
     daysText: cardDaysText(applicant),
     overdue: applicant.is_overdue ?? false,
+    ...(applicant.source_applicant_id && { recommended: true }),
   }
 }
 
 /** 5칸과 각 칸의 카드. */
-export function toCardColumns(applicants: Applicant[], moves: Moves = {}, savingIds: number[] = []): Column[] {
+export function toCardColumns(
+  applicants: Applicant[],
+  moves: Moves = {},
+  savingIds: number[] = [],
+): Column[] {
   return toColumns(applicants).map(({ stage, label, description, applicants: inStage }) => ({
     stage,
     label,
@@ -165,13 +183,14 @@ export function toDetail(
   applicant: Applicant,
   { moving = false, saving = moving, memoDraft, memoError = null, deleteError = null }: DetailState = {},
 ): Detail {
-  const { days_in_stage, desired_salary, memo, email, resume_link, portfolio_link } = applicant
+  const { days_in_stage, desired_salary, memo, email, resume_link, portfolio_link, phone, skills } = applicant
   const round = moving ? null : roundText(applicant)
-  const items: DetailItem[] = [
-    { label: '경력', icon: 'career', value: applicant.career_summary },
+  const items: DetailItem[] = []
+  if (skills !== undefined) items.push({ label: '스킬', icon: 'skill', value: null, skills })
+  items.push(
     { label: '지원일', icon: 'date', value: applicant.applied_on },
-  ]
-  if (email !== undefined) items.push({ label: '이메일', icon: 'email', value: email })
+    { label: '경력 요약', icon: 'career', value: applicant.career_summary },
+  )
   if (desired_salary !== undefined) {
     items.push({ label: '희망 연봉', icon: 'salary', value: salaryText(desired_salary) })
   }
@@ -179,6 +198,9 @@ export function toDetail(
   if (resume_link) links.push({ label: '이력서', icon: 'pdf', url: resume_link })
   if (portfolio_link) links.push({ label: '포트폴리오', icon: 'link', url: portfolio_link })
   items.push({ label: '서류', icon: 'documents', value: null, links })
+  const adminItems: DetailItem[] = []
+  if (email !== undefined) adminItems.push({ label: '이메일', icon: 'email', value: email })
+  if (phone !== undefined) adminItems.push({ label: '전화번호', icon: 'phone', value: phone })
 
   const stage = STAGE_LABELS[applicant.stage]
   const stageText = round ? `${stage} · ${round}` : stage
@@ -193,6 +215,8 @@ export function toDetail(
         ? null
         : { text: cardDaysText(applicant), overdue: applicant.is_overdue ?? false },
     items,
+    adminItems,
+    sourceApplicantId: applicant.source_applicant_id ?? null,
     memo: memo === undefined ? null : toMemo(memo, applicant.memo_updated_at ?? '', memoDraft, memoError),
     deleteError,
     applicant,

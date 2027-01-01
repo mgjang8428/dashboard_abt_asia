@@ -2,6 +2,7 @@ import {
   createApplicant,
   deleteApplicant,
   moveStage,
+  recommendApplicant,
   updateApplicant,
   updateMemo,
   type ApplicantProfile,
@@ -19,6 +20,10 @@ import type { RecruitState, Requests } from './recruitStore.ts'
 export interface ApplicantSlice {
   /** 지원자를 등록하고 보드와 공고 줄의 수를 고친다. 실패하면 에러를 던진다. */
   addApplicant: (applicant: NewApplicant) => Promise<void>
+  /** 지난 지원자를 공고에 추가하는 중. 그동안은 다시 추가하지 않는다. */
+  recommending: boolean
+  /** 지난 지원자를 그 공고의 서류 접수에 새 카드로 추가한다. 실패하면 에러를 던진다. */
+  recommendApplicant: (applicantId: number, postingId: string) => Promise<void>
   /** 저장 중인 이동. 보드는 확정된 값을 두고 이것을 겹쳐 보여준다. */
   pendingMoves: Moves
   /** 옮기지 못한 이유. 다른 공고를 펼치면 지운다. */
@@ -46,7 +51,7 @@ export interface ApplicantSlice {
 
 type ApplicantActions = Pick<
   ApplicantSlice,
-  'addApplicant' | 'moveApplicant' | 'editApplicant' | 'changeMemo' | 'cancelMemo' | 'saveMemo' | 'removeApplicant'
+  'addApplicant' | 'recommendApplicant' | 'moveApplicant' | 'editApplicant' | 'changeMemo' | 'cancelMemo' | 'saveMemo' | 'removeApplicant'
 >
 
 /** 저장한 지원자를 보드에 넣는다. 이미 있으면 바꾼다. */
@@ -84,6 +89,18 @@ export function createApplicantActions(
         save.apply(withApplicant(await createApplicant(input)))
       } finally {
         await save.end()
+      }
+    },
+
+    async recommendApplicant(applicantId, postingId) {
+      if (get().recommending) return
+      set({ recommending: true })
+      const save = sync.beginSave(postingId)
+      try {
+        save.apply(withApplicant(await recommendApplicant({ applicant_id: applicantId, posting_id: postingId })))
+      } finally {
+        await save.end()
+        set({ recommending: false })
       }
     },
 

@@ -9,7 +9,7 @@ function RegisterApplicant({ postingId }: { postingId: string }) {
 
   return (
     <>
-      <button type="button" onClick={open} className="ml-auto">
+      <button type="button" onClick={open}>
         + 지원자 등록
       </button>
       {isOpen && (

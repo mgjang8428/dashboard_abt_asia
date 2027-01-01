@@ -11,10 +11,12 @@ import {
 
 const save = vi.fn<() => Promise<void>>()
 
-const current = { ...emptyApplicantForm('2026-12-01'), name: '지원자A', desired_salary: '협의' }
+const current = { ...emptyApplicantForm('2026-12-01'), name: '지원자A', email: 'a@example.com', phone: '010-0000-0000', desired_salary: '협의' }
 
 function opened(name = '') {
   const store = createApplicantFormStore({ postingId: 'P-1', names: ['지원자A'], today: '2026-12-25', save })
+  store.getState().change('email', 'b@example.com')
+  store.getState().change('phone', '010-1111-1111')
   if (name) store.getState().change('name', name)
   return store
 }
@@ -71,6 +73,33 @@ describe('applicantFormStore', () => {
     expect(store.getState().error).toBe('이름을 입력해 주세요')
   })
 
+  it('등록 창에서 이메일이나 전화번호가 비면 보내지 않는다', async () => {
+    for (const [field, message] of [['email', '이메일을 입력해 주세요'], ['phone', '전화번호를 입력해 주세요']] as const) {
+      const store = opened('지원자B')
+      store.getState().change(field, ' ')
+
+      await store.getState().submit()
+
+      expect(store.getState().error).toBe(message)
+    }
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('연락처가 빈 지원자의 이름만 고치면 보내지 않고, 고친 것이 없으면 묻지 않고 닫는다', async () => {
+    const blank = { ...current, email: '', phone: '' }
+    const store = createApplicantEditStore(blank, save)
+    store.getState().change('name', '지원자B')
+
+    await store.getState().submit()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(store.getState()).toMatchObject({ error: '이메일을 입력해 주세요', done: false })
+
+    const untouched = createApplicantEditStore(blank, save)
+    untouched.getState().requestClose()
+    expect(untouched.getState()).toMatchObject({ done: true, confirming: null })
+  })
+
   it('같은 이름이 있으면 한 번 더 묻고, 취소하면 저장하지 않는다', async () => {
     const store = opened(' 지원자A ')
 
@@ -93,7 +122,7 @@ describe('applicantFormStore', () => {
   })
 
   it('입력한 내용이 없으면 바로 닫고, 있으면 한 번 더 묻는다', () => {
-    const empty = opened()
+    const empty = createApplicantFormStore({ postingId: 'P-1', names: [], today: '2026-12-25', save })
     empty.getState().requestClose()
     expect(empty.getState().done).toBe(true)
 
@@ -296,6 +325,8 @@ describe('applicantFormStore 파일에서 채우기', () => {
     const pending = deferred()
     const store = await registering()
     store.getState().change('name', '지원자B')
+    store.getState().change('email', 'b@example.com')
+    store.getState().change('phone', '010-0000-0000')
     const picking = store.getState().pickFile(pdf())
     await called(1)
 

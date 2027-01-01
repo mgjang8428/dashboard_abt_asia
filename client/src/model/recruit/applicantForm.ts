@@ -8,6 +8,7 @@ export type ApplicantForm = Omit<NewApplicant, 'posting_id'>
 export const MAX_LENGTHS = {
   name: 50,
   email: 254,
+  phone: 30,
   career_summary: 1000,
   resume_link: 2000,
   portfolio_link: 2000,
@@ -25,6 +26,7 @@ export function emptyApplicantForm(today: string): ApplicantForm {
     name: '',
     applied_on: today,
     email: '',
+    phone: '',
     career_summary: '',
     resume_link: '',
     portfolio_link: '',
@@ -38,6 +40,13 @@ export function isChanged(form: ApplicantForm, initial: ApplicantForm): boolean 
   return (Object.keys(initial) as (keyof ApplicantForm)[]).some((field) => form[field] !== initial[field])
 }
 
+/** 이메일과 전화번호는 필수다. 형식은 서버가 판단한다. */
+function missingContact({ email, phone }: { email: string; phone: string }): string | null {
+  if (!email.trim()) return '이메일을 입력해 주세요'
+  if (!phone.trim()) return '전화번호를 입력해 주세요'
+  return null
+}
+
 /** 앞뒤 공백을 지운 보낼 값. 필수 값이 비었으면 안내 문구를 돌려준다. 나머지 규칙은 서버가 판단한다. */
 export function toNewApplicant(form: ApplicantForm, postingId: string): NewApplicant | string {
   const applicant: NewApplicant = {
@@ -45,6 +54,7 @@ export function toNewApplicant(form: ApplicantForm, postingId: string): NewAppli
     name: form.name.trim(),
     applied_on: form.applied_on,
     email: form.email.trim(),
+    phone: form.phone.trim(),
     career_summary: form.career_summary.trim(),
     resume_link: form.resume_link.trim(),
     portfolio_link: form.portfolio_link.trim(),
@@ -53,7 +63,7 @@ export function toNewApplicant(form: ApplicantForm, postingId: string): NewAppli
   }
   if (!applicant.name) return '이름을 입력해 주세요'
   if (!applicant.applied_on) return '지원일을 입력해 주세요'
-  return applicant
+  return missingContact(applicant) ?? applicant
 }
 
 /** `YYYY-MM-DD` 형식의 실제 날짜인지. 날짜 칸은 그 밖의 값을 비워 보인다. */
@@ -68,6 +78,7 @@ export function toEditForm(applicant: Applicant): ApplicantForm {
     name: applicant.name,
     applied_on: isDate(applicant.applied_on) ? applicant.applied_on : '',
     email: applicant.email ?? '',
+    phone: applicant.phone ?? '',
     career_summary: applicant.career_summary,
     resume_link: applicant.resume_link ?? '',
     portfolio_link: applicant.portfolio_link ?? '',
@@ -89,6 +100,7 @@ const PROFILE_FIELDS: (keyof ApplicantProfile)[] = [
   'name',
   'applied_on',
   'email',
+  'phone',
   'career_summary',
   'resume_link',
   'portfolio_link',
@@ -97,7 +109,7 @@ const PROFILE_FIELDS: (keyof ApplicantProfile)[] = [
 
 /**
  * 고친 항목만 앞뒤 공백을 지워 담는다. 필수 값을 지웠으면 안내 문구를 돌려준다.
- * 고치지 않은 칸은 확인하지 않는다.
+ * 고치지 않은 칸은 확인하지 않는다. 다만 고친 것이 있으면 이메일과 전화번호는 고치지 않았어도 비어 있지 않아야 한다.
  */
 export function toChanges(form: ApplicantForm, initial: ApplicantForm): Partial<ApplicantProfile> | string {
   const changes: Partial<ApplicantProfile> = Object.fromEntries(
@@ -108,7 +120,8 @@ export function toChanges(form: ApplicantForm, initial: ApplicantForm): Partial<
   )
   if (changes.name === '') return '이름을 입력해 주세요'
   if (changes.applied_on === '') return '지원일을 입력해 주세요'
-  return changes
+  if (Object.keys(changes).length === 0) return changes
+  return missingContact(form) ?? changes
 }
 
 /** 저장한 메모와 다른지. 앞뒤 공백은 보지 않는다. */

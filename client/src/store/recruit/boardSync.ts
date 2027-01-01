@@ -1,7 +1,7 @@
 import { ApiError } from '../../api/apiError.ts'
 import { recount, withoutCounts } from '../../model/recruit/board.ts'
 import { getBoard, getBoards, type Board } from '../../model/recruit/postingApi.ts'
-import { emptyView, without, type BoardFailure } from './boardActions.ts'
+import { emptyView, selectHasAllBoards, without, type BoardFailure } from './boardActions.ts'
 import { reason } from './errorReason.ts'
 import type { RecruitState, Requests } from './recruitStore.ts'
 
@@ -131,9 +131,24 @@ export function createBoardSync(
     fetching.clear()
   }
 
+  /** 받지 못한 공고가 있으면 모든 보드를 한 번 더 받는다. 실패하면 에러를 던진다. */
+  async function loadAll(): Promise<void> {
+    const { list } = requests
+    await bulk
+    if (list !== requests.list || selectHasAllBoards(get())) return
+    const sent = sequence
+    const boards = await getBoards()
+    if (list !== requests.list) return
+    for (const board of boards) receive(board.posting.posting_id, board, sent)
+    // 요청한 뒤의 저장 때문에 담지 않은 보드가 있으면 다시 받는다
+    const skipped = boards.some(({ posting }) => isViewable(posting.posting_id) && !get().boards[posting.posting_id])
+    if (skipped) await loadAll()
+  }
+
   return {
     cancel,
     loadExpanded,
+    loadAll,
 
     /** 로그아웃하면 끝나지 않은 저장도 잊는다. 그 저장의 결과는 담지 않는다. */
     reset() {

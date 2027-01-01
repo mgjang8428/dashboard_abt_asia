@@ -5,9 +5,22 @@ import DetailIcon from './components/DetailIcon.tsx'
 import EditApplicant from './components/EditApplicant.tsx'
 import MemoField from './components/MemoField.tsx'
 import MoveStage from './components/MoveStage.tsx'
+import PreviousApplication from './components/PreviousApplication.tsx'
 import { useApplicantDetail, type ApplicantEditing } from './hooks/useApplicantDetail.ts'
 
-function itemValue({ value, links }: DetailItem) {
+function itemValue({ value, links, skills }: DetailItem) {
+  if (skills) {
+    if (skills.length === 0) return '없음'
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {skills.map((skill) => (
+          <span key={skill} className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800">
+            {skill}
+          </span>
+        ))}
+      </div>
+    )
+  }
   if (!links) return value || '없음'
   if (links.length === 0) return '없음'
   return (
@@ -28,6 +41,21 @@ function itemValue({ value, links }: DetailItem) {
   )
 }
 
+/** 상세 칸의 항목 한 줄. */
+function ItemRow({ item }: { item: DetailItem }) {
+  return (
+    <div className="contents">
+      <dt className="flex items-center gap-2 self-start py-1 font-normal text-gray-500">
+        <DetailIcon name={item.icon} />
+        {item.label}
+      </dt>
+      <dd className={`min-w-0 whitespace-pre-wrap wrap-anywhere ${item.links?.length ? '' : 'py-1'}`}>{itemValue(item)}</dd>
+    </div>
+  )
+}
+
+const LIST_STYLE = 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm'
+
 interface Props {
   detail: Detail
   /** 옮길 수 없는 사람에게는 없다. */
@@ -43,6 +71,9 @@ function DetailPanel({ detail, onMove, editing }: Props) {
     <section aria-label="지원자 상세" className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-3">
         <h4 className="min-w-0 text-xl wrap-anywhere">{detail.name}</h4>
+        {detail.sourceApplicantId !== null && (
+          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">재추천</span>
+        )}
         {onMove ? (
           <MoveStage
             stage={detail.stage}
@@ -81,17 +112,26 @@ function DetailPanel({ detail, onMove, editing }: Props) {
         </p>
       )}
       <div className={`mt-4 grid items-start gap-5 ${memo ? 'md:grid-cols-2' : ''}`}>
-        <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-          {detail.items.map((item) => (
-            <div key={item.label} className="contents">
-              <dt className="flex items-center gap-2 self-start py-1 font-normal text-gray-500">
-                <DetailIcon name={item.icon} />
-                {item.label}
-              </dt>
-              <dd className={`min-w-0 whitespace-pre-wrap wrap-anywhere ${item.links?.length ? '' : 'py-1'}`}>{itemValue(item)}</dd>
+        <div className="flex min-w-0 flex-col gap-4">
+          <dl className={LIST_STYLE}>
+            {detail.items.map((item) => (
+              <ItemRow key={item.label} item={item} />
+            ))}
+          </dl>
+          {(detail.adminItems.length > 0 || detail.sourceApplicantId !== null) && (
+            <div className="flex flex-col gap-2 border-t border-gray-200 pt-3">
+              <h5 className="text-sm font-bold">관리자만 보여요</h5>
+              <dl className={LIST_STYLE}>
+                {detail.adminItems.map((item) => (
+                  <ItemRow key={item.label} item={item} />
+                ))}
+                {detail.sourceApplicantId !== null && (
+                  <PreviousApplication sourceApplicantId={detail.sourceApplicantId} />
+                )}
+              </dl>
             </div>
-          ))}
-        </dl>
+          )}
+        </div>
         {memo && (
           <MemoField
             memo={memo}
