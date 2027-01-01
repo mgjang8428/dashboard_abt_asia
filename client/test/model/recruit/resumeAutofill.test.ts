@@ -4,7 +4,7 @@ import { emptyApplicantForm, toChanges } from '../../../src/model/recruit/applic
 import { addResume, removeResume, type Autofilled } from '../../../src/model/recruit/resumeAutofill.ts'
 
 function extract(values: Partial<ResumeExtract> = {}): ResumeExtract {
-  return { name: null, email: null, career_summary: null, desired_salary: null, invalid_fields: [], ...values }
+  return { name: null, email: null, career_summary: null, desired_salary: null, invalid_fields: [], provider: 'gemini', ...values }
 }
 
 const resume = extract({ name: '이력서이름', career_summary: '이력서 경력', desired_salary: '4500' })

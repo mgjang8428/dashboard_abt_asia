@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
+import { AI_NAMES } from '../../../../model/aiProvider.ts'
 import type { ApplicantProfile, NewApplicant, ResumeExtract } from '../../../../model/recruit/applicantApi.ts'
 import { koreanDate, MAX_LENGTHS, toEditForm, unreadableFields, type ApplicantForm } from '../../../../model/recruit/applicantForm.ts'
 import type { Applicant } from '../../../../model/recruit/postingApi.ts'
@@ -40,7 +41,7 @@ export function toResumeNotice(result: ResumeExtract | null): string | null {
     changed.length > 0 && `${names(changed)}을 바꿨습니다.`,
     missing.length > 0 && `${names(missing)}은 찾지 못했습니다.`,
     invalid.length > 0 && `${names(invalid)}은 직접 확인해 주세요.`,
-    changed.length > 0 && 'Gemini가 읽은 값이라 틀릴 수 있으니 PDF와 비교한 뒤 저장해 주세요',
+    changed.length > 0 && `${AI_NAMES[result.provider]}가 읽은 값이라 틀릴 수 있으니 PDF와 비교한 뒤 저장해 주세요`,
   ]
     .filter(Boolean)
     .join(' ')
@@ -53,10 +54,16 @@ function useFormStore(store: ReturnType<typeof createApplicantFormStore>) {
   const error = useStore(store, (s) => s.error)
   const confirming = useStore(store, (s) => s.confirming)
   const done = useStore(store, (s) => s.done)
+  const ai = useStore(store, (s) => s.ai)
   const file = useStore(store, (s) => s.file)
   const result = useStore(store, (s) => s.result)
   const marks = useStore(store, (s) => s.marks)
   const reading = useStore(store, selectReading)
+
+  // 창을 열면 지금 AI를 불러온다
+  useEffect(() => {
+    void store.getState().loadAi()
+  }, [store])
 
   return {
     maxLengths: MAX_LENGTHS,
@@ -65,11 +72,15 @@ function useFormStore(store: ReturnType<typeof createApplicantFormStore>) {
     error,
     confirming,
     done,
+    ai,
     file,
+    /** 칸에 넣은 값을 읽은 AI. 읽은 결과가 없으면 null이다. */
+    readBy: result?.provider ?? null,
     marks,
     reading,
     /** 다 읽기 전에는 알리지 않는다. */
     resumeNotice: reading ? null : toResumeNotice(result),
+    retryAi: () => void store.getState().loadAi(),
     pickFile: (picked: File) => void store.getState().pickFile(picked),
     removeFile: () => store.getState().removeFile(),
     /** 화면이 다시 그려지기 전에도 닫아도 되는지 알 수 있게 store에서 바로 읽는다. */

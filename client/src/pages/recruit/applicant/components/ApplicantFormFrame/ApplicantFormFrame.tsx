@@ -1,5 +1,6 @@
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import ConfirmDialog from '../../../../../components/ConfirmDialog.tsx'
+import { AI_NAMES, type AiProvider } from '../../../../../model/aiProvider.ts'
 import type { ApplicantForm } from '../../../../../model/recruit/applicantForm.ts'
 import type { AutofillField, AutofillMark } from '../../../../../model/recruit/resumeAutofill.ts'
 import type { ApplicantFormModel } from '../../hooks/useApplicantForm.ts'
@@ -38,11 +39,13 @@ interface MarkNoteProps {
   mark?: AutofillMark
   /** 지금 칸의 값. */
   value: string
+  /** 값을 읽은 AI. */
+  readBy: AiProvider | null
 }
 
 /** 자동으로 바꾼 칸의 표시와 이전 값. 읽은 값이 이전 값과 같으면 이전 값은 숨긴다. */
-function MarkNote({ name, mark, value }: MarkNoteProps) {
-  if (!mark) return null
+function MarkNote({ name, mark, value, readBy }: MarkNoteProps) {
+  if (!mark || !readBy) return null
 
   const previous = mark.previous.trim() && mark.previous.trim() !== value.trim() ? mark.previous : null
   // 경력 요약의 이전 값은 길어서 눌러 펼친다
@@ -50,7 +53,7 @@ function MarkNote({ name, mark, value }: MarkNoteProps) {
 
   return (
     <div id={markId(name)} className="text-xs break-all text-blue-700">
-      <span>Gemini가 이력서에서 읽음</span>
+      <span>{AI_NAMES[readBy]}가 이력서에서 읽음</span>
       {previous && !folded && <span> · 이전 값: {previous}</span>}
       {previous && folded && (
         <details>
@@ -83,10 +86,13 @@ function ApplicantFormFrame({
     error,
     confirming,
     done,
+    ai,
     file,
+    readBy,
     marks,
     reading,
     resumeNotice,
+    retryAi,
     pickFile,
     removeFile,
     isDone,
@@ -127,7 +133,7 @@ function ApplicantFormFrame({
     'aria-describedby': [...hints, marks[name] && markId(name)].filter(Boolean).join(' ') || undefined,
   })
 
-  const markNote = (name: AutofillField) => <MarkNote name={name} mark={marks[name]} value={form[name]} />
+  const markNote = (name: AutofillField) => <MarkNote name={name} mark={marks[name]} value={form[name]} readBy={readBy} />
 
   const unreadableHint = (name: keyof ApplicantForm) =>
     unreadable.includes(name) && (
@@ -157,9 +163,11 @@ function ApplicantFormFrame({
           <h4>{title}</h4>
 
           <ResumePicker
+            ai={ai}
             file={file}
             notice={resumeNotice}
             disabled={saving}
+            onRetry={retryAi}
             onPick={pickFile}
             onRemove={removeFile}
           />

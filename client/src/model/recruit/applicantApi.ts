@@ -1,4 +1,5 @@
 import { api } from '../../api/api.ts'
+import type { AiProvider } from '../aiProvider.ts'
 import type { Applicant, ApplicantStage } from './postingApi.ts'
 
 /** 지원자를 등록할 때 보내는 값. 적지 않은 선택 항목은 빈 문자열이다. */
@@ -48,6 +49,8 @@ export interface ResumeExtract {
   desired_salary: string | null
   /** 찾았지만 규칙에 어긋나 비운 값의 이름. */
   invalid_fields: string[]
+  /** 실제로 읽은 AI. */
+  provider: AiProvider
 }
 
 /** 관리자만 쓸 수 있다. */
@@ -75,7 +78,10 @@ export async function moveStage(move: StageMove): Promise<Applicant> {
   return (await api.put<Applicant>('/admin/applicants/stage', move)).data
 }
 
-/** 관리자만 쓸 수 있다. file은 PDF의 base64이고, 저장하지 않고 읽기만 한다. */
-export async function extractResume(file: string): Promise<ResumeExtract> {
-  return (await api.post<ResumeExtract>('/admin/applicants/extract', { file })).data
+/**
+ * 관리자만 쓸 수 있다. file은 PDF의 base64이고, 저장하지 않고 읽기만 한다.
+ * provider는 화면에 보인 AI다. 지금 설정과 다르면 서버가 거부한다.
+ */
+export async function extractResume(file: string, provider: AiProvider): Promise<ResumeExtract> {
+  return (await api.post<ResumeExtract>('/admin/applicants/extract', { file, provider })).data
 }

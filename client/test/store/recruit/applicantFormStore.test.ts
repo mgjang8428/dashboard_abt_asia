@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../src/api/apiError.ts'
+import type { AiProvider, AiSetting } from '../../../src/model/aiProvider.ts'
 import type { ResumeExtract } from '../../../src/model/recruit/applicantApi.ts'
 import { emptyApplicantForm } from '../../../src/model/recruit/applicantForm.ts'
 import {
@@ -136,13 +137,21 @@ describe('applicantFormStore', () => {
   })
 })
 
-const extract = vi.fn<(file: string) => Promise<ResumeExtract>>()
+const extract = vi.fn<(file: string, provider: AiProvider) => Promise<ResumeExtract>>()
+const loadSetting = vi.fn<() => Promise<AiSetting>>()
+
+const aiSetting = (values: Partial<AiSetting> = {}): AiSetting => ({
+  enabled: true,
+  provider: 'gemini',
+  available: ['gemini', 'claude'],
+  ...values,
+})
 
 const PDF = '%PDF-1.7 fake'
 const pdf = (name = '비밀이름.pdf', content: string | Uint8Array<ArrayBuffer> = PDF) => new File([content], name)
 
 function result(values: Partial<ResumeExtract> = {}): ResumeExtract {
-  return { name: null, email: null, career_summary: null, desired_salary: null, invalid_fields: [], ...values }
+  return { name: null, email: null, career_summary: null, desired_salary: null, invalid_fields: [], provider: 'gemini', ...values }
 }
 
 const resume = result({ name: '이력서이름', career_summary: '이력서 경력', desired_salary: '4500' })
@@ -161,9 +170,18 @@ function deferred() {
   return { resolve, reject }
 }
 
-const editing = () => createApplicantEditStore(filled, save, extract)
-const registering = () =>
-  createApplicantFormStore({ postingId: 'P-1', names: [], today: '2026-12-25', save, extract })
+const closedEdit = () => createApplicantEditStore(filled, save, extract, loadSetting)
+const closedRegister = () =>
+  createApplicantFormStore({ postingId: 'P-1', names: [], today: '2026-12-25', save, extract, loadSetting })
+
+/** 창을 열어 지금 AI까지 불러온 store. */
+async function opening(store: ReturnType<typeof closedEdit> | ReturnType<typeof closedRegister>) {
+  await store.getState().loadAi()
+  return store as ReturnType<typeof closedEdit>
+}
+
+const editing = () => opening(closedEdit())
+const registering = () => opening(closedRegister())
 
 /** 읽는 함수를 부를 때까지 기다린다. */
 const called = (times: number) => vi.waitFor(() => expect(extract).toHaveBeenCalledTimes(times))
@@ -172,6 +190,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
   beforeEach(() => {
     save.mockReset().mockResolvedValue()
     extract.mockReset()
+    loadSetting.mockReset().mockResolvedValue(aiSetting())
   })
 
   afterEach(() => vi.restoreAllMocks())
@@ -181,7 +200,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
     ['수정', editing],
   ])('%s 창에서 찾은 칸은 값이 있어도 바꾸고 이전 값을 남기며, 찾지 못한 칸은 그대로다', async (_, create) => {
     extract.mockResolvedValue(resume)
-    const store = create()
+    const store = await create()
     store.getState().change('name', '적은이름')
     store.getState().change('email', 'typed@example.com')
 
@@ -190,12 +209,12 @@ describe('applicantFormStore 파일에서 채우기', () => {
     expect(store.getState().form).toMatchObject({ name: '이력서이름', desired_salary: '4500', email: 'typed@example.com' })
     expect(store.getState().marks.name).toStrictEqual({ previous: '적은이름' })
     expect(store.getState().marks.email).toBeUndefined()
-    expect(store.getState().file).toStrictEqual({ name: '비밀이름.pdf', status: 'done' })
+    expect(store.getState().file).toStrictEqual({ name: '비밀이름.pdf', provider: 'gemini', status: 'done' })
   })
 
   it('고친 칸의 표시는 지운다', async () => {
     extract.mockResolvedValue(resume)
-    const store = editing()
+    const store = await editing()
     await store.getState().pickFile(pdf())
 
     store.getState().change('name', '고친이름')
@@ -205,7 +224,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
 
   it('파일을 빼면 고치지 않은 값은 이전 값으로 돌아가고, 고친 값은 남는다', async () => {
     extract.mockResolvedValue(resume)
-    const store = editing()
+    const store = await editing()
     await store.getState().pickFile(pdf())
     store.getState().change('career_summary', '고친 경력')
 
@@ -217,7 +236,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
 
   it('다른 파일로 바꾸면 고른 때에 앞의 값을 되돌리고, 새 결과를 넣는다', async () => {
     extract.mockResolvedValueOnce(resume)
-    const store = editing()
+    const store = await editing()
     await store.getState().pickFile(pdf())
     store.getState().change('career_summary', '고친 경력')
     const next = deferred()
@@ -233,13 +252,13 @@ describe('applicantFormStore 파일에서 채우기', () => {
   })
 
   it.each([
-    ['취소', (store: ReturnType<typeof editing>) => store.getState().removeFile()],
-    ['창 닫기', (store: ReturnType<typeof editing>) => store.getState().requestClose()],
+    ['취소', (store: ReturnType<typeof closedEdit>) => store.getState().removeFile()],
+    ['창 닫기', (store: ReturnType<typeof closedEdit>) => store.getState().requestClose()],
   ])('%s 뒤에 온 결과와 실패는 버리고, 묻지 않고 닫는다', async (_, stop) => {
     for (const failing of [false, true]) {
       extract.mockReset()
       const late = deferred()
-      const store = editing()
+      const store = await editing()
       const picking = store.getState().pickFile(pdf())
       await called(1)
 
@@ -258,7 +277,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
   it('다른 파일을 고른 뒤 늦게 온 앞 파일의 결과는 반영하지 않는다', async () => {
     const first = deferred()
     const second = deferred()
-    const store = editing()
+    const store = await editing()
     const firstPick = store.getState().pickFile(pdf('첫째.pdf'))
     await called(1)
     const secondPick = store.getState().pickFile(pdf('둘째.pdf'))
@@ -270,12 +289,12 @@ describe('applicantFormStore 파일에서 채우기', () => {
     await firstPick
 
     expect(store.getState().form).toMatchObject({ name: '둘째', desired_salary: '협의' })
-    expect(store.getState().file).toStrictEqual({ name: '둘째.pdf', status: 'done' })
+    expect(store.getState().file).toStrictEqual({ name: '둘째.pdf', provider: 'gemini', status: 'done' })
   })
 
   it('읽는 동안에는 저장하지 않는다', async () => {
     const pending = deferred()
-    const store = registering()
+    const store = await registering()
     store.getState().change('name', '지원자B')
     const picking = store.getState().pickFile(pdf())
     await called(1)
@@ -296,7 +315,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
     extract.mockResolvedValue(result({ name: '지원자A', desired_salary: '4500' }))
     let finish!: () => void
     save.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
-    const store = editing()
+    const store = await editing()
     await store.getState().pickFile(pdf())
     expect(save).not.toHaveBeenCalled()
 
@@ -308,28 +327,28 @@ describe('applicantFormStore 파일에서 채우기', () => {
 
     expect(save).toHaveBeenCalledExactlyOnceWith({ desired_salary: '4500' })
     expect(extract).toHaveBeenCalledTimes(1)
-    expect(store.getState().file).toStrictEqual({ name: '비밀이름.pdf', status: 'done' })
+    expect(store.getState().file).toStrictEqual({ name: '비밀이름.pdf', provider: 'gemini', status: 'done' })
   })
 
   it('바뀐 칸이 있으면 닫을 때 묻고, 읽은 값이 같아 바뀐 칸이 없으면 묻지 않는다', async () => {
     extract.mockResolvedValueOnce(resume).mockResolvedValueOnce(result({ name: '지원자A' }))
-    const changed = editing()
+    const changed = await editing()
     await changed.getState().pickFile(pdf())
     changed.getState().requestClose()
     expect(changed.getState().confirming).toBe('discard')
 
-    const same = editing()
+    const same = await editing()
     await same.getState().pickFile(pdf())
     same.getState().requestClose()
     expect(same.getState()).toMatchObject({ confirming: null, done: true })
   })
 
-  it('파일 이름 없이 base64만 보낸다', async () => {
+  it('파일 이름 없이 base64와 화면에 보인 AI만 보낸다', async () => {
     extract.mockResolvedValue(resume)
 
-    await editing().getState().pickFile(pdf())
+    await (await editing()).getState().pickFile(pdf())
 
-    expect(extract).toHaveBeenCalledExactlyOnceWith(btoa(PDF))
+    expect(extract).toHaveBeenCalledExactlyOnceWith(btoa(PDF), 'gemini')
   })
 
   it.each([
@@ -337,7 +356,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
     ['내용이 PDF가 아님', pdf('a.pdf', 'hello'), 'PDF 파일만 읽을 수 있습니다'],
     ['20MB 초과', pdf('a.pdf', new Uint8Array(20 * 1024 * 1024 + 1)), '20MB 이하의 파일만 읽을 수 있습니다'],
   ])('%s: server로 보내지 않고 알린 뒤 직접 적어 저장할 수 있다', async (_, file, message) => {
-    const store = editing()
+    const store = await editing()
 
     await store.getState().pickFile(file)
 
@@ -359,7 +378,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
     ['값 없음', () => extract.mockResolvedValue(result()), '채울 값을 찾지 못했습니다. 직접 적어 주세요'],
   ])('%s: 안내하고 칸을 바꾸지 않으며 그 뒤 저장할 수 있다', async (_, arrange, message) => {
     arrange()
-    const store = editing()
+    const store = await editing()
 
     await store.getState().pickFile(pdf())
 
@@ -375,7 +394,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
     vi.spyOn(file, method).mockImplementation(() => {
       throw new Error('읽기 실패')
     })
-    const store = editing()
+    const store = await editing()
 
     await store.getState().pickFile(file)
 
@@ -389,7 +408,7 @@ describe('applicantFormStore 파일에서 채우기', () => {
       vi.spyOn(console, method).mockImplementation(() => {}),
     )
     extract.mockResolvedValueOnce(resume).mockRejectedValueOnce(new Error('비밀이름.pdf 이력서이름'))
-    const store = editing()
+    const store = await editing()
 
     await store.getState().pickFile(pdf())
     await store.getState().pickFile(pdf())
@@ -397,5 +416,167 @@ describe('applicantFormStore 파일에서 채우기', () => {
     store.getState().removeFile()
 
     for (const spy of spies) expect(spy).not.toHaveBeenCalled()
+  })
+})
+
+/** 나중에 끝내는 AI 불러오기. */
+function deferredSetting() {
+  let resolve!: (value: AiSetting) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<AiSetting>((done, fail) => {
+    resolve = done
+    reject = fail
+  })
+  loadSetting.mockReturnValueOnce(promise)
+  return { resolve, reject }
+}
+
+describe('applicantFormStore 지금 AI', () => {
+  beforeEach(() => {
+    save.mockReset().mockResolvedValue()
+    extract.mockReset().mockResolvedValue(resume)
+    loadSetting.mockReset().mockResolvedValue(aiSetting())
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  /** 파일을 고를 수 없고, 직접 적어 저장할 수 있다. */
+  async function expectTypingOnly(store: ReturnType<typeof closedEdit>) {
+    await store.getState().pickFile(pdf())
+    expect(extract).not.toHaveBeenCalled()
+    expect(store.getState().file).toBeNull()
+    store.getState().change('name', '직접')
+    await store.getState().submit()
+    expect(save).toHaveBeenCalledExactlyOnceWith({ name: '직접' })
+  }
+
+  it('확인하는 동안에는 파일을 고를 수 없고 직접 적어 저장할 수 있다', async () => {
+    deferredSetting()
+    const store = closedEdit()
+    void store.getState().loadAi()
+
+    expect(store.getState().ai).toStrictEqual({ status: 'checking' })
+    await expectTypingOnly(store)
+  })
+
+  it('확인하지 못하면 파일을 고를 수 없고 직접 적어 저장할 수 있다', async () => {
+    loadSetting.mockRejectedValue(new ApiError(500, 'CODE', '서버 오류'))
+    const store = await editing()
+
+    expect(store.getState().ai).toStrictEqual({ status: 'failed' })
+    await expectTypingOnly(store)
+  })
+
+  it('다시 시도해 불러오면 파일을 읽는다', async () => {
+    loadSetting.mockRejectedValueOnce(new Error('통신 실패'))
+    const store = await editing()
+
+    await store.getState().loadAi()
+    await store.getState().pickFile(pdf())
+
+    expect(store.getState().ai).toStrictEqual({ status: 'on', provider: 'gemini' })
+    expect(store.getState().file).toMatchObject({ status: 'done' })
+  })
+
+  it.each([
+    ['스위치가 꺼짐', { enabled: false }],
+    ['고른 AI가 없음', { provider: null }],
+    ['키가 모두 없음', { available: [] }],
+    ['고른 AI의 키만 없음', { available: ['claude' as const] }],
+  ])('%s: 꺼짐이고 직접 적어 저장할 수 있다', async (_, values) => {
+    loadSetting.mockResolvedValue(aiSetting(values))
+    const store = await editing()
+
+    expect(store.getState().ai).toStrictEqual({ status: 'off' })
+    await expectTypingOnly(store)
+  })
+
+  it('화면에 보인 AI를 보내고, 읽은 뒤에는 응답의 AI를 남긴다', async () => {
+    loadSetting.mockResolvedValue(aiSetting({ provider: 'claude' }))
+    const pending = deferred()
+    const store = await editing()
+
+    const picking = store.getState().pickFile(pdf())
+    expect(store.getState().file).toMatchObject({ provider: 'claude', status: 'reading' })
+    await called(1)
+    pending.resolve(result({ name: '읽은이름', provider: 'gemini' }))
+    await picking
+
+    expect(extract).toHaveBeenCalledExactlyOnceWith(btoa(PDF), 'claude')
+    expect(store.getState().file).toMatchObject({ provider: 'gemini', status: 'done' })
+    expect(store.getState().result?.provider).toBe('gemini')
+  })
+
+  it('400이면 안내와 입력한 값을 두고 AI를 다시 불러와, 새 AI로 다시 고를 수 있다', async () => {
+    const changed = '사용하는 AI가 바뀌었습니다. AI 이름을 확인하고 파일을 다시 골라 주세요'
+    extract.mockRejectedValueOnce(new ApiError(400, 'CODE', changed))
+    const store = await editing()
+    store.getState().change('name', '적은이름')
+    loadSetting.mockResolvedValue(aiSetting({ provider: 'claude' }))
+
+    await store.getState().pickFile(pdf())
+
+    expect(loadSetting).toHaveBeenCalledTimes(2)
+    expect(store.getState().ai).toStrictEqual({ status: 'on', provider: 'claude' })
+    expect(store.getState().file).toMatchObject({ status: 'failed', error: changed })
+    expect(store.getState().form).toStrictEqual({ ...filled, name: '적은이름' })
+
+    await store.getState().pickFile(pdf())
+    expect(extract).toHaveBeenLastCalledWith(btoa(PDF), 'claude')
+    expect(store.getState().file).toMatchObject({ status: 'done' })
+  })
+
+  it.each([
+    ['500', new ApiError(500, 'CODE', '서버 오류')],
+    ['통신 실패', new Error('끊김')],
+  ])('%s이면 AI를 다시 불러오지 않는다', async (_, error) => {
+    extract.mockRejectedValue(error)
+    const store = await editing()
+
+    await store.getState().pickFile(pdf())
+
+    expect(loadSetting).toHaveBeenCalledTimes(1)
+  })
+
+  it('취소한 뒤에 온 400에는 다시 불러오지 않는다', async () => {
+    const pending = deferred()
+    const store = await editing()
+    const picking = store.getState().pickFile(pdf())
+    await called(1)
+
+    store.getState().removeFile()
+    pending.reject(new ApiError(400, 'CODE', '늦음'))
+    await picking
+
+    expect(loadSetting).toHaveBeenCalledTimes(1)
+  })
+
+  it('다시 불러온 뒤에 온 이전 응답과 실패는 버린다', async () => {
+    for (const failing of [false, true]) {
+      const late = deferredSetting()
+      const store = closedEdit()
+      const first = store.getState().loadAi()
+      loadSetting.mockResolvedValueOnce(aiSetting({ provider: 'claude' }))
+      await store.getState().loadAi()
+
+      if (failing) late.reject(new Error('늦음'))
+      else late.resolve(aiSetting({ enabled: false }))
+      await first
+
+      expect(store.getState().ai).toStrictEqual({ status: 'on', provider: 'claude' })
+    }
+  })
+
+  it('창을 닫은 뒤에 온 응답은 버린다', async () => {
+    const late = deferredSetting()
+    const store = closedEdit()
+    const loading = store.getState().loadAi()
+
+    store.getState().requestClose()
+    late.resolve(aiSetting())
+    await loading
+
+    expect(store.getState().ai).toStrictEqual({ status: 'checking' })
   })
 })
