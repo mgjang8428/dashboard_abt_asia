@@ -21,6 +21,9 @@ export const APPLICANT_COLUMNS = {
     created_at: '등록시각',
     updated_at: '수정시각',
     deleted_at: '삭제시각',
+    skills: '태그',
+    source_applicant_id: '원래_지원자_id',
+    phone: '전화번호',
 } as const satisfies Record<keyof Fields<Applicant>, string>
 
 export const APPLICANT_HEADERS = Object.values(APPLICANT_COLUMNS)
@@ -53,6 +56,9 @@ export class ApplicantMapper {
             stage_changed_at: record[APPLICANT_COLUMNS.stage_changed_at],
             interview_round: toRound(record[APPLICANT_COLUMNS.interview_round]),
             email: record[APPLICANT_COLUMNS.email],
+            phone: record[APPLICANT_COLUMNS.phone],
+            skills: toSkills(record[APPLICANT_COLUMNS.skills]),
+            source_applicant_id: toSourceId(record[APPLICANT_COLUMNS.source_applicant_id]),
             career_summary: record[APPLICANT_COLUMNS.career_summary],
             portfolio_link: record[APPLICANT_COLUMNS.portfolio_link],
             resume_link: record[APPLICANT_COLUMNS.resume_link],
@@ -85,6 +91,9 @@ export class ApplicantMapper {
             [APPLICANT_COLUMNS.created_at]: applicant.created_at,
             [APPLICANT_COLUMNS.updated_at]: applicant.updated_at,
             [APPLICANT_COLUMNS.deleted_at]: applicant.deleted_at,
+            [APPLICANT_COLUMNS.skills]: applicant.skills.join(', '),
+            [APPLICANT_COLUMNS.source_applicant_id]: applicant.source_applicant_id === null ? '' : String(applicant.source_applicant_id),
+            [APPLICANT_COLUMNS.phone]: applicant.phone,
         }
     }
 }
@@ -94,6 +103,24 @@ export function toStage(text: string): ApplicantStage | null {
     const normalized = text.normalize('NFC').replace(/\s/g, '')
     const stages = Object.keys(STAGE_TEXTS) as ApplicantStage[]
     return stages.find((stage) => STAGE_TEXTS[stage] === normalized) ?? LEGACY_STAGE_TEXTS[normalized] ?? null
+}
+
+/** 쉼표로 나눈 스킬. 빈 값은 버리고, 대소문자, 앞뒤 공백, 한글 자모만 다른 것은 처음 것만 남긴다. */
+function toSkills(text: string): string[] {
+    const skills = new Map<string, string>()
+    for (const skill of text.split(',').map((part) => part.trim())) {
+        const key = skill.normalize('NFC').toLowerCase()
+        if (skill !== '' && !skills.has(key)) {
+            skills.set(key, skill)
+        }
+    }
+    return [...skills.values()]
+}
+
+/** 원래 지원자 번호. 비었거나 1 이상의 정수가 아니면 null. */
+function toSourceId(text: string): number | null {
+    const id = Number(text)
+    return Number.isInteger(id) && id >= 1 ? id : null
 }
 
 /** 차수 칸의 값을 바꾼다. 비었거나 1 이상의 정수가 아니면 null. 저장할 때 빈 칸이 1로 바뀌지 않게 한다. */

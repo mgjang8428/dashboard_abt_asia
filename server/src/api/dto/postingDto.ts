@@ -31,6 +31,12 @@ export interface ApplicantResponse {
     career_summary: string
     /** 빈 칸이면 빈 문자열, 웹 주소가 아니면 null. */
     portfolio_link: string | null
+    /** 지원자를 볼 수 있으면 모두에게 있다. */
+    skills: string[]
+    /** 관리자에게만 있다. 재추천이 아니면 null. */
+    source_applicant_id?: number | null
+    /** 관리자에게만 있다. 적지 않았으면 빈 문자열. */
+    phone?: string
     /** 관리자, C레벨에게만 있다. 빈 칸이면 빈 문자열, 웹 주소가 아니면 null. */
     resume_link?: string | null
     /** 초대받은 일반이 보는 입사 프로세스 단계에는 없다. 옮긴 시각을 읽을 수 없으면 null. */
@@ -116,6 +122,7 @@ function toPostingResponse({ posting_id, title, status, link }: PostingResult): 
 
 export function toApplicantResponse(applicant: ApplicantResult): ApplicantResponse {
     const { resume_link, days_in_stage, is_overdue, desired_salary, memo, memo_updated_at, email, updated_at } = applicant
+    const { skills, source_applicant_id, phone } = applicant
     return {
         applicant_id: applicant.applicant_id,
         name: applicant.name,
@@ -124,6 +131,9 @@ export function toApplicantResponse(applicant: ApplicantResult): ApplicantRespon
         applied_on: applicant.applied_on,
         career_summary: applicant.career_summary,
         portfolio_link: applicant.portfolio_link,
+        skills,
+        ...(source_applicant_id !== undefined && { source_applicant_id }),
+        ...(phone !== undefined && { phone }),
         ...(resume_link !== undefined && { resume_link }),
         ...(days_in_stage !== undefined && { days_in_stage }),
         ...(is_overdue !== undefined && { is_overdue }),

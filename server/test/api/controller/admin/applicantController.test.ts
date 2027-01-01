@@ -24,6 +24,7 @@ const FULL_VALUES = {
     name: '비밀이름',
     applied_on: '2026-12-20',
     email: 'applicant@example.com',
+    phone: '010-1234-5678',
     career_summary: '- 비밀경력 3년\n+ 둘째 줄',
     resume_link: 'https://example.com/secret-resume',
     portfolio_link: 'https://example.com/secret-portfolio',
@@ -34,7 +35,6 @@ const FULL_VALUES = {
 const EMPTY_VALUES = {
     ...FULL_VALUES,
     name: '지원자',
-    email: '',
     career_summary: '',
     resume_link: '',
     portfolio_link: '',
@@ -100,6 +100,9 @@ describe('POST /admin/applicants', () => {
             등록시각: at,
             수정시각: at,
             삭제시각: '',
+            태그: '',
+            원래_지원자_id: '',
+            전화번호: '010-1234-5678',
         }])
         expect(histories).toEqual([
             { 이력_id: '1', 지원자_id: '1', 단계: '서류접수', 면접_차수: '', 등록시각: at, 수정시각: at, 삭제시각: '' },
@@ -110,7 +113,7 @@ describe('POST /admin/applicants', () => {
         })
     })
 
-    it('이름과 지원일만 있어도 되고, 앞뒤 공백은 지운다. 같은 이름도 등록한다', () => {
+    it('이름, 지원일, 연락처만 있어도 되고, 앞뒤 공백은 지운다. 같은 이름도 등록한다', () => {
         expect(create({ ...EMPTY_VALUES, name: '  지원자  ', applied_on: ' 2026-12-22 ' }).status).toBe(200)
         const second = create(EMPTY_VALUES)
         expect(second.status).toBe(200)
@@ -576,6 +579,8 @@ describe('PUT /admin/applicants, PUT /admin/applicants/memo', () => {
             posting_id: 'P-1',
             name: '지원자',
             applied_on: '2026-12-01',
+            email: 'old@example.com',
+            phone: '010-1111-2222',
             stage: '서류접수',
             stage_changed_at: AT,
             updated_at: AT,
@@ -704,7 +709,7 @@ describe('PUT /admin/applicants, PUT /admin/applicants/memo', () => {
 
     it.each<[string, () => ReturnType<typeof update>]>([
         ['보낸 항목 없음', () => update()],
-        ['앞뒤 공백만 다름', () => update({ name: '  비밀이름 ', email: ' ' })],
+        ['앞뒤 공백만 다름', () => update({ name: '  비밀이름 ', email: ' old@example.com ' })],
         ['규칙에 맞지 않는 시트 값 그대로', () => update({ applied_on: '어제', resume_link: 'javascript:alert(1)', desired_salary: '협의' })],
         ['같은 메모', () => saveMemo({ memo: '  ' })],
     ])('%s이면 쓰지 않고 로그 없이 지금 지원자를 돌려준다', (_name, request) => {

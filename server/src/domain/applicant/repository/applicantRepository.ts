@@ -1,5 +1,7 @@
+import type { Logger } from '../../../common/logger/logger.ts'
 import type { InvalidRow, RowReader } from '../../../common/sheet/rowReader.ts'
 import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
+import type { SheetRecord } from '../../../common/sheet/sheetFormat.ts'
 import type { Applicant, ApplicantProfile } from '../entity/applicant.ts'
 import { APPLICANT_COLUMNS, type ApplicantMapper } from './mapper/applicantMapper.ts'
 
@@ -13,17 +15,20 @@ export interface ApplicantRepositoryDeps {
     applicantSheet: SheetClient
     applicantMapper: ApplicantMapper
     rowReader: RowReader
+    logger: Logger
 }
 
 export class ApplicantRepository {
     private readonly applicantSheet: SheetClient
     private readonly applicantMapper: ApplicantMapper
     private readonly rowReader: RowReader
+    private readonly logger: Logger
 
-    constructor({ applicantSheet, applicantMapper, rowReader }: ApplicantRepositoryDeps) {
+    constructor({ applicantSheet, applicantMapper, rowReader, logger }: ApplicantRepositoryDeps) {
         this.applicantSheet = applicantSheet
         this.applicantMapper = applicantMapper
         this.rowReader = rowReader
+        this.logger = logger
     }
 
     /** 다음 번호를 매겨 저장하고, 번호가 붙은 결과를 반환한다. */
@@ -87,6 +92,17 @@ export class ApplicantRepository {
 
     /** 탭을 읽어 엔티티와 읽을 수 없는 행으로 나눈다. */
     private readRows() {
-        return this.rowReader.read(this.applicantSheet.read(), (record) => this.applicantMapper.toEntity(record))
+        return this.rowReader.read(this.applicantSheet.read(), (record) => {
+            const applicant = this.applicantMapper.toEntity(record)
+            this.reportInvalidSource(record, applicant)
+            return applicant
+        })
+    }
+
+    /** 적혀 있지만 읽을 수 없는 원래_지원자_id는 지원자 번호만 로그에 남긴다. */
+    private reportInvalidSource(record: SheetRecord, applicant: Applicant): void {
+        if (applicant.isActive() && record[APPLICANT_COLUMNS.source_applicant_id] !== '' && applicant.source_applicant_id === null) {
+            this.logger.warnOnce(`지원자 ${applicant.applicant_id}번: 원래_지원자_id 값을 알 수 없습니다`)
+        }
     }
 }

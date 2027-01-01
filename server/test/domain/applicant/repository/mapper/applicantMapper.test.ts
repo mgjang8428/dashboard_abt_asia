@@ -64,6 +64,24 @@ describe('ApplicantMapper', () => {
         expect(mapper.toRecord(mapper.toEntity(record))).toEqual(record)
     })
 
+    it.each([
+        ['포토샵, 일본어,, 포토샵', ['포토샵', '일본어'], '포토샵, 일본어'],
+        ['', [], ''],
+        [' , ,', [], ''],
+        ['Figma, figma ,피그마', ['Figma', '피그마'], 'Figma, 피그마'],
+        [`일본어, ${'일본어'.normalize('NFD')}`, ['일본어'], '일본어'],
+    ])('태그 "%s"를 스킬 목록으로 읽고 다시 쉼표로 적는다', (text, skills, written) => {
+        const applicant = mapper.toEntity(toRecord({ applicant_id: '1', skills: text }))
+
+        expect(applicant.skills).toEqual(skills)
+        expect(mapper.toRecord(applicant)[APPLICANT_COLUMNS.skills]).toBe(written)
+    })
+
+    it.each([['12', 12], ['', null], ['abc', null], ['0', null], ['-1', null], ['1.5', null]])(
+        '원래_지원자_id "%s"는 %s다', (text, id) => {
+            expect(mapper.toEntity(toRecord({ applicant_id: '1', source_applicant_id: text })).source_applicant_id).toBe(id)
+        })
+
     it('빈 면접_차수는 되돌려 적어도 빈 칸이다', () => {
         const record = toRecord({ applicant_id: '3', stage: '서류접수' })
 

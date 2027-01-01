@@ -10,11 +10,17 @@ export interface CreateApplicantRequest {
     name: string
     applied_on: string
     email: string
+    phone: string
     career_summary: string
     resume_link: string
     portfolio_link: string
     desired_salary: string
     memo: string
+}
+
+export interface RecommendApplicantRequest {
+    applicant_id: number
+    posting_id: string
 }
 
 export interface DeleteApplicantRequest {
@@ -55,6 +61,7 @@ const UPDATE_FIELDS = [
     'name',
     'applied_on',
     'email',
+    'phone',
     'career_summary',
     'resume_link',
     'portfolio_link',
@@ -81,11 +88,20 @@ export function parseCreateApplicantRequest({ data }: ApiRequest): CreateApplica
         name: requireText(body.name, 'name'),
         applied_on: requireText(body.applied_on, 'applied_on'),
         email: requireText(body.email, 'email'),
+        phone: requireText(body.phone, 'phone'),
         career_summary: requireText(body.career_summary, 'career_summary'),
         resume_link: requireText(body.resume_link, 'resume_link'),
         portfolio_link: requireText(body.portfolio_link, 'portfolio_link'),
         desired_salary: requireText(body.desired_salary, 'desired_salary'),
         memo: requireText(body.memo, 'memo'),
+    }
+}
+
+export function parseRecommendApplicantRequest({ data }: ApiRequest): RecommendApplicantRequest {
+    const body = (data ?? {}) as Record<string, unknown>
+    return {
+        applicant_id: requireId(body.applicant_id, 'applicant_id'),
+        posting_id: requireText(body.posting_id, 'posting_id'),
     }
 }
 

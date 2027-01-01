@@ -135,6 +135,9 @@ describe('postingController', () => {
                     memo: MEMO,
                     memo_updated_at: MEMO_AT,
                     email: '',
+                    phone: '',
+                    skills: [],
+                    source_applicant_id: null,
                     updated_at: '',
                 })
                 expect(applicant(data, 2)).toMatchObject({ days_in_stage: 21, is_overdue: false, interview_round: 2 })
