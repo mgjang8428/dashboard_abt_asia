@@ -1,5 +1,8 @@
-/** 현재 연봉이 함께 적혀 있을 수 있는 글. */
-const OTHER_SALARY_PATTERN = /현재|직전|이전|기존/
+/** 현재 연봉이 함께 적혀 있을 수 있는 말. */
+const OTHER_SALARY_PATTERN = /현재|현\s?(?:연봉|급여|처우|\d)|직전|이전|기존|최종|종전|전\s?(?:직장|연봉)/
+
+/** `4,000만원 / 4,500만원`. 어느 것이 희망 연봉인지 알 수 없다. */
+const SLASHED_AMOUNTS_PATTERN = /\d[^/]*\/[^/\d]*\d/
 
 /** 쉼표가 없거나 세 자리마다 찍힌 숫자. */
 const NUMBER = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)`
@@ -17,15 +20,18 @@ const MAN_PATTERN = new RegExp(
 
 /**
  * 이력서에서 읽은 희망 연봉을 칸에 넣을 값으로 바꾼다. 글 전체가 금액 하나일 때만 만원 단위 숫자로 바꾸고,
- * 나머지는 그대로 둔다. 현재 연봉이 섞였을 수 있는 글은 null이다.
+ * 나머지는 그대로 둔다. 희망 연봉이 아닌 금액이 섞였을 수 있는 글은 null이다.
  * 저장할 수 있는 값인지는 확인하지 않는다.
  */
 export function toDesiredSalary(text: string): string | null {
-    const salary = text.trim()
-    if (OTHER_SALARY_PATTERN.test(salary)) {
+    // 자모가 나뉜 한글도 같은 글로 본다
+    const salary = text.normalize('NFC').trim()
+    // 공백이 길게 이어지면 정규식이 매우 느려지므로 한 칸으로 줄여 비교한다
+    const compact = salary.replace(/\s+/g, ' ')
+    if (OTHER_SALARY_PATTERN.test(compact) || SLASHED_AMOUNTS_PATTERN.test(compact)) {
         return null
     }
-    const amount = toManwon(salary)
+    const amount = toManwon(compact)
     return amount === null ? salary : String(amount)
 }
 

@@ -87,7 +87,10 @@ export class ResumeExtractService {
     /** 칸에 넣을 값. 쓸 수 없으면 null. */
     private accept(field: keyof ExtractedResume, value: string): string | null {
         // 한 줄만 적는 칸은 줄바꿈을 공백으로 바꾼다
-        const text = field === 'name' || field === 'desired_salary' ? value.replace(/\r\n?|\n/g, ' ').trim() : value
+        const singleLine = field === 'name' || field === 'desired_salary'
+        // 자모가 나뉜 한글은 글자 수가 늘어나므로 먼저 합친다
+        const composed = value.normalize('NFC')
+        const text = singleLine ? composed.replace(/\r\n?|\n/g, ' ').trim() : composed
         const converted = field === 'desired_salary' ? toDesiredSalary(text) : text
         return converted === null ? null : Applicant.acceptValue(field, converted)
     }

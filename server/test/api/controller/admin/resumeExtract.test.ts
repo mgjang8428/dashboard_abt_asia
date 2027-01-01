@@ -145,6 +145,14 @@ describe('POST /admin/applicants/extract', () => {
         expect(read(values)).toEqual({ ...values, invalid_fields: [] })
     })
 
+    it('자모가 나뉜 한글은 합친 뒤 글자 수를 센다', () => {
+        const values = { ...VALUES, name: '각'.repeat(50), career_summary: '각'.repeat(1000) }
+
+        expect(read({ ...values, name: values.name.normalize('NFD'), career_summary: values.career_summary.normalize('NFD') }))
+            .toEqual(read(values))
+        expect(read(values)).toMatchObject({ name: values.name, invalid_fields: [] })
+    })
+
     it('앞뒤 공백을 지우고, 이름과 희망 연봉의 줄바꿈은 공백으로 바꾼다', () => {
         const values = { name: ' 홍\r\n길동 ', email: ' a@example.com\n', career_summary: ' A사\r\nB사 ', desired_salary: '1억\n2,000만원\n' }
 
