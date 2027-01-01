@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ResumeExtractResponse } from '../../../../src/api/dto/admin/applicantDto.ts'
 import { container } from '../../../../src/config/container.ts'
 import { serverApi } from '../../../../src/main.ts'
-import { insertEmployee, registerFakes, savedLogs } from '../../../support/fakes.ts'
+import { insertEmployee, savedLogs } from '../../../support/fakes.ts'
+import { registerFakesWithProperties } from '../../../support/properties.ts'
 
 const API_KEY = 'SecretApiKey-123'
 const FILE = btoa('%PDF-1.7 secret-file-content')
@@ -18,11 +19,9 @@ describe('POST /admin/applicants/extract', () => {
     let consoleCalls: () => string
 
     beforeEach(() => {
-        registerFakes(container)
-        properties = { GEMINI_API_KEY: API_KEY }
-        vi.stubGlobal('PropertiesService', {
-            getScriptProperties: () => ({ getProperty: (name: string) => properties[name] ?? null }),
-        })
+        properties = registerFakesWithProperties().properties.values
+        properties.SYS_SET_AI_PROVIDER = 'gemini'
+        properties.GEMINI_API_KEY = API_KEY
         vi.stubGlobal('UrlFetchApp', { fetch })
         const spies = (['log', 'info', 'warn', 'error'] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => {}))
         consoleCalls = () => JSON.stringify(spies.map((spy) => spy.mock.calls))
@@ -228,8 +227,8 @@ describe('POST /admin/applicants/extract', () => {
         delete properties.GEMINI_API_KEY
         const warnOnce = vi.spyOn(container.cradle.logger, 'warnOnce')
 
-        expectFailure(extract(), UNAVAILABLE, '이력서 읽기 실패: 키 없음')
-        expect(warnOnce.mock.calls).toEqual([['이력서 읽기 실패: 키 없음']])
+        expectFailure(extract(), UNAVAILABLE, '이력서 읽기 실패: Gemini, 키 없음')
+        expect(warnOnce.mock.calls).toEqual([['이력서 읽기 실패: Gemini, 키 없음']])
         expect(fetch).not.toHaveBeenCalled()
     })
 
@@ -238,13 +237,14 @@ describe('POST /admin/applicants/extract', () => {
         [403, UNAVAILABLE, '인증 실패 (403)'],
         [400, NO_RESULT, '요청 거부 (400)'],
         [404, NO_RESULT, '요청 거부 (404)'],
+        [402, UNAVAILABLE, '결제 필요 (402)'],
         [429, NO_RESULT, '한도 초과 (429)'],
         [500, NO_RESULT, '서버 오류 (500)'],
         [503, NO_RESULT, '서버 오류 (503)'],
     ])('Gemini가 %i이면 안내하고, 종류와 상태만 남긴다', (status, message, log) => {
         respond(status, JSON.stringify({ error: { code: 'secret_code', message: `secret ${API_KEY}` } }))
 
-        expectFailure(extract(), message, `이력서 읽기 실패: ${log}`)
+        expectFailure(extract(), message, `이력서 읽기 실패: Gemini, ${log}`)
     })
 
     it('fetch가 실패하면 원래 메시지를 버린다', () => {
@@ -252,7 +252,7 @@ describe('POST /admin/applicants/extract', () => {
             throw new Error(`secret ${API_KEY} ${FILE}`)
         })
 
-        expectFailure(extract(), NO_RESULT, '이력서 읽기 실패: 연결 실패')
+        expectFailure(extract(), NO_RESULT, '이력서 읽기 실패: Gemini, 연결 실패')
     })
 
     it.each<[string, string]>([
@@ -267,7 +267,7 @@ describe('POST /admin/applicants/extract', () => {
         const response = extract()
 
         expect(response).toEqual({ status: 200, data: EMPTY })
-        expect(savedLogs(container.cradle)).toContainEqual(['WARN', '이력서 읽기: 결과의 형식이 다름 (200)'])
+        expect(savedLogs(container.cradle)).toContainEqual(['WARN', '이력서 읽기: Gemini, 결과의 형식이 다름 (200)'])
         expectNoSecrets(response)
     })
 
@@ -286,5 +286,178 @@ describe('POST /admin/applicants/extract', () => {
 
         expect(response).toEqual({ status: 200, data: EMPTY })
         expectNoSecrets(response)
+    })
+
+    it('키가 공백뿐이면 없는 것으로 보고 부르지 않는다', () => {
+        properties.GEMINI_API_KEY = '  \n '
+
+        expectFailure(extract(), UNAVAILABLE, '이력서 읽기 실패: Gemini, 키 없음')
+        expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it('키 앞뒤 공백은 빼고 보낸다', () => {
+        properties.GEMINI_API_KEY = ` ${API_KEY}\n`
+
+        extract()
+
+        expect(fetch.mock.calls[0][1].headers['x-goog-api-key']).toBe(API_KEY)
+    })
+
+    it.each<[string, Record<string, string | undefined>]>([
+        ['스위치가 off', { SYS_SET_AI_ENABLED: 'off' }],
+        ['스위치 값이 잘못됨', { SYS_SET_AI_ENABLED: 'ON' }],
+        ['고른 AI가 없음', { SYS_SET_AI_PROVIDER: undefined }],
+        ['고른 AI가 대문자', { SYS_SET_AI_PROVIDER: 'Gemini' }],
+        ['고른 AI에 공백', { SYS_SET_AI_PROVIDER: 'claude ' }],
+    ])('%s: 400이고 어느 주소도 부르지 않고 로그를 남기지 않는다', (_name, values) => {
+        properties.ANTHROPIC_API_KEY = API_KEY
+        Object.assign(properties, values)
+        const warn = vi.spyOn(container.cradle.logger, 'warn')
+        const warnOnce = vi.spyOn(container.cradle.logger, 'warnOnce')
+
+        const response = extract()
+
+        expect(response).toEqual(
+            { status: 400, data: { code: 'INVALID', message: 'AI 기능이 비활성화되어 있습니다. 내용을 직접 적어 주세요' } },
+        )
+        expect(fetch).not.toHaveBeenCalled()
+        expect(warn).not.toHaveBeenCalled()
+        expect(warnOnce).not.toHaveBeenCalled()
+        expect(savedLogs(container.cradle).filter(([level]) => level === 'WARN')).toEqual([])
+        expectNoSecrets(response)
+    })
+
+    it('스위치가 on이면 읽는다', () => {
+        properties.SYS_SET_AI_ENABLED = 'on'
+
+        expect(extract().status).toBe(200)
+    })
+
+    describe('Claude', () => {
+        const CLAUDE_URL = 'https://api.anthropic.com/v1/messages'
+        const NO_RESULT_CLAUDE = 'Claude에서 결과를 받지 못했습니다. 잠시 뒤 다시 고르거나 직접 적어 주세요'
+
+        const message = (text: string, stopReason = 'end_turn') => JSON.stringify({
+            id: 'secret-id', stop_reason: stopReason,
+            content: [{ type: 'thinking', thinking: 'secret', signature: 'secret' }, { type: 'text', text }],
+        })
+
+        beforeEach(() => {
+            properties.SYS_SET_AI_PROVIDER = 'claude'
+            properties.ANTHROPIC_API_KEY = API_KEY
+            respond(200, message(JSON.stringify(VALUES)))
+        })
+
+        it('Claude만 부르고, thinking 블록이 앞에 있어도 네 값을 받는다', () => {
+            const response = extract()
+
+            expect(response).toEqual({ status: 200, data: { ...VALUES, invalid_fields: [] } })
+            expect(fetch.mock.calls.map(([url]) => url)).toEqual([CLAUDE_URL])
+            const everything = consoleCalls() + JSON.stringify(savedLogs(container.cradle))
+            for (const secret of [API_KEY, FILE, 'secret', '비밀', '회사 내규']) {
+                expect(everything).not.toContain(secret)
+            }
+        })
+
+        it('같은 값이면 Gemini와 응답이 같다', () => {
+            const claude = extract()
+            properties.SYS_SET_AI_PROVIDER = 'gemini'
+            respond(200, output(JSON.stringify(VALUES)))
+
+            expect(extract()).toEqual(claude)
+        })
+
+        it('요청은 모델, 토큰 수, PDF와 지시문, 결과 형식만 담고 키는 헤더에만 있다', () => {
+            properties.ANTHROPIC_API_KEY = ` ${API_KEY} `
+            extract()
+            properties.SYS_SET_AI_PROVIDER = 'gemini'
+            respond(200, output(JSON.stringify(VALUES)))
+            extract()
+
+            const [url, options] = fetch.mock.calls[0]
+            const gemini = JSON.parse(fetch.mock.calls[1][1].payload)
+            expect(url).toBe(CLAUDE_URL)
+            expect(options).toEqual({
+                method: 'post',
+                contentType: 'application/json',
+                headers: { 'x-api-key': API_KEY, 'anthropic-version': '2026-10-21' },
+                payload: expect.any(String),
+                muteHttpExceptions: true,
+            })
+            expect(options.payload).not.toContain(API_KEY)
+            expect(JSON.parse(options.payload)).toEqual({
+                model: 'claude-haiku-5-5',
+                max_tokens: 8192,
+                messages: [{
+                    role: 'user',
+                    content: [
+                        { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: FILE } },
+                        { type: 'text', text: gemini.input[1].text },
+                    ],
+                }],
+                output_config: {
+                    format: { type: 'json_schema', schema: { ...gemini.response_format.schema, additionalProperties: false } },
+                },
+            })
+            expect(gemini.response_format.schema).not.toHaveProperty('additionalProperties')
+        })
+
+        it('키가 없으면 Gemini 키가 있어도 아무 곳도 부르지 않는다', () => {
+            properties.ANTHROPIC_API_KEY = ' '
+
+            expectFailure(extract(), UNAVAILABLE, '이력서 읽기 실패: Claude, 키 없음')
+            expect(fetch).not.toHaveBeenCalled()
+        })
+
+        it.each<[number, string, string]>([
+            [401, UNAVAILABLE, '인증 실패 (401)'],
+            [402, UNAVAILABLE, '결제 필요 (402)'],
+            [403, UNAVAILABLE, '인증 실패 (403)'],
+            [413, NO_RESULT_CLAUDE, '요청 거부 (413)'],
+            [429, NO_RESULT_CLAUDE, '한도 초과 (429)'],
+            [500, NO_RESULT_CLAUDE, '서버 오류 (500)'],
+            [529, NO_RESULT_CLAUDE, '서버 오류 (529)'],
+        ])('Claude가 %i이면 안내하고, 종류와 상태만 남긴다', (status, guide, log) => {
+            respond(status, JSON.stringify({ error: { type: 'secret_type', message: `secret ${API_KEY}` } }))
+
+            expectFailure(extract(), guide, `이력서 읽기 실패: Claude, ${log}`)
+            expect(fetch.mock.calls.map(([url]) => url)).toEqual([CLAUDE_URL])
+        })
+
+        it('연결에 실패하면 원래 메시지를 버리고 다른 AI를 부르지 않는다', () => {
+            fetch.mockImplementation(() => {
+                throw new Error(`secret ${API_KEY} ${FILE}`)
+            })
+
+            expectFailure(extract(), NO_RESULT_CLAUDE, '이력서 읽기 실패: Claude, 연결 실패')
+            expect(fetch.mock.calls.map(([url]) => url)).toEqual([CLAUDE_URL])
+        })
+
+        it.each<[string, string]>([
+            ['refusal', '응답 거절'],
+            ['max_tokens', '응답 잘림'],
+        ])('%s이면 결과 글이 있어도 실패다', (stopReason, kind) => {
+            respond(200, message(JSON.stringify(VALUES), stopReason))
+
+            expectFailure(extract(), NO_RESULT_CLAUDE, `이력서 읽기 실패: Claude, ${kind} (200)`)
+            expect(fetch).toHaveBeenCalledTimes(1)
+        })
+
+        it.each<[string, string]>([
+            ['JSON 아님', '<html>secret</html>'],
+            ['stop_reason이 다름', message(JSON.stringify(VALUES), 'tool_use')],
+            ['content 없음', '{"stop_reason":"end_turn","secret":1}'],
+            ['text 블록 없음', '{"stop_reason":"end_turn","content":[{"type":"thinking","thinking":"secret"}]}'],
+            ['결과 글이 JSON 아님', message('secret')],
+            ['결과가 객체 아님', message('["secret"]')],
+        ])('%s: 200이고 네 값이 null이며 WARN만 남긴다', (_name, body) => {
+            respond(200, body)
+
+            const response = extract()
+
+            expect(response).toEqual({ status: 200, data: EMPTY })
+            expect(savedLogs(container.cradle)).toContainEqual(['WARN', '이력서 읽기: Claude, 결과의 형식이 다름 (200)'])
+            expectNoSecrets(response)
+        })
     })
 })

@@ -1,5 +1,7 @@
 import { DomainError } from '../../../common/errors.ts'
 import type { Logger } from '../../../common/logger/logger.ts'
+import { AI_PROVIDER_NAMES } from '../../setting/entity/aiProvider.ts'
+import type { AiProviderService } from '../../setting/service/aiProviderService.ts'
 import { toResumeExtractResult, type ResumeExtractResult } from '../dto/applicantDto.ts'
 import { Applicant } from '../entity/applicant.ts'
 import { toDesiredSalary } from '../entity/desiredSalary.ts'
@@ -11,25 +13,32 @@ import {
 } from '../repository/resumeExtractRepository.ts'
 
 const UNAVAILABLE_MESSAGE = '이력서 읽기를 아직 쓸 수 없습니다. 직접 적어 주세요'
-const NO_RESULT_MESSAGE = 'Gemini에서 결과를 받지 못했습니다. 잠시 뒤 다시 고르거나 직접 적어 주세요'
+const DISABLED_MESSAGE = 'AI 기능이 비활성화되어 있습니다. 내용을 직접 적어 주세요'
+const toNoResultMessage = (aiName: string) => `${aiName}에서 결과를 받지 못했습니다. 잠시 뒤 다시 고르거나 직접 적어 주세요`
 
 /** 키가 없거나 쓸 수 없는 실패. 나머지는 결과를 받지 못한 것으로 안내한다. */
-const UNAVAILABLE_FAILURES: ResumeExtractFailure[] = ['키 없음', '인증 실패']
+const UNAVAILABLE_FAILURES: ResumeExtractFailure[] = ['키 없음', '인증 실패', '결제 필요']
 
 const EMPTY_RESUME: ExtractedResume = { name: null, email: null, career_summary: null, desired_salary: null }
 
 export interface ResumeExtractServiceDeps {
-    resumeExtractRepository: ResumeExtractRepository
+    geminiResumeExtractRepository: ResumeExtractRepository
+    claudeResumeExtractRepository: ResumeExtractRepository
+    aiProviderService: AiProviderService
     logger: Logger
 }
 
 /** 이력서 PDF에서 입력 칸에 넣을 값을 읽는다. 아무것도 저장하지 않고 잠금도 걸지 않는다. */
 export class ResumeExtractService {
-    private readonly resumeExtractRepository: ResumeExtractRepository
+    private readonly geminiResumeExtractRepository: ResumeExtractRepository
+    private readonly claudeResumeExtractRepository: ResumeExtractRepository
+    private readonly aiProviderService: AiProviderService
     private readonly logger: Logger
 
-    constructor({ resumeExtractRepository, logger }: ResumeExtractServiceDeps) {
-        this.resumeExtractRepository = resumeExtractRepository
+    constructor({ geminiResumeExtractRepository, claudeResumeExtractRepository, aiProviderService, logger }: ResumeExtractServiceDeps) {
+        this.geminiResumeExtractRepository = geminiResumeExtractRepository
+        this.claudeResumeExtractRepository = claudeResumeExtractRepository
+        this.aiProviderService = aiProviderService
         this.logger = logger
     }
 
@@ -57,12 +66,18 @@ export class ResumeExtractService {
         return toResumeExtractResult(values, invalidFields)
     }
 
-    /** 결과를 받지 못하면 안내를 담은 DomainError를 던진다. 로그에는 종류와 HTTP 상태만 남긴다. */
+    /** 설정에서 고른 AI로만 읽고, 실패해도 다른 AI를 부르지 않는다. 결과를 받지 못하면 안내를 담은 DomainError를 던진다. 로그에는 종류와 HTTP 상태만 남긴다. */
     private read(file: string): ExtractedResume {
+        const provider = this.aiProviderService.findActive()
+        if (provider === null) {
+            throw new DomainError(DISABLED_MESSAGE)
+        }
+        const repositories = { gemini: this.geminiResumeExtractRepository, claude: this.claudeResumeExtractRepository }
+        const aiName = AI_PROVIDER_NAMES[provider]
         try {
-            const resume = this.resumeExtractRepository.extract(file)
+            const resume = repositories[provider].extract(file)
             if (resume === null) {
-                this.logger.warn('이력서 읽기: 결과의 형식이 다름 (200)')
+                this.logger.warn(`이력서 읽기: ${aiName}, 결과의 형식이 다름 (200)`)
                 return EMPTY_RESUME
             }
             return resume
@@ -70,13 +85,13 @@ export class ResumeExtractService {
             if (!(error instanceof ResumeExtractError)) {
                 throw error
             }
-            this.logFailure(error)
-            throw new DomainError(UNAVAILABLE_FAILURES.includes(error.kind) ? UNAVAILABLE_MESSAGE : NO_RESULT_MESSAGE)
+            this.logFailure(aiName, error)
+            throw new DomainError(UNAVAILABLE_FAILURES.includes(error.kind) ? UNAVAILABLE_MESSAGE : toNoResultMessage(aiName))
         }
     }
 
-    private logFailure({ kind, status }: ResumeExtractError): void {
-        const message = `이력서 읽기 실패: ${kind}${status === null ? '' : ` (${status})`}`
+    private logFailure(aiName: string, { kind, status }: ResumeExtractError): void {
+        const message = `이력서 읽기 실패: ${aiName}, ${kind}${status === null ? '' : ` (${status})`}`
         if (kind === '키 없음') {
             this.logger.warnOnce(message)
         } else {

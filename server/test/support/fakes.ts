@@ -15,6 +15,7 @@ import type { AccessTokenOwner, AccessTokenRepository } from '../../src/domain/a
 import { SESSION_HEADERS } from '../../src/domain/auth/repository/mapper/sessionMapper.ts'
 import type { TokenGenerator } from '../../src/domain/auth/repository/tokenGenerator.ts'
 import { DAILY_LOG_HEADERS } from '../../src/domain/log/repository/mapper/dailyLogMapper.ts'
+import { AiSetting } from '../../src/domain/setting/entity/aiProvider.ts'
 import { MenuAccess } from '../../src/domain/setting/entity/menuAccess.ts'
 import { SystemSetting } from '../../src/domain/setting/entity/systemSetting.ts'
 import type { SettingRepository } from '../../src/domain/setting/repository/settingRepository.ts'
@@ -262,6 +263,7 @@ export function fakeSettingRepository(): SettingRepository {
         update({ log_debug, log_info }) {
             saved = { log_debug, log_info }
         },
+        findAiSetting: () => new AiSetting({ enabled: true, provider: null }),
         findMenuAccess(roleId, menu) {
             const access = MenuAccess.createDefault(roleId, menu)
             access.update(menus.get(`${menu}_${roleId}`) ?? access.enabled)

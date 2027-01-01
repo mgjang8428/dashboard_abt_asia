@@ -1,3 +1,4 @@
+import { AI_PROVIDERS, AiSetting } from '../entity/aiProvider.ts'
 import { MenuAccess, type Menu, type MenuRoleId } from '../entity/menuAccess.ts'
 import { SystemSetting } from '../entity/systemSetting.ts'
 
@@ -6,6 +7,8 @@ export interface SettingRepository {
     /** 저장한 적이 없거나 값이 잘못됐으면 처음 값(DEBUG 끔, INFO 켬)을 쓴다. */
     find(): SystemSetting
     update(setting: SystemSetting): void
+    /** 스위치는 저장한 적이 없으면 켜짐, 값이 잘못됐으면 꺼짐이다. AI는 저장한 적이 없거나 값이 잘못됐으면 고르지 않은 것이다. */
+    findAiSetting(): AiSetting
     /** 저장한 적이 없으면 처음 값, 값이 잘못됐으면 꺼짐이다. */
     findMenuAccess(roleId: MenuRoleId, menu: Menu): MenuAccess
     /** 그 권한의 그 메뉴만 저장한다. */
@@ -14,6 +17,8 @@ export interface SettingRepository {
 
 /** 엔티티의 값 이름 → 스크립트 속성 이름. 시스템 설정은 모두 SYS_SET_으로 시작한다. */
 const PROPERTY_NAMES = { log_debug: 'SYS_SET_LOG_DEBUG', log_info: 'SYS_SET_LOG_INFO' } as const
+const AI_ENABLED_PROPERTY = 'SYS_SET_AI_ENABLED'
+const AI_PROVIDER_PROPERTY = 'SYS_SET_AI_PROVIDER'
 
 /** 스크립트 속성에 저장하는 SettingRepository. 요청마다 읽으므로 시트보다 빠른 곳에 둔다. */
 export class PropertySettingRepository implements SettingRepository {
@@ -30,6 +35,16 @@ export class PropertySettingRepository implements SettingRepository {
         PropertiesService.getScriptProperties().setProperties({
             [PROPERTY_NAMES.log_debug]: this.toValue(log_debug),
             [PROPERTY_NAMES.log_info]: this.toValue(log_info),
+        })
+    }
+
+    findAiSetting(): AiSetting {
+        const properties = PropertiesService.getScriptProperties()
+        const enabled = properties.getProperty(AI_ENABLED_PROPERTY)
+        const provider = properties.getProperty(AI_PROVIDER_PROPERTY)
+        return new AiSetting({
+            enabled: enabled === null || enabled === 'on',
+            provider: AI_PROVIDERS.find((candidate) => candidate === provider) ?? null,
         })
     }
 

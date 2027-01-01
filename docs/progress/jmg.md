@@ -41,6 +41,20 @@
 - [ ] `jmg` 시트의 단계 값 바꾸기 (사용자). `docs/sheet-changes.md`의 2026-12-28 항목 4~6번
 - [x] `feature/kjw/board-columns`가 `develop`에 합쳐짐 (#9, 2026-12-30)
 
+## 이력서를 읽는 AI 고르기
+
+같은 브랜치에서 이어서 한다. 명세는 [0013](../specs/0013_ai-provider.md)이다.
+
+- [x] 명세 승인 (사용자, 2027-01-01). Claude 모델은 `claude-haiku-5-5`, 키가 없으면 AI 기능을 끔. 0005는 고치지 않음
+- [x] `SYS_SET_AI_PROVIDER`가 `claude`나 `gemini`가 아니면 AI 기능을 끄고, 켜고 끄는 스위치를 두기로 함. 명세에 반영 (사용자, 2027-01-01)
+- [x] 1단계: server에서 Claude로 읽기. 전체 검사 통과, server 1275개 (2027-01-01)
+- [ ] 1단계 확인: push한 뒤 지어낸 PDF를 Claude로 읽어 보기 (사용자)
+- [ ] `jmg` GAS에 `ANTHROPIC_API_KEY`와 `SYS_SET_AI_PROVIDER`=`claude` 넣기 (사용자)
+- [ ] 2~6단계. 2단계부터는 4단계까지 마친 뒤 push
+- [ ] `develop` GAS에도 `ANTHROPIC_API_KEY` 넣기 (사용자, 합치기 전)
+- [ ] `develop`에 합친 뒤 시스템 설정에서 AI 고르기 (사용자). 고르기 전에는 AI 기능이 꺼져 있음
+- [ ] 0007의 "Gemini가 읽은" 문구를 고치는 것을 `kjw`에게 확인받기 (사용자)
+
 ## client 폴더 구조 개편 (완료)
 
 브랜치 `feature-fin/jmg/client-structure`(`develop`에 합침, #8, 2026-12-28). 화면의 동작은 바꾸지 않는다. 구조와 이유는 [결정 기록](../decisions.md)의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔"에 있다.
