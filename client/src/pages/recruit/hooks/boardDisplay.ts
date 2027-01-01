@@ -51,11 +51,12 @@ export interface Column {
 }
 
 /** 상세 칸의 아이콘. */
-export type IconName = 'skill' | 'career' | 'date' | 'email' | 'phone' | 'salary' | 'documents' | 'again'
+export type IconName = 'skill' | 'career' | 'date' | 'email' | 'phone' | 'salary' | 'documents' | 'pdf' | 'link' | 'again'
 
 /** 새 탭에서 여는 서류. */
 export interface DocumentLink {
   label: string
+  icon: IconName
   url: string
 }
 
@@ -195,8 +196,8 @@ export function toDetail(
     items.push({ label: '희망 연봉', icon: 'salary', value: salaryText(desired_salary) })
   }
   const links: DocumentLink[] = []
-  if (resume_link) links.push({ label: '이력서', url: resume_link })
-  if (portfolio_link) links.push({ label: '포트폴리오', url: portfolio_link })
+  if (resume_link) links.push({ label: '이력서', icon: 'pdf', url: resume_link })
+  if (portfolio_link) links.push({ label: '포트폴리오', icon: 'link', url: portfolio_link })
   items.push({ label: '서류', icon: 'documents', value: null, links })
 
   const stage = STAGE_LABELS[applicant.stage]

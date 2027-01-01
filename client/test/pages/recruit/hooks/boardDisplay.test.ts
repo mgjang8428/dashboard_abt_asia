@@ -144,7 +144,7 @@ describe('boardDisplay', () => {
 
     expect(days).toEqual({ text: '8일째', overdue: true })
     expect(item('희망 연봉')?.value).toBe('4,500만원')
-    expect(item('서류')?.links).toEqual([{ label: '이력서', url: 'https://example.com/resume' }])
+    expect(item('서류')?.links).toEqual([{ label: '이력서', icon: 'pdf', url: 'https://example.com/resume' }])
     expect(toDetail({ ...applicant, resume_link: null }).items.at(-1)?.links).toEqual([])
   })
 })

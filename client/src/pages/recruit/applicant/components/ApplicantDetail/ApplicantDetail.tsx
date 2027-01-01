@@ -31,8 +31,9 @@ function itemValue({ value, links, skills }: DetailItem) {
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-md bg-gray-100 px-2.5 py-1 font-semibold text-gray-900 hover:bg-gray-200 hover:no-underline"
+          className="inline-flex items-center gap-1.5 rounded-md bg-gray-100 px-2.5 py-1 font-semibold text-gray-900 hover:bg-gray-200 hover:no-underline"
         >
+          <DetailIcon name={link.icon} />
           {link.label}
         </a>
       ))}
