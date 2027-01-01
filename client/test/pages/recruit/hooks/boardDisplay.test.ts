@@ -150,6 +150,14 @@ describe('boardDisplay', () => {
     expect(toDetail(applicant, { job: '' }).items.map(({ label }) => label)).toEqual(['경력', '지원일', '서류'])
   })
 
+  it.each([
+    ['2026-12-01', '2026.12.01'],
+    ['12월 1일', '12월 1일'],
+    ['', ''],
+  ])('지원일 "%s"는 "%s"로 보여준다', (applied_on, text) => {
+    expect(toDetail({ ...applicant, applied_on }).items.find(({ label }) => label === '지원일')?.value).toBe(text)
+  })
+
   it('며칠째, 연봉, 서류를 보여줄 값으로 만든다', () => {
     const { days, items } = toDetail({ ...applicant, desired_salary: '4500' })
     const item = (label: string) => items.find((other) => other.label === label)

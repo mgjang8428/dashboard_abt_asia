@@ -164,6 +164,11 @@ export function toCardColumns(
   }))
 }
 
+/** `2027-01-02`를 `2027.01.02`로 보여준다. 다른 형식이면 적힌 그대로 둔다. */
+function dateText(date: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replaceAll('-', '.') : date
+}
+
 /** 지원자 밖에서 오는 값. 공고의 직무와 겹쳐 보일 저장 상태다. */
 export interface DetailState {
   /** 지원한 공고의 직무. 비어 있으면 항목을 만들지 않는다. */
@@ -189,7 +194,7 @@ export function toDetail(
   if (skills !== undefined) items.push({ label: '스킬', icon: 'skill', value: null, skills })
   items.push(
     { label: '경력', icon: 'career', value: applicant.career_summary },
-    { label: '지원일', icon: 'date', value: applicant.applied_on },
+    { label: '지원일', icon: 'date', value: dateText(applicant.applied_on) },
   )
   if (job) items.unshift({ label: '직무', icon: 'job', value: job })
   // 이메일과 전화번호는 관리자에게만 온다
