@@ -101,20 +101,33 @@ describe('ApplicantDetail', () => {
     expect(html).toMatch(/스킬<\/dt>.*>포토샵<\/span>.*>일본어<\/span>/)
     expect(render({ ...applicant, skills: [] })).toMatch(/스킬<\/dt><dd[^>]*>없음<\/dd>/)
     expect(render(applicant)).not.toContain('스킬')
-    for (const text of ['관리자만 보여요', '이전 지원', '재추천']) expect(html).not.toContain(text)
   })
 
-  it('항목은 스킬, 지원일, 경력 요약, 희망 연봉, 서류 순서이고 이메일은 "관리자만 보여요" 아래다', () => {
-    const html = render({ ...applicant, skills: [], desired_salary: '4500', email: 'a@example.com' }, { admin: true })
-    const places = ['스킬', '지원일', '경력 요약', '희망 연봉', '서류', '관리자만 보여요', '이메일'].map((text) =>
-      html.indexOf(text),
-    )
+  it('항목은 스킬, 경력, 지원일, 이메일, 전화번호, 희망 연봉, 서류 순서다', () => {
+    const source = { ...applicant, skills: [], desired_salary: '4500', email: 'a@example.com', phone: '010-0000-0000' }
+    const html = render(source, { admin: true })
 
-    expect(places.every((place) => place >= 0)).toBe(true)
-    expect(places).toEqual([...places].sort((a, b) => a - b))
+    expect([...html.matchAll(/<\/svg>([^<]+)<\/dt>/g)].map(([, label]) => label)).toEqual([
+      '스킬',
+      '경력',
+      '지원일',
+      '이메일',
+      '전화번호',
+      '희망 연봉',
+      '서류',
+    ])
+    expect(html).not.toContain('관리자만 보여요')
   })
 
-  describe('이전 지원', () => {
+  it('면접관이 받는 값으로 그리면 이메일, 전화번호, 재추천 줄이 없다', () => {
+    const html = render({ ...applicant, skills: ['포토샵'] })
+
+    for (const text of ['이메일', '전화번호', '재추천', '이전 지원', '이전 기록 보기', '관리자만 보여요']) {
+      expect(html).not.toContain(text)
+    }
+  })
+
+  describe('재추천 줄', () => {
     const recommended: Applicant = { ...applicant, stage: 'DOCUMENT', email: '', source_applicant_id: 12 }
     const before = { posting_id: 'B', title: '공고 B', status: '마감', link: null }
 
@@ -135,35 +148,43 @@ describe('ApplicantDetail', () => {
       return renderToStaticMarkup(<ApplicantDetail />)
     }
 
-    it('원래 카드의 공고 이름, 불합격한 날, "이전 기록 보기"를 보여준다', () => {
+    /** 재추천 줄의 글. */
+    const line = (html: string) => /<p[^>]*>(재추천.*?)<\/p>/.exec(html)?.[1].replace(/<[^>]+>/g, '')
+
+    it('공고 이름, 불합격한 날, "이전 기록 보기"를 구분선 위에 보여준다', () => {
       const html = renderWith({ stage: 'REJECTED', days_in_stage: 0 })
 
-      expect(html).toContain('재추천')
-      expect(html).toContain('공고 B')
-      expect(html).toMatch(/\d{1,2}\/\d{1,2} 불합격/)
+      expect(line(html)).toMatch(/^재추천 · 공고 B에서 \d{1,2}\/\d{1,2} 불합격 이전 기록 보기$/)
       expect(html).toContain('이전 기록 보기</button>')
+      expect(html.indexOf('재추천')).toBeLessThan(html.indexOf('<dl'))
     })
 
     it('원래 카드가 불합격이 아니면 지금 단계를 보여준다', () => {
-      const html = renderWith({ stage: 'ONBOARDING' })
+      const html = renderWith({ stage: 'INTERVIEW_REQUEST' })
 
-      expect(html).toContain('입사 프로세스</p>')
-      expect(html).toContain('이전 기록 보기')
+      expect(line(html)).toBe('재추천 · 공고 B에서 지금 면접 요청 이전 기록 보기')
     })
 
-    it('원래 카드가 없거나 받는 중이면 문구만 있고 버튼이 없다', () => {
-      expect(renderWith(null)).toContain('이전 지원 정보를 찾을 수 없어요')
-      expect(renderWith(null)).not.toContain('이전 기록 보기')
-      expect(renderWith(null, false)).toContain('불러오는 중')
-      expect(renderWith(null, false)).not.toContain('이전 기록 보기')
+    it('원래 카드가 없으면 찾을 수 없다는 글만 있고 버튼이 없다', () => {
+      const html = renderWith(null)
+
+      expect(line(html)).toBe('재추천 · 이전 지원 정보를 찾을 수 없어요')
+      expect(html).not.toContain('이전 기록 보기')
     })
 
-    it('번호가 null이거나 필드가 없으면 "재추천"과 이전 지원이 없다', () => {
+    it('받는 중이면 불러오는 중이라는 글만 있고 버튼이 없다', () => {
+      const html = renderWith(null, false)
+
+      expect(line(html)).toBe('재추천 · 불러오는 중')
+      expect(html).not.toContain('이전 기록 보기')
+    })
+
+    it('번호가 null이거나 필드가 없으면 줄이 없다', () => {
       for (const source_applicant_id of [null, undefined]) {
         const html = render({ ...recommended, source_applicant_id }, { admin: true })
 
         expect(html).not.toContain('재추천')
-        expect(html).not.toContain('이전 지원')
+        expect(html).not.toContain('이전 기록 보기')
       }
     })
   })

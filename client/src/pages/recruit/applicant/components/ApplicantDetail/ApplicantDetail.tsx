@@ -14,7 +14,7 @@ function itemValue({ value, links, skills }: DetailItem) {
     return (
       <div className="flex flex-wrap gap-1.5">
         {skills.map((skill) => (
-          <span key={skill} className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800">
+          <span key={skill} className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
             {skill}
           </span>
         ))}
@@ -31,9 +31,8 @@ function itemValue({ value, links, skills }: DetailItem) {
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-md bg-gray-100 px-2.5 py-1 font-medium text-gray-700 hover:bg-gray-200 hover:no-underline"
+          className="rounded-md bg-gray-100 px-2.5 py-1 font-semibold text-gray-900 hover:bg-gray-200 hover:no-underline"
         >
-          <DetailIcon name={link.icon} />
           {link.label}
         </a>
       ))}
@@ -54,8 +53,6 @@ function ItemRow({ item }: { item: DetailItem }) {
   )
 }
 
-const LIST_STYLE = 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm'
-
 interface Props {
   detail: Detail
   /** 옮길 수 없는 사람에게는 없다. */
@@ -69,69 +66,54 @@ function DetailPanel({ detail, onMove, editing }: Props) {
 
   return (
     <section aria-label="지원자 상세" className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-3">
-        <h4 className="min-w-0 text-xl wrap-anywhere">{detail.name}</h4>
-        {detail.sourceApplicantId !== null && (
-          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">재추천</span>
-        )}
-        {onMove ? (
-          <MoveStage
-            stage={detail.stage}
-            stageText={detail.stageText}
-            saving={detail.saving}
-            onMove={(stage) => onMove(detail.applicant_id, stage)}
-          />
-        ) : (
-          <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">
-            {detail.stageText}
-          </span>
-        )}
-        {detail.days && (
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              detail.days.overdue ? 'bg-orange-100 text-amber-900' : 'bg-gray-100 text-gray-600'
-            }`}
-          >
-            {detail.days.text}
-          </span>
-        )}
-        {editing && (
-          <div className="ml-auto flex gap-2">
-            <EditApplicant applicant={detail.applicant} saving={detail.saving} onSave={editing.onSave} />
-            <DeleteApplicant
-              name={detail.name}
+      <div className="border-b border-gray-200 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="min-w-0 text-xl wrap-anywhere">{detail.name}</h4>
+          {onMove ? (
+            <MoveStage
+              stage={detail.stage}
+              stageText={detail.stageText}
               saving={detail.saving}
-              onDelete={() => editing.onDelete(detail.applicant_id)}
+              onMove={(stage) => onMove(detail.applicant_id, stage)}
             />
-          </div>
-        )}
+          ) : (
+            <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">
+              {detail.stageText}
+            </span>
+          )}
+          {detail.days && (
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                detail.days.overdue ? 'bg-orange-100 text-amber-900' : 'bg-gray-100 text-gray-600'
+              }`}
+            >
+              {detail.days.text}
+            </span>
+          )}
+          {editing && (
+            <div className="ml-auto flex gap-2">
+              <EditApplicant applicant={detail.applicant} saving={detail.saving} onSave={editing.onSave} />
+              <DeleteApplicant
+                name={detail.name}
+                saving={detail.saving}
+                onDelete={() => editing.onDelete(detail.applicant_id)}
+              />
+            </div>
+          )}
+        </div>
+        {detail.sourceApplicantId !== null && <PreviousApplication sourceApplicantId={detail.sourceApplicantId} />}
       </div>
       {editing && detail.deleteError && (
         <p role="alert" className="mt-2 text-sm text-red-700">
           {detail.deleteError}
         </p>
       )}
-      <div className={`mt-4 grid items-start gap-5 ${memo ? 'md:grid-cols-2' : ''}`}>
-        <div className="flex min-w-0 flex-col gap-4">
-          <dl className={LIST_STYLE}>
-            {detail.items.map((item) => (
-              <ItemRow key={item.label} item={item} />
-            ))}
-          </dl>
-          {(detail.adminItems.length > 0 || detail.sourceApplicantId !== null) && (
-            <div className="flex flex-col gap-2 border-t border-gray-200 pt-3">
-              <h5 className="text-sm font-bold">관리자만 보여요</h5>
-              <dl className={LIST_STYLE}>
-                {detail.adminItems.map((item) => (
-                  <ItemRow key={item.label} item={item} />
-                ))}
-                {detail.sourceApplicantId !== null && (
-                  <PreviousApplication sourceApplicantId={detail.sourceApplicantId} />
-                )}
-              </dl>
-            </div>
-          )}
-        </div>
+      <div className={`mt-4 grid items-start gap-5 ${memo ? 'md:grid-cols-2 md:gap-6' : ''}`}>
+        <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1 text-sm">
+          {detail.items.map((item) => (
+            <ItemRow key={item.label} item={item} />
+          ))}
+        </dl>
         {memo && (
           <MemoField
             memo={memo}

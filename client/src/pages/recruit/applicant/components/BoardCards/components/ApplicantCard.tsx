@@ -29,7 +29,7 @@ function ApplicantCard({ card, selected, drag, onToggle }: Props) {
         <span className="font-bold">{name}</span>
         {round && <span className="ml-1.5 text-xs font-semibold">{round}</span>}
         {recommended && (
-          <span className="ml-1.5 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">
+          <span className="ml-1.5 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-800">
             재추천
           </span>
         )}

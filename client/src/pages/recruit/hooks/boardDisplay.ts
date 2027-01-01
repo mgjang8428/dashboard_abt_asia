@@ -51,12 +51,11 @@ export interface Column {
 }
 
 /** 상세 칸의 아이콘. */
-export type IconName = 'skill' | 'career' | 'date' | 'email' | 'phone' | 'salary' | 'documents' | 'pdf' | 'link'
+export type IconName = 'skill' | 'career' | 'date' | 'email' | 'phone' | 'salary' | 'documents' | 'again'
 
 /** 새 탭에서 여는 서류. */
 export interface DocumentLink {
   label: string
-  icon: IconName
   url: string
 }
 
@@ -93,8 +92,6 @@ export interface Detail {
   /** 며칠째 칩. 응답에 값이 없으면 null. */
   days: { text: string; overdue: boolean } | null
   items: DetailItem[]
-  /** "관리자만 보여요" 아래의 항목. 관리자가 아니면 비어 있다. */
-  adminItems: DetailItem[]
   /** 재추천이면 전에 불합격한 지원자의 번호, 아니면 null. */
   sourceApplicantId: number | null
   /** 관리자에게만 있다. */
@@ -188,19 +185,19 @@ export function toDetail(
   const items: DetailItem[] = []
   if (skills !== undefined) items.push({ label: '스킬', icon: 'skill', value: null, skills })
   items.push(
+    { label: '경력', icon: 'career', value: applicant.career_summary },
     { label: '지원일', icon: 'date', value: applicant.applied_on },
-    { label: '경력 요약', icon: 'career', value: applicant.career_summary },
   )
+  // 이메일과 전화번호는 관리자에게만 온다
+  if (email !== undefined) items.push({ label: '이메일', icon: 'email', value: email })
+  if (phone !== undefined) items.push({ label: '전화번호', icon: 'phone', value: phone })
   if (desired_salary !== undefined) {
     items.push({ label: '희망 연봉', icon: 'salary', value: salaryText(desired_salary) })
   }
   const links: DocumentLink[] = []
-  if (resume_link) links.push({ label: '이력서', icon: 'pdf', url: resume_link })
-  if (portfolio_link) links.push({ label: '포트폴리오', icon: 'link', url: portfolio_link })
+  if (resume_link) links.push({ label: '이력서', url: resume_link })
+  if (portfolio_link) links.push({ label: '포트폴리오', url: portfolio_link })
   items.push({ label: '서류', icon: 'documents', value: null, links })
-  const adminItems: DetailItem[] = []
-  if (email !== undefined) adminItems.push({ label: '이메일', icon: 'email', value: email })
-  if (phone !== undefined) adminItems.push({ label: '전화번호', icon: 'phone', value: phone })
 
   const stage = STAGE_LABELS[applicant.stage]
   const stageText = round ? `${stage} · ${round}` : stage
@@ -215,7 +212,6 @@ export function toDetail(
         ? null
         : { text: cardDaysText(applicant), overdue: applicant.is_overdue ?? false },
     items,
-    adminItems,
     sourceApplicantId: applicant.source_applicant_id ?? null,
     memo: memo === undefined ? null : toMemo(memo, applicant.memo_updated_at ?? '', memoDraft, memoError),
     deleteError,

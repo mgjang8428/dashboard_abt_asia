@@ -44,7 +44,7 @@ export function usePreviousApplication(sourceApplicantId: number) {
   return {
     state: 'found' as const,
     title: posting.title,
-    text: stage === 'REJECTED' ? rejectedText(applicant) : STAGE_LABELS[stage],
+    text: stage === 'REJECTED' ? rejectedText(applicant) : `지금 ${STAGE_LABELS[stage]}`,
     show: () => showRecord(posting.posting_id, applicant.applicant_id),
   }
 }

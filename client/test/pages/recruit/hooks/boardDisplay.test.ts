@@ -132,11 +132,10 @@ describe('boardDisplay', () => {
   it('응답에 없는 값은 항목을 만들지 않는다', () => {
     const { days_in_stage: _days, is_overdue: _overdue, resume_link: _resume, ...hidden } = applicant
 
-    expect(labels(hidden)).toEqual(['지원일', '경력 요약', '서류'])
+    expect(labels(hidden)).toEqual(['경력', '지원일', '서류'])
     expect(toDetail(hidden).days).toBeNull()
     const admin = { ...applicant, skills: [], email: '', desired_salary: '', memo: '' }
-    expect(labels(admin)).toEqual(['스킬', '지원일', '경력 요약', '희망 연봉', '서류'])
-    expect(toDetail(admin).adminItems.map(({ label }) => label)).toEqual(['이메일'])
+    expect(labels(admin)).toEqual(['스킬', '경력', '지원일', '이메일', '희망 연봉', '서류'])
   })
 
   it('며칠째, 연봉, 서류를 보여줄 값으로 만든다', () => {
@@ -145,7 +144,7 @@ describe('boardDisplay', () => {
 
     expect(days).toEqual({ text: '8일째', overdue: true })
     expect(item('희망 연봉')?.value).toBe('4,500만원')
-    expect(item('서류')?.links).toEqual([{ label: '이력서', icon: 'pdf', url: 'https://example.com/resume' }])
+    expect(item('서류')?.links).toEqual([{ label: '이력서', url: 'https://example.com/resume' }])
     expect(toDetail({ ...applicant, resume_link: null }).items.at(-1)?.links).toEqual([])
   })
 })
