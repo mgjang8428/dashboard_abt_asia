@@ -8,7 +8,7 @@
 
 | 이름 | 브랜치 | 작업 | 상태 |
 |---|---|---|---|
-| [`jmg`](progress/jmg.md) | `feature/jmg/resume-autofill` | [0012](specs/0012_resume-autofill.md) 이력서·포트폴리오 PDF에서 입력 칸 채우기. 브라우저에서 읽는 방식 대신 Gemini API를 쓰기로 함(사용자, 2027-01-01). 고친 명세를 승인받아 1단계 실험을 마침. `kjw`가 0007 변경을 확인해 2단계를 구현하는 중. 앞 작업은 `feature-fin/jmg/client-structure`의 client 폴더 구조 개편. 구조는 `docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔" | 구조 개편을 `develop`에 합치고 배포함(#8, 2026-12-28). 그 앞 작업인 0009, fix 0001, fix 0002, 0003은 `develop`에 합침(2026-12-26, 0003의 사번 앞자리 0은 보류) |
+| [`jmg`](progress/jmg.md) | `feature/jmg/resume-autofill` | [0012](specs/0012_resume-autofill.md) 이력서·포트폴리오 PDF에서 입력 칸 채우기. 브라우저에서 읽는 방식 대신 Gemini API를 쓰기로 함(사용자, 2027-01-01). 고친 명세를 승인받아 1단계 실험을 마침. `kjw`가 0007 변경을 확인해 2단계(희망 연봉 입력 규칙)까지 구현함. 다음은 3단계. 앞 작업은 `feature-fin/jmg/client-structure`의 client 폴더 구조 개편. 구조는 `docs/decisions.md`의 "client 폴더는 역할별로 나누고 그 안을 도메인별로 나눔" | 구조 개편을 `develop`에 합치고 배포함(#8, 2026-12-28). 그 앞 작업인 0009, fix 0001, fix 0002, 0003은 `develop`에 합침(2026-12-26, 0003의 사번 앞자리 0은 보류) |
 | [`kjw`](progress/kjw.md) | `feature/kjw/board-columns` | PM 피드백(2026-12-28) 반영: 보드 5칸, 이메일로 면접관 추가 | 보드 5칸은 웹앱에서 확인함, 이메일 초대는 배포해 웹앱에서 확인함, 채용 화면 속도 개선(0010)은 배포해 웹앱에서 확인함, 초대 추천 목록(0008)은 배포해 웹앱에서 확인함 (2026-12-29). 코드 정리까지 끝나 PR 준비 중. 다음은 태그 재추천(0011, 승인 대기). PDF 연락처 자동 입력은 다른 팀원이 맡기로 함(2026-12-29). 앞 작업인 0006~0008, [fix 0003](fixes/0003_resume-pdf-access.md), 0007 지원자 수정·삭제와 상세 칸 디자인은 `develop`에 합침(#5, #7). 0006의 공고 원문 편집은 승인 대기 |
 | [`pjh`](progress/pjh.md) | | | |
 | [`yys`](progress/yys.md) | | | |
