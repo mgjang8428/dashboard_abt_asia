@@ -1,4 +1,4 @@
-import { AI_PROVIDERS, AiSetting } from '../entity/aiProvider.ts'
+import { AI_KEY_PROPERTIES, AI_PROVIDERS, AiSetting, type AiProvider } from '../entity/aiProvider.ts'
 import { MenuAccess, type Menu, type MenuRoleId } from '../entity/menuAccess.ts'
 import { SystemSetting } from '../entity/systemSetting.ts'
 
@@ -9,6 +9,12 @@ export interface SettingRepository {
     update(setting: SystemSetting): void
     /** 스위치는 저장한 적이 없으면 켜짐, 값이 잘못됐으면 꺼짐이다. AI는 저장한 적이 없거나 값이 잘못됐으면 고르지 않은 것이다. */
     findAiSetting(): AiSetting
+    /** 키가 있는지만 본다. 공백뿐이면 없는 것이다. 키 값은 돌려주지 않는다. */
+    hasApiKey(provider: AiProvider): boolean
+    /** 스위치만 저장한다. */
+    updateAiEnabled(enabled: boolean): void
+    /** 고른 AI만 저장한다. */
+    updateAiProvider(provider: AiProvider): void
     /** 저장한 적이 없으면 처음 값, 값이 잘못됐으면 꺼짐이다. */
     findMenuAccess(roleId: MenuRoleId, menu: Menu): MenuAccess
     /** 그 권한의 그 메뉴만 저장한다. */
@@ -46,6 +52,18 @@ export class PropertySettingRepository implements SettingRepository {
             enabled: enabled === null || enabled === 'on',
             provider: AI_PROVIDERS.find((candidate) => candidate === provider) ?? null,
         })
+    }
+
+    hasApiKey(provider: AiProvider): boolean {
+        return Boolean(PropertiesService.getScriptProperties().getProperty(AI_KEY_PROPERTIES[provider])?.trim())
+    }
+
+    updateAiEnabled(enabled: boolean): void {
+        PropertiesService.getScriptProperties().setProperty(AI_ENABLED_PROPERTY, this.toValue(enabled))
+    }
+
+    updateAiProvider(provider: AiProvider): void {
+        PropertiesService.getScriptProperties().setProperty(AI_PROVIDER_PROPERTY, provider)
     }
 
     findMenuAccess(roleId: MenuRoleId, menu: Menu): MenuAccess {

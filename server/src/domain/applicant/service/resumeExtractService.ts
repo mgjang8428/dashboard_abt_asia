@@ -1,8 +1,8 @@
 import { DomainError } from '../../../common/errors.ts'
 import type { Logger } from '../../../common/logger/logger.ts'
-import { AI_PROVIDER_NAMES } from '../../setting/entity/aiProvider.ts'
+import { AI_PROVIDER_NAMES, type AiProvider } from '../../setting/entity/aiProvider.ts'
 import type { AiProviderService } from '../../setting/service/aiProviderService.ts'
-import { toResumeExtractResult, type ResumeExtractResult } from '../dto/applicantDto.ts'
+import { toResumeExtractResult, type ExtractResumeCommand, type ResumeExtractResult } from '../dto/applicantDto.ts'
 import { Applicant } from '../entity/applicant.ts'
 import { toDesiredSalary } from '../entity/desiredSalary.ts'
 import {
@@ -14,6 +14,7 @@ import {
 
 const UNAVAILABLE_MESSAGE = '이력서 읽기를 아직 쓸 수 없습니다. 직접 적어 주세요'
 const DISABLED_MESSAGE = 'AI 기능이 비활성화되어 있습니다. 내용을 직접 적어 주세요'
+const CHANGED_MESSAGE = '사용하는 AI가 바뀌었습니다. AI 이름을 확인하고 파일을 다시 골라 주세요'
 const toNoResultMessage = (aiName: string) => `${aiName}에서 결과를 받지 못했습니다. 잠시 뒤 다시 고르거나 직접 적어 주세요`
 
 /** 키가 없거나 쓸 수 없는 실패. 나머지는 결과를 받지 못한 것으로 안내한다. */
@@ -43,8 +44,9 @@ export class ResumeExtractService {
     }
 
     /** file은 PDF의 base64다. 규칙에 어긋난 값은 자르지 않고 비운 뒤 이름만 알린다. */
-    extract(file: string): ResumeExtractResult {
-        const resume = this.read(file)
+    extract({ file, provider: shownProvider }: ExtractResumeCommand): ResumeExtractResult {
+        const provider = this.resolveProvider(shownProvider)
+        const resume = this.read(provider, file)
         const invalidFields: string[] = []
         const accept = (field: keyof ExtractedResume): string | null => {
             const value = resume[field]
@@ -63,15 +65,23 @@ export class ResumeExtractService {
             career_summary: accept('career_summary'),
             desired_salary: accept('desired_salary'),
         }
-        return toResumeExtractResult(values, invalidFields)
+        return toResumeExtractResult(values, invalidFields, provider)
     }
 
-    /** 설정에서 고른 AI로만 읽고, 실패해도 다른 AI를 부르지 않는다. 결과를 받지 못하면 안내를 담은 DomainError를 던진다. 로그에는 종류와 HTTP 상태만 남긴다. */
-    private read(file: string): ExtractedResume {
+    /** 지금 설정의 AI. 기능이 꺼졌거나 화면에 보인 AI와 다르면 어느 AI에도 보내지 않고 DomainError를 던진다. */
+    private resolveProvider(shownProvider: AiProvider): AiProvider {
         const provider = this.aiProviderService.findActive()
         if (provider === null) {
             throw new DomainError(DISABLED_MESSAGE)
         }
+        if (provider !== shownProvider) {
+            throw new DomainError(CHANGED_MESSAGE)
+        }
+        return provider
+    }
+
+    /** 설정에서 고른 AI로만 읽고, 실패해도 다른 AI를 부르지 않는다. 결과를 받지 못하면 안내를 담은 DomainError를 던진다. 로그에는 종류와 HTTP 상태만 남긴다. */
+    private read(provider: AiProvider, file: string): ExtractedResume {
         const repositories = { gemini: this.geminiResumeExtractRepository, claude: this.claudeResumeExtractRepository }
         const aiName = AI_PROVIDER_NAMES[provider]
         try {

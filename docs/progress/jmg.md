@@ -48,9 +48,11 @@
 - [x] 명세 승인 (사용자, 2027-01-01). Claude 모델은 `claude-haiku-5-5`, 키가 없으면 AI 기능을 끔. 0005는 고치지 않음
 - [x] `SYS_SET_AI_PROVIDER`가 `claude`나 `gemini`가 아니면 AI 기능을 끄고, 켜고 끄는 스위치를 두기로 함. 명세에 반영 (사용자, 2027-01-01)
 - [x] 1단계: server에서 Claude로 읽기. 전체 검사 통과, server 1275개 (2027-01-01)
-- [ ] 1단계 확인: push한 뒤 지어낸 PDF를 Claude로 읽어 보기 (사용자)
+- [x] 1단계를 커밋하고 `jmg` 웹앱에 배포 (2027-01-01)
+- [ ] 1단계 확인: 지어낸 PDF를 Claude로 읽어 보기 (사용자)
 - [ ] `jmg` GAS에 `ANTHROPIC_API_KEY`와 `SYS_SET_AI_PROVIDER`=`claude` 넣기 (사용자)
-- [ ] 2~6단계. 2단계부터는 4단계까지 마친 뒤 push
+- [x] 2단계: AI 설정 API와 화면에 보인 AI 확인. 전체 검사 통과, server 1305개 (2027-01-01)
+- [ ] 3~6단계. 2단계는 4단계까지 마친 뒤 함께 push. 먼저 배포하면 이력서 읽기가 모두 실패함
 - [ ] `develop` GAS에도 `ANTHROPIC_API_KEY` 넣기 (사용자, 합치기 전)
 - [ ] `develop`에 합친 뒤 시스템 설정에서 AI 고르기 (사용자). 고르기 전에는 AI 기능이 꺼져 있음
 - [ ] 0007의 "Gemini가 읽은" 문구를 고치는 것을 `kjw`에게 확인받기 (사용자)

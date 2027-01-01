@@ -1,7 +1,9 @@
 import { DomainError } from '../../../common/errors.ts'
 import type { ResumeExtractResult } from '../../../domain/applicant/dto/applicantDto.ts'
 import { APPLICANT_STAGES, type ApplicantStage } from '../../../domain/applicant/entity/applicant.ts'
+import type { AiProvider } from '../../../domain/setting/entity/aiProvider.ts'
 import type { ApiRequest } from '../../types.ts'
+import { requireAiProvider } from './aiProviderDto.ts'
 
 export interface CreateApplicantRequest {
     posting_id: string
@@ -29,6 +31,8 @@ export interface MoveApplicantRequest {
 export interface ExtractResumeRequest {
     /** PDF의 base64. */
     file: string
+    /** 화면에 보인 AI. */
+    provider: AiProvider
 }
 
 export interface ResumeExtractResponse {
@@ -37,6 +41,8 @@ export interface ResumeExtractResponse {
     career_summary: string | null
     desired_salary: string | null
     invalid_fields: string[]
+    /** 실제로 읽은 AI. */
+    provider: AiProvider
 }
 
 const MAX_RESUME_BYTES = 20 * 1024 * 1024
@@ -85,7 +91,7 @@ export function parseCreateApplicantRequest({ data }: ApiRequest): CreateApplica
 
 /** 파일은 디코드하지 않고 base64의 앞부분과 길이로 확인한다. */
 export function parseExtractResumeRequest({ data }: ApiRequest): ExtractResumeRequest {
-    const { file } = (data ?? {}) as Record<string, unknown>
+    const { file, provider } = (data ?? {}) as Record<string, unknown>
     if (typeof file !== 'string' || !PDF_BASE64_PREFIX.test(file)) {
         throw new DomainError('PDF 파일만 읽을 수 있습니다')
     }
@@ -93,12 +99,12 @@ export function parseExtractResumeRequest({ data }: ApiRequest): ExtractResumeRe
     if (Math.floor(file.length * 3 / 4) - padding > MAX_RESUME_BYTES) {
         throw new DomainError('20MB 이하의 파일만 읽을 수 있습니다')
     }
-    return { file }
+    return { file, provider: requireAiProvider(provider) }
 }
 
 export function toResumeExtractResponse(result: ResumeExtractResult): ResumeExtractResponse {
-    const { name, email, career_summary, desired_salary, invalid_fields } = result
-    return { name, email, career_summary, desired_salary, invalid_fields }
+    const { name, email, career_summary, desired_salary, invalid_fields, provider } = result
+    return { name, email, career_summary, desired_salary, invalid_fields, provider }
 }
 
 export function parseMoveApplicantRequest({ data }: ApiRequest): MoveApplicantRequest {

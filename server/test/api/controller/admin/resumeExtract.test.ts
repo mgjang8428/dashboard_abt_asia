@@ -45,7 +45,10 @@ describe('POST /admin/applicants/extract', () => {
         return sessionService.create(account_id).accessToken
     }
 
-    const extract = (data: unknown = { file: FILE }, token: string | undefined = login(1)) =>
+    /** 화면에 지금 설정의 AI가 보이는 요청. */
+    const request = (file = FILE) => ({ file, provider: properties.SYS_SET_AI_PROVIDER })
+
+    const extract = (data: unknown = request(), token: string | undefined = login(1)) =>
         serverApi({ method: 'POST', url: '/admin/applicants/extract', token, data })
 
     /** 응답, console, 시트 로그 어디에도 민감한 값이 없다. */
@@ -62,7 +65,7 @@ describe('POST /admin/applicants/extract', () => {
         expectNoSecrets(response)
     }
 
-    const EMPTY = { name: null, email: null, career_summary: null, desired_salary: null, invalid_fields: [] }
+    const EMPTY = { name: null, email: null, career_summary: null, desired_salary: null, invalid_fields: [], provider: 'gemini' }
 
     /** Gemini가 values를 돌려줄 때의 응답 data. */
     function read(values: Record<string, unknown>): unknown {
@@ -76,9 +79,9 @@ describe('POST /admin/applicants/extract', () => {
         const before = [applicantSheet.read().rows, stageHistorySheet.read().rows]
         const run = vi.spyOn(lock, 'run')
 
-        const response = extract({ file: FILE }, token)
+        const response = extract(request(), token)
 
-        expect(response).toEqual({ status: 200, data: { ...VALUES, invalid_fields: [] } })
+        expect(response).toEqual({ status: 200, data: { ...VALUES, invalid_fields: [], provider: 'gemini' } })
         expect([applicantSheet.read().rows, stageHistorySheet.read().rows]).toEqual(before)
         expect(run).not.toHaveBeenCalled()
         const everything = consoleCalls() + JSON.stringify(savedLogs(container.cradle))
@@ -130,7 +133,7 @@ describe('POST /admin/applicants/extract', () => {
     ])('규칙에 어긋난 %s(%s)만 비우고 이름을 알린다', (field, value) => {
         const response = read({ ...VALUES, [field]: value })
 
-        expect(response).toEqual({ ...VALUES, [field]: null, invalid_fields: [field] })
+        expect(response).toEqual({ ...VALUES, [field]: null, invalid_fields: [field], provider: 'gemini' })
         const logs = consoleCalls() + JSON.stringify(savedLogs(container.cradle))
         // '0'처럼 짧은 값은 로그의 시각에도 있어 빼고 본다
         for (const secret of [API_KEY, FILE, 'secret', '비밀', ...(value.length > 5 ? [value] : [])]) {
@@ -141,7 +144,7 @@ describe('POST /admin/applicants/extract', () => {
     it('한도까지의 값은 그대로 받는다', () => {
         const values = { ...VALUES, name: '가'.repeat(50), career_summary: '가'.repeat(1000), desired_salary: '가'.repeat(100) }
 
-        expect(read(values)).toEqual({ ...values, invalid_fields: [] })
+        expect(read(values)).toEqual({ ...values, invalid_fields: [], provider: 'gemini' })
     })
 
     it('자모가 나뉜 한글은 합친 뒤 글자 수를 센다', () => {
@@ -156,7 +159,7 @@ describe('POST /admin/applicants/extract', () => {
         const values = { name: ' 홍\r\n길동 ', email: ' a@example.com\n', career_summary: ' A사\r\nB사 ', desired_salary: '1억\n2,000만원\n' }
 
         expect(read(values)).toEqual(
-            { name: '홍 길동', email: 'a@example.com', career_summary: 'A사\nB사', desired_salary: '12000', invalid_fields: [] },
+            { name: '홍 길동', email: 'a@example.com', career_summary: 'A사\nB사', desired_salary: '12000', invalid_fields: [], provider: 'gemini' },
         )
     })
 
@@ -186,14 +189,14 @@ describe('POST /admin/applicants/extract', () => {
         respond(200, output(JSON.stringify({ name: '지원자', email: 1, career_summary: '  ', phone: '010' })))
 
         expect(extract().data).toEqual<ResumeExtractResponse>(
-            { name: '지원자', email: null, career_summary: null, desired_salary: null, invalid_fields: [] },
+            { name: '지원자', email: null, career_summary: null, desired_salary: null, invalid_fields: [], provider: 'gemini' },
         )
     })
 
     it('로그인하지 않으면 401, 관리자가 아니면 403이고 Gemini를 부르지 않는다', () => {
-        expect(serverApi({ method: 'POST', url: '/admin/applicants/extract', data: { file: FILE } }).status).toBe(401)
-        expect(extract({ file: FILE }, login(2)).status).toBe(403)
-        expect(extract({ file: FILE }, login(3)).status).toBe(403)
+        expect(serverApi({ method: 'POST', url: '/admin/applicants/extract', data: request() }).status).toBe(401)
+        expect(extract(request(), login(2)).status).toBe(403)
+        expect(extract(request(), login(3)).status).toBe(403)
         expect(fetch).not.toHaveBeenCalled()
     })
 
@@ -213,9 +216,9 @@ describe('POST /admin/applicants/extract', () => {
         const pdf = (bytes: number) => btoa('%PDF-'.padEnd(bytes, 'a'))
         const limit = 20 * 1024 * 1024
 
-        expect(extract({ file: pdf(limit) }).status).toBe(200)
+        expect(extract(request(pdf(limit))).status).toBe(200)
         fetch.mockClear()
-        expect(extract({ file: pdf(limit + 1) }))
+        expect(extract(request(pdf(limit + 1))))
             .toEqual({ status: 400, data: { code: 'INVALID', message: '20MB 이하의 파일만 읽을 수 있습니다' } })
         expect(fetch).not.toHaveBeenCalled()
     })
@@ -282,9 +285,34 @@ describe('POST /admin/applicants/extract', () => {
         })
         respond(200, 'broken')
 
-        const response = extract({ file: FILE }, token)
+        const response = extract(request(), token)
 
         expect(response).toEqual({ status: 200, data: EMPTY })
+        expectNoSecrets(response)
+    })
+
+    it.each<[string, unknown]>([
+        ['없음', undefined],
+        ['null', null],
+        ['모르는 AI', 'openai'],
+        ['대문자', 'Gemini'],
+    ])('요청의 provider가 %s이면 400이고 어느 주소도 부르지 않는다', (_name, provider) => {
+        expect(extract({ file: FILE, provider }))
+            .toEqual({ status: 400, data: { code: 'INVALID', message: 'provider이(가) 올바르지 않습니다' } })
+        expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it.each([['gemini', 'claude'], ['claude', 'gemini']])('설정이 %s인데 화면의 AI가 %s이면 400이고 부르지도 기록하지도 않는다', (setting, shown) => {
+        Object.assign(properties, { SYS_SET_AI_PROVIDER: setting, ANTHROPIC_API_KEY: API_KEY })
+
+        const response = extract({ file: FILE, provider: shown })
+
+        expect(response).toEqual({
+            status: 400,
+            data: { code: 'INVALID', message: '사용하는 AI가 바뀌었습니다. AI 이름을 확인하고 파일을 다시 골라 주세요' },
+        })
+        expect(fetch).not.toHaveBeenCalled()
+        expect(savedLogs(container.cradle).filter(([level]) => level === 'WARN')).toEqual([])
         expectNoSecrets(response)
     })
 
@@ -315,7 +343,7 @@ describe('POST /admin/applicants/extract', () => {
         const warn = vi.spyOn(container.cradle.logger, 'warn')
         const warnOnce = vi.spyOn(container.cradle.logger, 'warnOnce')
 
-        const response = extract()
+        const response = extract({ file: FILE, provider: 'gemini' })
 
         expect(response).toEqual(
             { status: 400, data: { code: 'INVALID', message: 'AI 기능이 비활성화되어 있습니다. 내용을 직접 적어 주세요' } },
@@ -351,7 +379,7 @@ describe('POST /admin/applicants/extract', () => {
         it('Claude만 부르고, thinking 블록이 앞에 있어도 네 값을 받는다', () => {
             const response = extract()
 
-            expect(response).toEqual({ status: 200, data: { ...VALUES, invalid_fields: [] } })
+            expect(response).toEqual({ status: 200, data: { ...VALUES, invalid_fields: [], provider: 'claude' } })
             expect(fetch.mock.calls.map(([url]) => url)).toEqual([CLAUDE_URL])
             const everything = consoleCalls() + JSON.stringify(savedLogs(container.cradle))
             for (const secret of [API_KEY, FILE, 'secret', '비밀', '회사 내규']) {
@@ -364,7 +392,7 @@ describe('POST /admin/applicants/extract', () => {
             properties.SYS_SET_AI_PROVIDER = 'gemini'
             respond(200, output(JSON.stringify(VALUES)))
 
-            expect(extract()).toEqual(claude)
+            expect(extract().data).toEqual({ ...claude.data as object, provider: 'gemini' })
         })
 
         it('요청은 모델, 토큰 수, PDF와 지시문, 결과 형식만 담고 키는 헤더에만 있다', () => {
@@ -455,7 +483,7 @@ describe('POST /admin/applicants/extract', () => {
 
             const response = extract()
 
-            expect(response).toEqual({ status: 200, data: EMPTY })
+            expect(response).toEqual({ status: 200, data: { ...EMPTY, provider: 'claude' } })
             expect(savedLogs(container.cradle)).toContainEqual(['WARN', '이력서 읽기: Claude, 결과의 형식이 다름 (200)'])
             expectNoSecrets(response)
         })

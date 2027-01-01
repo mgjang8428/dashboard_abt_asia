@@ -27,4 +27,18 @@ export class AiSetting {
     activeProvider(): AiProvider | null {
         return this.enabled ? this.provider : null
     }
+
+    /** 스위치를 바꾸고, 실제로 바뀌었는지 반환한다. */
+    changeEnabled(enabled: boolean): boolean {
+        const changed = this.enabled !== enabled
+        this.enabled = enabled
+        return changed
+    }
+
+    /** AI를 바꾸고, 실제로 바뀌었는지 반환한다. */
+    changeProvider(provider: AiProvider): boolean {
+        const changed = this.provider !== provider
+        this.provider = provider
+        return changed
+    }
 }

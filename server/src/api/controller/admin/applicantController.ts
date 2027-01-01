@@ -46,6 +46,6 @@ export const move: Handler = (request, context) => {
 
 /** 이력서 PDF에서 값을 읽는다. 저장하지 않는다. */
 export const extract: Handler = (request) => {
-    const { file } = parseExtractResumeRequest(request)
-    return { status: 200, data: toResumeExtractResponse(container.cradle.resumeExtractService.extract(file)) }
+    const command = parseExtractResumeRequest(request)
+    return { status: 200, data: toResumeExtractResponse(container.cradle.resumeExtractService.extract(command)) }
 }
