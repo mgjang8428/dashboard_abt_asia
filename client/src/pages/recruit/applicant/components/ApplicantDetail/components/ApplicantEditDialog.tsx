@@ -1,7 +1,7 @@
 import type { ApplicantProfile } from '../../../../../../model/recruit/applicantApi.ts'
 import type { Applicant } from '../../../../../../model/recruit/postingApi.ts'
 import { useApplicantEdit } from '../../../hooks/useApplicantForm.ts'
-import ApplicantFormFrame from '../../ApplicantFormFrame.tsx'
+import ApplicantFormFrame from '../../ApplicantFormFrame/ApplicantFormFrame.tsx'
 
 interface Props {
   applicant: Applicant
