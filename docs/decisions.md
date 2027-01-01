@@ -16,9 +16,22 @@
 
 ---
 
+### 2027-01-01 이력서를 읽는 AI는 시스템 설정에서 Gemini와 Claude 중 고름
+
+- 상태: 결정 (세부 사항은 `docs/specs/0013_ai-provider.md`)
+- 결정:
+    - 관리자가 시스템 설정에서 Gemini(`gemini-3.5-flash-lite`)와 Claude(`claude-haiku-5-5`) 중 하나를 고르고, 이력서는 고른 AI로만 보낸다. 실패해도 다른 AI로 자동으로 바꾸지 않는다.
+    - 스크립트 속성 `SYS_SET_AI_PROVIDER`가 `gemini`나 `claude`가 아니거나, 스위치(`SYS_SET_AI_ENABLED`)가 꺼졌거나, 고른 AI의 키가 없으면 AI 기능을 끄고 화면에 비활성화 문구를 보여준다.
+    - 키는 환경마다 스크립트 속성 `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`에 둔다. 화면에는 키가 있는지만 보낸다.
+    - 창에 보인 AI와 지금 설정이 다르면 이력서를 보내지 않는다.
+    - 보기, 바꾸기, 읽기 모두 관리자만 쓴다.
+    - Claude도 인사팀이나 법무에 확인하기 전까지 지어낸 이력서만 쓴다.
+- 이유: 사용자 결정. 자동으로 바꾸거나 화면의 이름과 다른 AI로 보내면, 관리자가 모르는 회사로 개인정보가 나간다.
+- 주의: Claude는 무료 등급이 없어 크레딧이 필요하다. GAS에서 공식 SDK를 쓸 수 없어 두 AI 모두 `UrlFetchApp`으로 직접 부른다.
+
 ### 2027-01-01 이력서 PDF는 Gemini API로 읽고, 무료 키인 동안은 지어낸 이력서만 씀
 
-- 상태: 결정 (세부 사항은 `docs/specs/0012_resume-autofill.md`)
+- 상태: 변경됨 (세부 사항은 `docs/specs/0012_resume-autofill.md`. Gemini로만 읽는 것은 위 "이력서를 읽는 AI는 시스템 설정에서 Gemini와 Claude 중 고름"에서 바뀜. 읽는 값, 20MB 제한, 저장하지 않는 것, 지어낸 이력서만 쓰는 것은 유지)
 - 결정:
     - 지원자 등록·수정 창에서 고른 이력서 PDF를 server가 Gemini API로 보내 이름, 이메일, 경력 요약, 희망 연봉을 읽는다. 모델은 `gemini-3.5-flash-lite`, 파일은 20MB까지다. 포트폴리오 파일은 읽지 않는다.
     - 읽은 값은 칸에 채우기만 하고, 관리자가 확인한 뒤 저장한다. 화면에 Gemini를 쓴다는 것을 글자로 알린다.
