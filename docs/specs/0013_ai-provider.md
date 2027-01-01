@@ -265,6 +265,7 @@ feature 웹앱에서 직접 확인 (사용자, 지어낸 PDF). 0012의 6장도 �
 1. **server: Claude로 읽기.** 설정에 따라 두 AI 중 하나를 부른다. 설정 API와 화면은 아직 없다. 빌드, 테스트
    - 사용자: Anthropic API 키를 만들고 크레딧을 넣는다. `jmg`의 GAS 스크립트 속성에 `ANTHROPIC_API_KEY`를 넣고 `SYS_SET_AI_PROVIDER`를 `claude`로 직접 넣는다. push를 요청하고, 지어낸 PDF로 값이 나오는지와 걸린 시간을 본다. **이때 화면의 글자는 아직 "Gemini"다**
    - 결과와 `effort`, `max_tokens`를 이 명세에 적는다. 안 되면 멈추고 다시 정한다
+   - 결과: `jmg` 웹앱에서 Claude로 읽힘(사용자, 2027-01-01). `effort`는 보내지 않고 `max_tokens`는 8192 그대로 둔다. 걸린 시간은 적지 못했다
 2. server: 설정 API, `extract`의 `provider` 확인, 로그. 빌드, 테스트. 3단계와 4단계까지 마친 뒤에 push한다(지금 client는 `provider`를 보내지 않는다)
 3. client: 시스템 설정의 AI 고르기. lint, 빌드, 테스트
 4. client: 등록·수정 창의 AI 이름과 `provider` 보내기. lint, 빌드, 테스트
@@ -318,4 +319,5 @@ feature 웹앱에서 직접 확인 (사용자, 지어낸 PDF). 0012의 6장도 �
 | AI 기능 스위치 | 시스템 설정에 둔다 |
 | GAS에 키가 없을 때 | AI 기능을 끄고, 시스템 설정과 등록·수정 창에 비활성화 문구를 보여준다 |
 | 실제 이력서 | Claude도 인사팀이나 법무에 확인하기 전까지 지어낸 이력서만 쓴다 |
-| `develop`의 Claude 키 | 넣는다. 합치기 전에 사용자가 직접 넣는다 |
+| `develop`의 Claude 키 | 넣는다. 합치기 전에 사용자가 직접 넣는다 (넣음, 2027-01-01) |
+| 실제 이력서를 쓰지 말라는 안내 | 화면에 넣지 않는다 |
