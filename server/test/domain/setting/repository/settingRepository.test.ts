@@ -40,6 +40,32 @@ describe('PropertySettingRepository', () => {
     })
 
     it.each([
+        [{}, null],
+        [{ SYS_SET_AI_PROVIDER: 'gemini' }, 'gemini'],
+        [{ SYS_SET_AI_PROVIDER: 'claude' }, 'claude'],
+        [{ SYS_SET_AI_PROVIDER: 'Claude' }, null],
+        [{ SYS_SET_AI_PROVIDER: ' gemini' }, null],
+        [{ SYS_SET_AI_PROVIDER: '' }, null],
+        [{ SYS_SET_AI_PROVIDER: 'openai' }, null],
+    ])('%j이면 고른 AI는 %s이다', (values, provider) => {
+        Object.assign(properties, values)
+        expect(repository.findAiSetting().provider).toBe(provider)
+    })
+
+    it.each([
+        [{}, true],
+        [{ SYS_SET_AI_ENABLED: 'on' }, true],
+        [{ SYS_SET_AI_ENABLED: 'off' }, false],
+        [{ SYS_SET_AI_ENABLED: 'ON' }, false],
+        [{ SYS_SET_AI_ENABLED: '' }, false],
+    ])('%j이면 AI 스위치는 %s이다', (values, enabled) => {
+        Object.assign(properties, { SYS_SET_AI_PROVIDER: 'claude' }, values)
+        const setting = repository.findAiSetting()
+        expect(setting.enabled).toBe(enabled)
+        expect(setting.activeProvider()).toBe(enabled ? 'claude' : null)
+    })
+
+    it.each([
         [2, 'recruit', true],
         [3, 'recruit', true],
         [2, 'dashboard', false],

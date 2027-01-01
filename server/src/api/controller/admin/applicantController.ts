@@ -2,9 +2,11 @@ import { container } from '../../../config/container.ts'
 import {
     parseCreateApplicantRequest,
     parseDeleteApplicantRequest,
+    parseExtractResumeRequest,
     parseMoveApplicantRequest,
     parseUpdateApplicantMemoRequest,
     parseUpdateApplicantRequest,
+    toResumeExtractResponse,
 } from '../../dto/admin/applicantDto.ts'
 import { toApplicantResponse } from '../../dto/postingDto.ts'
 import type { Handler } from '../../types.ts'
@@ -40,4 +42,10 @@ export const remove: Handler = (request, context) => {
 export const move: Handler = (request, context) => {
     const command = { ...parseMoveApplicantRequest(request), requester_id: context.account!.account_id }
     return { status: 200, data: toApplicantResponse(container.cradle.applicantService.move(command)) }
+}
+
+/** 이력서 PDF에서 값을 읽는다. 저장하지 않는다. */
+export const extract: Handler = (request) => {
+    const command = parseExtractResumeRequest(request)
+    return { status: 200, data: toResumeExtractResponse(container.cradle.resumeExtractService.extract(command)) }
 }

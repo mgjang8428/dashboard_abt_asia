@@ -1,3 +1,4 @@
+import type { AiProvider, AiSetting } from '../entity/aiProvider.ts'
 import type { Menu, MenuAccess, MenuRoleId } from '../entity/menuAccess.ts'
 import type { SystemSetting } from '../entity/systemSetting.ts'
 
@@ -13,6 +14,25 @@ export interface SettingResult {
 
 export function toSettingResult({ log_debug, log_info }: SystemSetting): SettingResult {
     return { log_debug, log_info }
+}
+
+/** 바꾸는 값 하나만 담는다. */
+export interface UpdateAiProviderCommand {
+    enabled?: boolean
+    provider?: AiProvider
+}
+
+export interface AiProviderResult {
+    /** AI 기능 스위치. */
+    enabled: boolean
+    /** 고른 AI. 고르지 않았으면 null. */
+    provider: AiProvider | null
+    /** 키가 있는 AI. */
+    available: AiProvider[]
+}
+
+export function toAiProviderResult({ enabled, provider }: AiSetting, available: AiProvider[]): AiProviderResult {
+    return { enabled, provider, available }
 }
 
 export interface UpdateMenuAccessCommand {

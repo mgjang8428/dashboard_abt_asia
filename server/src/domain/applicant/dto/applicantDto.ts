@@ -1,5 +1,6 @@
 import type { InterviewerResult, ViewScope } from '../../invitation/dto/invitationDto.ts'
 import type { PostingResult } from '../../posting/dto/postingDto.ts'
+import type { AiProvider } from '../../setting/entity/aiProvider.ts'
 import type { Applicant, ApplicantProfile, ApplicantStage, BoardStage } from '../entity/applicant.ts'
 
 /** 보드를 보는 사람. */
@@ -96,6 +97,33 @@ export interface PostingSummaryResult extends PostingResult {
     can_view_applicants: boolean
     stage_counts?: StageCountsResult
     overdue_count?: number
+}
+
+export interface ExtractResumeCommand {
+    /** PDF의 base64. */
+    file: string
+    /** 화면에 보인 AI. */
+    provider: AiProvider
+}
+
+/** 이력서에서 읽은 값. 저장하지 않는다. */
+export interface ResumeExtractResult {
+    name: string | null
+    email: string | null
+    career_summary: string | null
+    desired_salary: string | null
+    /** 찾았지만 쓸 수 없어 비운 값의 이름. */
+    invalid_fields: string[]
+    /** 실제로 읽은 AI. */
+    provider: AiProvider
+}
+
+export function toResumeExtractResult(
+    { name, email, career_summary, desired_salary }: Omit<ResumeExtractResult, 'invalid_fields' | 'provider'>,
+    invalid_fields: string[],
+    provider: AiProvider,
+): ResumeExtractResult {
+    return { name, email, career_summary, desired_salary, invalid_fields, provider }
 }
 
 /** 볼 수 있는 범위에 맞는 값만 담는다. */

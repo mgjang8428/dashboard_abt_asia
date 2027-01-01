@@ -136,6 +136,59 @@ describe('POST /admin/applicants', () => {
         expect(response.status).toBe(200)
     })
 
+    it.each([
+        ['숫자', '4500', '4500'],
+        ['글', '회사 내규에 따름', '회사 내규에 따름'],
+        ['범위', '4,500 ~ 5,000만원', '4,500 ~ 5,000만원'],
+        ['쉼표가 있는 금액', '4,500', '4,500'],
+        ['100자', '가'.repeat(100), '가'.repeat(100)],
+        ['앞뒤 공백', '  협의  ', '협의'],
+    ])('희망 연봉이 %s이면 적힌 글 그대로 저장한다', (_name, desired_salary, saved) => {
+        const response = create({ ...FULL_VALUES, desired_salary })
+
+        expect(response.status).toBe(200)
+        expect(response.data).toHaveProperty('desired_salary', saved)
+        expect(rows().applicants[0].희망_연봉).toBe(saved)
+        expect(board().applicants[0].desired_salary).toBe(saved)
+    })
+
+    it.each([
+        ['0', '0'],
+        ['100001', '100001'],
+        ['45.5', '45.5'],
+        ['점으로 끝나는 숫자', '4500.'],
+        ['101자', '비'.repeat(101)],
+        ['두 줄', '비밀연봉\n협의'],
+        ['= 시작', ' =비밀연봉'],
+    ])('희망 연봉이 %s이면 400이고, 시트가 그대로이며 에러와 로그에 값이 없다', (_name, desired_salary) => {
+        takeLogs(container.cradle)
+        const spies = (['debug', 'info', 'warn', 'error'] as const).map((level) => vi.spyOn(container.cradle.logger, level))
+
+        const response = create({ ...FULL_VALUES, desired_salary })
+
+        expect(response.status).toBe(400)
+        expect(rows()).toEqual({ applicants: [], histories: [] })
+        const output = JSON.stringify([response, spies.map((spy) => spy.mock.calls)])
+        // 에러 메시지의 한도(100,000)와 겹치는 짧은 숫자는 비교하지 않는다
+        if (desired_salary.length > 6) {
+            expect(output).not.toContain(JSON.stringify(desired_salary.trim()).slice(1, -1))
+        }
+        expect(output).not.toContain('비밀연봉')
+        vi.restoreAllMocks()
+    })
+
+    it('글로 적은 희망 연봉은 관리자와 초대받은 C레벨에게만 보낸다', () => {
+        const salary = '비밀연봉 협의'
+        expect(create({ ...FULL_VALUES, desired_salary: salary }).status).toBe(200)
+
+        for (const token of [adminToken, login(2, ['P-1']).token]) {
+            expect(board(token).applicants[0].desired_salary).toBe(salary)
+        }
+        const general = board(login(3, ['P-1']).token)
+        expect(general.applicants[0]).not.toHaveProperty('desired_salary')
+        expect(JSON.stringify(general)).not.toContain(salary)
+    })
+
     it.each<[string, Record<string, unknown>]>([
         ['이름 없음', { name: '   ' }],
         ['이름 51자', { name: '가'.repeat(51) }],
@@ -152,7 +205,6 @@ describe('POST /admin/applicants', () => {
         ['링크 2001자', { portfolio_link: `https://${'a'.repeat(1993)}` }],
         ['연봉 0', { desired_salary: '0' }],
         ['연봉 초과', { desired_salary: '100001' }],
-        ['연봉 쉼표', { desired_salary: '4,500' }],
         ['연봉 소수', { desired_salary: '45.5' }],
         ['메모 201자', { memo: '가'.repeat(201) }],
         ['메모 두 줄', { memo: '첫 줄\n둘째 줄' }],
@@ -273,7 +325,7 @@ describe('POST /admin/applicants', () => {
         create(FULL_VALUES)
         create({ ...FULL_VALUES, desired_salary: '비밀연봉' })
 
-        expect(info.mock.calls).toEqual([['지원자 등록: 지원자 1번']])
+        expect(info.mock.calls).toEqual([['지원자 등록: 지원자 1번'], ['지원자 등록: 지원자 2번']])
         const messages = JSON.stringify([info.mock.calls, debug.mock.calls])
         for (const secret of ['비밀', '@', 'example.com', '4500', 'http']) {
             expect(messages, secret).not.toContain(secret)
@@ -611,6 +663,45 @@ describe('PUT /admin/applicants, PUT /admin/applicants/memo', () => {
         vi.restoreAllMocks()
     })
 
+    it.each([
+        ['4500'],
+        ['회사 내규에 따름'],
+        ['4,500 ~ 5,000만원'],
+        ['가'.repeat(100)],
+    ])('희망 연봉을 "%s"(으)로 고치면 그대로 저장하고 로그에 값을 남기지 않는다', (desired_salary) => {
+        const info = vi.spyOn(container.cradle.logger, 'info')
+
+        const response = update({ desired_salary })
+
+        expect(response.status).toBe(200)
+        expect(response.data).toHaveProperty('desired_salary', desired_salary)
+        expect(applicants()[1].희망_연봉).toBe(desired_salary)
+        expect(info.mock.calls).toEqual([['지원자 수정: 지원자 1번, 희망_연봉']])
+        vi.restoreAllMocks()
+    })
+
+    it.each([
+        ['0', '0'],
+        ['100001', '100001'],
+        ['45.5', '45.5'],
+        ['101자', '비'.repeat(101)],
+        ['두 줄', '비밀연봉\n협의'],
+        ['= 시작', '=비밀연봉'],
+    ])('희망 연봉을 %s(으)로 고치면 400이고, 시트가 그대로이며 에러와 로그에 값이 없다', (_name, desired_salary) => {
+        const before = applicants()
+        takeLogs(container.cradle)
+        const spies = (['debug', 'info', 'warn', 'error'] as const).map((level) => vi.spyOn(container.cradle.logger, level))
+
+        const response = update({ desired_salary })
+
+        expect(response.status).toBe(400)
+        expect(applicants()).toEqual(before)
+        const output = JSON.stringify([response, spies.map((spy) => spy.mock.calls)])
+        expect(output).not.toContain('비밀연봉')
+        expect(output).not.toContain('비'.repeat(101))
+        vi.restoreAllMocks()
+    })
+
     it.each<[string, () => ReturnType<typeof update>]>([
         ['보낸 항목 없음', () => update()],
         ['앞뒤 공백만 다름', () => update({ name: '  비밀이름 ', email: ' ' })],
@@ -639,7 +730,7 @@ describe('PUT /admin/applicants, PUT /admin/applicants/memo', () => {
         ['http 링크', { portfolio_link: 'http://example.com' }],
         ['연봉 0', { desired_salary: '0' }],
         ['= 경력', { career_summary: '=A1' }],
-        ['맞는 값과 틀린 값', { name: '새이름', desired_salary: '4,500' }],
+        ['맞는 값과 틀린 값', { name: '새이름', desired_salary: '45.5' }],
         ['문자열 아님', { name: 1 }],
         ['null', { email: null }],
         ['updated_at 없음', { updated_at: undefined, name: '새이름' }],

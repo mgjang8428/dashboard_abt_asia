@@ -7,4 +7,5 @@ export const applicantRoutes: Routes = {
     'PUT /admin/applicants/memo': applicantController.updateMemo,
     'DELETE /admin/applicants': applicantController.remove,
     'PUT /admin/applicants/stage': applicantController.move,
+    'POST /admin/applicants/extract': applicantController.extract,
 }
