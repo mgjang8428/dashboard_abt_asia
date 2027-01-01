@@ -255,7 +255,7 @@ export function fakeAccessTokenRepository(): AccessTokenRepository & { owners: M
 }
 
 /** 메모리에 두는 가짜 설정 저장소. 처음에는 DEBUG를 끄고 INFO를 켠다. AI 기능은 켜져 있고 고른 AI와 키는 없다. */
-export function fakeSettingRepository(apiKeys: AiProvider[] = []): SettingRepository {
+export function fakeSettingRepository(): SettingRepository {
     let ai: { enabled: boolean, provider: AiProvider | null } = { enabled: true, provider: null }
     let saved = { log_debug: false, log_info: true }
     const menus = new Map<string, boolean>()
@@ -265,7 +265,7 @@ export function fakeSettingRepository(apiKeys: AiProvider[] = []): SettingReposi
             saved = { log_debug, log_info }
         },
         findAiSetting: () => new AiSetting(ai),
-        hasApiKey: (provider) => apiKeys.includes(provider),
+        hasApiKey: () => false,
         updateAiEnabled(enabled) {
             ai = { ...ai, enabled }
         },

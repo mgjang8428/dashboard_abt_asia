@@ -7,6 +7,7 @@ import { registerFakesWithProperties } from '../../../support/properties.ts'
 
 const API_KEY = 'SecretApiKey-123'
 const FILE = btoa('%PDF-1.7 secret-file-content')
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 const VALUES = { name: '비밀이름', email: 'secret@example.com', career_summary: 'A사\nB사', desired_salary: '회사 내규에 따름' }
 
 const output = (text: string) => JSON.stringify({
@@ -21,7 +22,9 @@ describe('POST /admin/applicants/extract', () => {
     beforeEach(() => {
         properties = registerFakesWithProperties().properties.values
         properties.SYS_SET_AI_PROVIDER = 'gemini'
+        // 다른 AI로 보내면 드러나도록 두 키를 모두 넣는다
         properties.GEMINI_API_KEY = API_KEY
+        properties.ANTHROPIC_API_KEY = API_KEY
         vi.stubGlobal('UrlFetchApp', { fetch })
         const spies = (['log', 'info', 'warn', 'error'] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => {}))
         consoleCalls = () => JSON.stringify(spies.map((spy) => spy.mock.calls))
@@ -44,6 +47,9 @@ describe('POST /admin/applicants/extract', () => {
         const { account_id } = accountService.create({ employee_id: employeeId, email: `user${employeeId}@example.com`, role_id: roleId })
         return sessionService.create(account_id).accessToken
     }
+
+    /** 부른 주소. */
+    const urls = () => fetch.mock.calls.map(([url]) => url)
 
     /** 화면에 지금 설정의 AI가 보이는 요청. */
     const request = (file = FILE) => ({ file, provider: properties.SYS_SET_AI_PROVIDER })
@@ -84,6 +90,7 @@ describe('POST /admin/applicants/extract', () => {
         expect(response).toEqual({ status: 200, data: { ...VALUES, invalid_fields: [], provider: 'gemini' } })
         expect([applicantSheet.read().rows, stageHistorySheet.read().rows]).toEqual(before)
         expect(run).not.toHaveBeenCalled()
+        expect(urls()).toEqual([GEMINI_URL])
         const everything = consoleCalls() + JSON.stringify(savedLogs(container.cradle))
         for (const secret of [API_KEY, FILE, 'secret', '비밀', '회사 내규']) {
             expect(everything).not.toContain(secret)
@@ -167,7 +174,7 @@ describe('POST /admin/applicants/extract', () => {
         extract()
 
         const [url, options] = fetch.mock.calls[0]
-        expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/interactions')
+        expect(url).toBe(GEMINI_URL)
         expect(options).toMatchObject({
             method: 'post',
             contentType: 'application/json',
@@ -226,7 +233,7 @@ describe('POST /admin/applicants/extract', () => {
     const UNAVAILABLE = '이력서 읽기를 아직 쓸 수 없습니다. 직접 적어 주세요'
     const NO_RESULT = 'Gemini에서 결과를 받지 못했습니다. 잠시 뒤 다시 고르거나 직접 적어 주세요'
 
-    it('키가 없으면 Gemini를 부르지 않고, 로그는 한 번만 적는다', () => {
+    it('키가 없으면 Claude 키가 있어도 아무 곳도 부르지 않고, 로그는 한 번만 적는다', () => {
         delete properties.GEMINI_API_KEY
         const warnOnce = vi.spyOn(container.cradle.logger, 'warnOnce')
 
@@ -248,14 +255,16 @@ describe('POST /admin/applicants/extract', () => {
         respond(status, JSON.stringify({ error: { code: 'secret_code', message: `secret ${API_KEY}` } }))
 
         expectFailure(extract(), message, `이력서 읽기 실패: Gemini, ${log}`)
+        expect(urls()).toEqual([GEMINI_URL])
     })
 
-    it('fetch가 실패하면 원래 메시지를 버린다', () => {
+    it('fetch가 실패하면 원래 메시지를 버리고 다른 AI를 부르지 않는다', () => {
         fetch.mockImplementation(() => {
             throw new Error(`secret ${API_KEY} ${FILE}`)
         })
 
         expectFailure(extract(), NO_RESULT, '이력서 읽기 실패: Gemini, 연결 실패')
+        expect(urls()).toEqual([GEMINI_URL])
     })
 
     it.each<[string, string]>([
@@ -270,6 +279,7 @@ describe('POST /admin/applicants/extract', () => {
         const response = extract()
 
         expect(response).toEqual({ status: 200, data: EMPTY })
+        expect(urls()).toEqual([GEMINI_URL])
         expect(savedLogs(container.cradle)).toContainEqual(['WARN', '이력서 읽기: Gemini, 결과의 형식이 다름 (200)'])
         expectNoSecrets(response)
     })
@@ -380,7 +390,7 @@ describe('POST /admin/applicants/extract', () => {
             const response = extract()
 
             expect(response).toEqual({ status: 200, data: { ...VALUES, invalid_fields: [], provider: 'claude' } })
-            expect(fetch.mock.calls.map(([url]) => url)).toEqual([CLAUDE_URL])
+            expect(urls()).toEqual([CLAUDE_URL])
             const everything = consoleCalls() + JSON.stringify(savedLogs(container.cradle))
             for (const secret of [API_KEY, FILE, 'secret', '비밀', '회사 내규']) {
                 expect(everything).not.toContain(secret)
@@ -449,7 +459,7 @@ describe('POST /admin/applicants/extract', () => {
             respond(status, JSON.stringify({ error: { type: 'secret_type', message: `secret ${API_KEY}` } }))
 
             expectFailure(extract(), guide, `이력서 읽기 실패: Claude, ${log}`)
-            expect(fetch.mock.calls.map(([url]) => url)).toEqual([CLAUDE_URL])
+            expect(urls()).toEqual([CLAUDE_URL])
         })
 
         it('연결에 실패하면 원래 메시지를 버리고 다른 AI를 부르지 않는다', () => {
@@ -458,7 +468,7 @@ describe('POST /admin/applicants/extract', () => {
             })
 
             expectFailure(extract(), NO_RESULT_CLAUDE, '이력서 읽기 실패: Claude, 연결 실패')
-            expect(fetch.mock.calls.map(([url]) => url)).toEqual([CLAUDE_URL])
+            expect(urls()).toEqual([CLAUDE_URL])
         })
 
         it.each<[string, string]>([

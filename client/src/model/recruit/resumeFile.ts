@@ -12,7 +12,9 @@ export async function toBase64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const chunks: string[] = []
   for (let start = 0; start < bytes.length; start += CHUNK_SIZE) {
-    chunks.push(btoa(String.fromCharCode(...bytes.subarray(start, start + CHUNK_SIZE))))
+    // 펼치기(...)는 큰 파일에서 몇 배 느려 apply로 넘긴다
+    const chunk = bytes.subarray(start, start + CHUNK_SIZE) as unknown as number[]
+    chunks.push(btoa(String.fromCharCode.apply(null, chunk)))
   }
   return chunks.join('')
 }
