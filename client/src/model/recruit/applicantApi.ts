@@ -10,7 +10,7 @@ export interface NewApplicant {
   career_summary: string
   resume_link: string
   portfolio_link: string
-  /** 만원 단위. */
+  /** 만원 단위의 숫자이거나 글. */
   desired_salary: string
   memo: string
 }
