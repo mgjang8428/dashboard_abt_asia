@@ -10,7 +10,6 @@ vi.mock('../../src/pages/admin/menu-access/MenuAccessPage.tsx', () => ({ default
 vi.mock('../../src/pages/admin/sync/SyncPage.tsx', () => ({ default: () => <p>동기화 화면</p> }))
 vi.mock('../../src/pages/admin/log/SystemLogPage.tsx', () => ({ default: () => <p>로그 화면</p> }))
 vi.mock('../../src/pages/admin/setting/SystemSettingPage.tsx', () => ({ default: () => <p>설정 화면</p> }))
-vi.mock('../../src/pages/admin/gemini-test/GeminiTestPage.tsx', () => ({ default: () => <p>실험 화면</p> }))
 
 /** 메뉴를 차례로 고른 뒤의 화면. */
 function visit(...menus: AdminMenu[]) {
@@ -40,7 +39,6 @@ describe('AdminRoutes', () => {
     ['syncs', '직원 데이터 수동 동기화', '동기화 화면'],
     ['logs', '시스템 로그', '로그 화면'],
     ['settings', '시스템 설정', '설정 화면'],
-    ['geminiTest', 'Gemini 읽기 실험 \\(임시\\)', '실험 화면'],
   ] as const)('%s 메뉴를 고르면 그 화면이 나온다', (menu, label, page) => {
     const html = visit(menu)
 
