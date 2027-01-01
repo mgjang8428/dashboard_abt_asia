@@ -45,6 +45,9 @@ const NEW_LINK_PATTERN = /^https:\/\//i
 
 const MAX_SALARY = 100_000
 
+/** 숫자와 소수점만 있는 희망 연봉은 금액(만원)으로 보고, 그 밖의 값은 글로 본다. */
+const NUMERIC_SALARY_PATTERN = /^[\d.]+$/
+
 /** 화면에서 적는 값. */
 const PROFILE_FIELDS = [
     'name',
@@ -125,6 +128,23 @@ export class Applicant {
             updated_at: at,
             deleted_at: '',
         })
+    }
+
+    /**
+     * 값 하나를 저장할 모양으로 정리해 돌려준다. 규칙에 어긋나 저장할 수 없으면 null.
+     * 지원일은 오늘 날짜가 필요해 받지 않는다.
+     */
+    static acceptValue(field: Exclude<keyof ApplicantProfile, 'applied_on'>, value: string): string | null {
+        const normalized = normalizeValue(field, value)
+        try {
+            assertProfile({ [field]: normalized }, '')
+        } catch (error) {
+            if (error instanceof DomainError) {
+                return null
+            }
+            throw error
+        }
+        return normalized
     }
 
     /** 삭제되지 않은 지원자인지 확인한다. */
@@ -270,14 +290,26 @@ function assertProfile(values: Partial<ApplicantProfile>, today: string): void {
         }
         assertLength(link, 2000, label)
     }
-    const salary = Number(desired_salary)
-    if (desired_salary !== '' && (!/^\d+$/.test(desired_salary) || salary <= 0 || salary > MAX_SALARY)) {
-        throw new DomainError('희망 연봉은 0보다 크고 100,000 이하인 숫자여야 합니다(만원)')
-    }
+    assertSalary(desired_salary)
     if (/[\r\n]/.test(memo)) {
         throw new DomainError('메모는 한 줄로 적어야 합니다')
     }
     assertLength(memo, 200, '메모')
+}
+
+/** 금액이면 0보다 크고 100,000 이하인 정수, 글이면 한 줄 100자까지. */
+function assertSalary(salary: string): void {
+    if (NUMERIC_SALARY_PATTERN.test(salary)) {
+        const amount = Number(salary)
+        if (salary.includes('.') || amount <= 0 || amount > MAX_SALARY) {
+            throw new DomainError('희망 연봉은 0보다 크고 100,000 이하인 숫자여야 합니다(만원)')
+        }
+        return
+    }
+    if (/[\r\n]/.test(salary)) {
+        throw new DomainError('희망 연봉은 한 줄로 적어야 합니다')
+    }
+    assertLength(salary, 100, '희망 연봉')
 }
 
 function assertLength(value: string, max: number, label: string): void {

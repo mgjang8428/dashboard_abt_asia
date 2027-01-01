@@ -25,6 +25,7 @@ import { ROLE_HEADERS, RoleMapper } from '../domain/role/repository/mapper/roleM
 import { RoleRepository } from '../domain/role/repository/roleRepository.ts'
 import { RoleService } from '../domain/role/service/roleService.ts'
 import { PropertySettingRepository, type SettingRepository } from '../domain/setting/repository/settingRepository.ts'
+import { AiProviderService } from '../domain/setting/service/aiProviderService.ts'
 import { MenuAccessService } from '../domain/setting/service/menuAccessService.ts'
 import { SettingService } from '../domain/setting/service/settingService.ts'
 import { RawEmployeeMapper } from '../domain/sync/repository/mapper/rawEmployeeMapper.ts'
@@ -46,6 +47,10 @@ import { InterviewerService } from '../domain/invitation/service/interviewerServ
 import { ApplicantRepository } from '../domain/applicant/repository/applicantRepository.ts'
 import { APPLICANT_HEADERS, ApplicantMapper } from '../domain/applicant/repository/mapper/applicantMapper.ts'
 import { ApplicantService } from '../domain/applicant/service/applicantService.ts'
+import { ClaudeResumeExtractRepository } from '../domain/applicant/repository/claudeResumeExtractRepository.ts'
+import { GeminiResumeExtractRepository } from '../domain/applicant/repository/geminiResumeExtractRepository.ts'
+import type { ResumeExtractRepository } from '../domain/applicant/repository/resumeExtractRepository.ts'
+import { ResumeExtractService } from '../domain/applicant/service/resumeExtractService.ts'
 import { BoardService } from '../domain/applicant/service/boardService.ts'
 import { STAGE_HISTORY_HEADERS, StageHistoryMapper } from '../domain/applicant/repository/mapper/stageHistoryMapper.ts'
 import { StageHistoryRepository } from '../domain/applicant/repository/stageHistoryRepository.ts'
@@ -81,6 +86,7 @@ export interface Cradle {
     settingRepository: SettingRepository
     settingService: SettingService
     menuAccessService: MenuAccessService
+    aiProviderService: AiProviderService
     logSheet: SheetClient
     dailyLogMapper: DailyLogMapper
     dailyLogRepository: DailyLogRepository
@@ -113,6 +119,9 @@ export interface Cradle {
     stageHistorySheet: SheetClient
     stageHistoryMapper: StageHistoryMapper
     stageHistoryRepository: StageHistoryRepository
+    geminiResumeExtractRepository: ResumeExtractRepository
+    claudeResumeExtractRepository: ResumeExtractRepository
+    resumeExtractService: ResumeExtractService
 }
 
 /** 의존성을 모두 등록한 컨테이너를 만든다. 꺼낼 때 필요한 것을 만들어 연결하고, 한 번 만든 것은 다시 쓴다. */
@@ -147,6 +156,7 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         settingRepository: asClass(PropertySettingRepository).singleton(),
         settingService: asClass(SettingService).singleton(),
         menuAccessService: asClass(MenuAccessService).singleton(),
+        aiProviderService: asClass(AiProviderService).singleton(),
         logSheet: asFunction(() => new GoogleSheetClient('시스템_로그', DAILY_LOG_HEADERS)).singleton(),
         dailyLogMapper: asClass(DailyLogMapper).singleton(),
         dailyLogRepository: asClass(DailyLogRepository).singleton(),
@@ -179,6 +189,9 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         stageHistorySheet: asFunction(() => new GoogleSheetClient('단계_이력', STAGE_HISTORY_HEADERS)).singleton(),
         stageHistoryMapper: asClass(StageHistoryMapper).singleton(),
         stageHistoryRepository: asClass(StageHistoryRepository).singleton(),
+        geminiResumeExtractRepository: asClass(GeminiResumeExtractRepository).singleton(),
+        claudeResumeExtractRepository: asClass(ClaudeResumeExtractRepository).singleton(),
+        resumeExtractService: asClass(ResumeExtractService).singleton(),
     })
 }
 
