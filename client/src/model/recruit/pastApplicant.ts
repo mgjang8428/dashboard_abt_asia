@@ -69,7 +69,6 @@ export function findPastApplicants(boards: Board[], postingId: string): PastAppl
       const cards = here.filter((card) => personOf(card.applicant_id) === person)
       const added = cards.filter((card) => card.source_applicant_id)
       if (cards.length > 0 && added.length === 0) return []
-      // 여러 장이면 취소할 수 있는 서류 접수의 카드를 먼저 쓴다
-      return [{ ...past, added: added.find((card) => card.stage === 'DOCUMENT') ?? added[0] ?? null }]
+      return [{ ...past, added: added[0] ?? null }]
     })
 }

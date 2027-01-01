@@ -48,8 +48,6 @@ function render(boards: Record<string, Board>, changes: Partial<RecruitState> = 
     boards,
     recommending: false,
     pendingMoves: {},
-    savingIds: [],
-    deleteErrors: {},
     ...changes,
   }
   recruit.state = state
@@ -78,7 +76,7 @@ describe('FindApplicants', () => {
     expect(html).toContain('1명')
     expect(html).toContain('공고 A · 불합격')
     expect(html).toContain('이 공고에 추가</button>')
-    expect(html).toContain('placeholder="예: 포토샵, 일본어"')
+    expect(html).toContain('placeholder="예: 포토샵, Photoshop"')
     expect(html).toMatch(/aria-pressed="false"[^>]*>일본어<\/button>/)
     expect(html).toMatch(/bg-gray-100 text-gray-700">포토샵</)
     expect(html).not.toContain('추가됨')
@@ -91,41 +89,20 @@ describe('FindApplicants', () => {
     expect(html).not.toContain('aria-pressed')
   })
 
-  it('추가한 카드가 서류 접수에 있으면 "추가됨"과 "취소"다', () => {
-    const html = render({ NEW: board('NEW', added), A: board('A', rejected) })
+  it('추가한 카드가 어느 단계에 있어도 "추가됨"만 있고 취소 버튼은 없다', () => {
+    for (const stage of ['DOCUMENT', 'INTERVIEW_REQUEST'] as const) {
+      const html = render({ NEW: board('NEW', { ...added, stage }), A: board('A', rejected) })
 
-    expect(html).toContain('추가됨')
-    expect(html).toMatch(CANCEL)
-    expect(html).not.toContain('이 공고에 추가')
-  })
-
-  it('추가한 카드를 옮겼거나 옮기는 중이면 "추가됨"만 있다', () => {
-    const moved = render({ NEW: board('NEW', { ...added, stage: 'INTERVIEW_REQUEST' }), A: board('A', rejected) })
-    const moving = render(
-      { NEW: board('NEW', added), A: board('A', rejected) },
-      { pendingMoves: { 40: 'INTERVIEW_REQUEST' } },
-    )
-
-    for (const html of [moved, moving]) {
       expect(html).toContain('추가됨')
       expect(html).not.toMatch(CANCEL)
+      expect(html).not.toContain('이 공고에 추가')
     }
   })
 
-  it('취소하지 못한 이유를 그 사람 아래에 보여주고, 저장 중이면 취소를 막는다', () => {
-    const boards = { NEW: board('NEW', added), A: board('A', rejected) }
-
-    expect(render(boards, { deleteErrors: { 40: '다른 사람이 먼저 바꿨습니다' } })).toMatch(
-      /role="alert"[^>]*>다른 사람이 먼저 바꿨습니다</,
-    )
-    expect(render(boards, { savingIds: [40] })).toMatch(/<button type="button" disabled=""[^>]*>취소<\/button>/)
-  })
-
-  it('추가하는 동안에는 추가와 취소 버튼을 막는다', () => {
+  it('추가하는 동안에는 추가 버튼을 막는다', () => {
     const other = { ...rejected, applicant_id: 2, name: '지원자B' }
     const html = render({ NEW: board('NEW', added), A: board('A', rejected, other) }, { recommending: true })
 
-    expect(html).toMatch(/<button type="button" disabled=""[^>]*>취소<\/button>/)
     expect(html).toMatch(/<button type="button" disabled=""[^>]*>이 공고에 추가<\/button>/)
   })
 

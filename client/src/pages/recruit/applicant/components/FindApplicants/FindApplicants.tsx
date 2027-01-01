@@ -13,7 +13,7 @@ function FindPanel({ finder, onClose }: FrameProps) {
   const titleId = useId()
 
   return (
-    <aside aria-labelledby={titleId} className="w-80 shrink-0 rounded-xl border border-gray-200 bg-white p-4 shadow-md">
+    <aside aria-labelledby={titleId} className="w-80 shrink-0 rounded-xl border border-gray-200 bg-white p-5 shadow-lg">
       <FindContent finder={finder} titleId={titleId} onClose={onClose} />
     </aside>
   )
@@ -31,7 +31,7 @@ function FindDialog({ finder, onClose }: FrameProps) {
   }, [])
 
   return (
-    <dialog ref={dialogRef} aria-labelledby={titleId} onClose={onClose} className="w-full max-w-lg">
+    <dialog ref={dialogRef} aria-labelledby={titleId} onClose={onClose} className="w-full max-w-lg rounded-xl p-5">
       <FindContent finder={finder} titleId={titleId} onClose={() => dialogRef.current?.close()} />
     </dialog>
   )

@@ -5,7 +5,9 @@ function SkillToggle({ label, pressed, onClick }: { label: string; pressed: bool
       type="button"
       onClick={onClick}
       aria-pressed={pressed}
-      className={`rounded-full px-3 py-1 text-xs wrap-anywhere ${pressed ? '' : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'}`}
+      className={`rounded-full border px-3.5 py-1.5 text-xs wrap-anywhere ${
+        pressed ? 'border-blue-600' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+      }`}
     >
       {label}
     </button>
