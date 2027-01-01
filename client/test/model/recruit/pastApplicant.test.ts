@@ -18,7 +18,7 @@ const person = (applicant_id: number, changes: Partial<Applicant> = {}): Applica
 })
 
 const board = (posting_id: string, ...applicants: Applicant[]): Board => ({
-  posting: { posting_id, title: `공고 ${posting_id}`, status: '마감', link: null },
+  posting: { posting_id, title: `공고 ${posting_id}`, job: '', status: '마감', link: null },
   interviewer_count: 0,
   applicants,
 })

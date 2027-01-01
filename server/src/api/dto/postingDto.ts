@@ -6,6 +6,8 @@ import type { ApiRequest } from '../types.ts'
 export interface PostingResponse {
     posting_id: string
     title: string
+    /** 없으면 빈 문자열. */
+    job: string
     status: string
     /** 웹 주소가 아니면 null. */
     link: string | null
@@ -116,8 +118,8 @@ export function toInvitationResponse({ invitation_id, name, email }: InvitationR
     return { invitation_id, name, email }
 }
 
-function toPostingResponse({ posting_id, title, status, link }: PostingResult): PostingResponse {
-    return { posting_id, title, status, link }
+function toPostingResponse({ posting_id, title, job, status, link }: PostingResult): PostingResponse {
+    return { posting_id, title, job, status, link }
 }
 
 export function toApplicantResponse(applicant: ApplicantResult): ApplicantResponse {

@@ -23,7 +23,10 @@ function copyBySelection(text: string): boolean {
   area.value = text
   area.style.position = 'fixed'
   area.style.opacity = '0'
-  document.body.appendChild(area)
+  // 창이 열린 동안에는 창 밖을 선택할 수 없어 맨 위에 열린 창 안에 만든다
+  const dialogs = document.querySelectorAll('dialog[open]')
+  const host = dialogs[dialogs.length - 1] ?? document.body
+  host.appendChild(area)
   try {
     area.select()
     return document.execCommand('copy')

@@ -51,7 +51,7 @@ export interface Column {
 }
 
 /** 상세 칸의 아이콘. */
-export type IconName = 'skill' | 'career' | 'date' | 'email' | 'phone' | 'salary' | 'documents' | 'pdf' | 'link' | 'again'
+export type IconName = 'job' | 'skill' | 'career' | 'date' | 'email' | 'phone' | 'salary' | 'documents' | 'pdf' | 'link' | 'again'
 
 /** 새 탭에서 여는 서류. */
 export interface DocumentLink {
@@ -164,8 +164,10 @@ export function toCardColumns(
   }))
 }
 
-/** 상세 패널에 겹쳐 보일 저장 상태. */
+/** 지원자 밖에서 오는 값. 공고의 직무와 겹쳐 보일 저장 상태다. */
 export interface DetailState {
+  /** 지원한 공고의 직무. 비어 있으면 항목을 만들지 않는다. */
+  job?: string
   /** 옮긴 것을 저장하는 중. 차수를 보여주지 않는다. */
   moving?: boolean
   /** 이 지원자를 저장하는 중. 주지 않으면 moving과 같다. */
@@ -179,7 +181,7 @@ export interface DetailState {
 /** 상세 패널. 응답에 없는 값은 항목을 만들지 않는다. */
 export function toDetail(
   applicant: Applicant,
-  { moving = false, saving = moving, memoDraft, memoError = null, deleteError = null }: DetailState = {},
+  { job, moving = false, saving = moving, memoDraft, memoError = null, deleteError = null }: DetailState = {},
 ): Detail {
   const { days_in_stage, desired_salary, memo, email, resume_link, portfolio_link, phone, skills } = applicant
   const round = moving ? null : roundText(applicant)
@@ -189,6 +191,7 @@ export function toDetail(
     { label: '경력', icon: 'career', value: applicant.career_summary },
     { label: '지원일', icon: 'date', value: applicant.applied_on },
   )
+  if (job) items.unshift({ label: '직무', icon: 'job', value: job })
   // 이메일과 전화번호는 관리자에게만 온다
   if (email !== undefined) items.push({ label: '이메일', icon: 'email', value: email })
   if (phone !== undefined) items.push({ label: '전화번호', icon: 'phone', value: phone })

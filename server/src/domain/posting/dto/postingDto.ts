@@ -8,10 +8,21 @@ export interface FindPostingQuery {
     employee_id: number
 }
 
+/** 관리자가 고친 본문. */
+export interface UpdatePostingBodyCommand {
+    posting_id: string
+    body_html: string
+    /** 편집을 시작할 때 읽은 본문. 그 사이 다른 사람이 고쳤는지 확인한다. */
+    original_body_html: string
+    requester_id: number
+}
+
 /** 저장된 공고. */
 export interface PostingResult {
     posting_id: string
     title: string
+    /** 없으면 빈 문자열. */
+    job: string
     status: string
     /** 웹 주소가 아니면 null. */
     link: string | null
@@ -30,6 +41,7 @@ export function toPostingResult(posting: Posting): PostingResult {
     return {
         posting_id: posting.posting_id,
         title: posting.title,
+        job: posting.job,
         status: posting.status,
         link: posting.webLink(),
         is_closed: posting.statusGroup() === 'CLOSED',

@@ -97,12 +97,12 @@ describe('postingController', () => {
                 expect(data).toEqual({
                     postings: [
                         {
-                            posting_id: 'P-1', title: '공고1', status: '진행', link: 'https://example.com/p1', can_view_applicants: true,
+                            posting_id: 'P-1', title: '공고1', job: '', status: '진행', link: 'https://example.com/p1', can_view_applicants: true,
                             stage_counts: { DOCUMENT: 1, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 1 },
                             overdue_count: 1,
                         },
                         {
-                            posting_id: 'P-2', title: '공고2', status: '', link: null, can_view_applicants: true,
+                            posting_id: 'P-2', title: '공고2', job: '', status: '', link: null, can_view_applicants: true,
                             stage_counts: { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, ONBOARDING: 0 },
                             overdue_count: 0,
                         },
@@ -116,7 +116,7 @@ describe('postingController', () => {
                 const token = login(1)
                 const data = board(token)
 
-                expect(data.posting).toEqual({ posting_id: 'P-1', title: '공고1', status: '진행', link: 'https://example.com/p1' })
+                expect(data.posting).toEqual({ posting_id: 'P-1', title: '공고1', job: '', status: '진행', link: 'https://example.com/p1' })
                 expect(data.interviewer_count).toBe(0)
                 expect(data.invitations).toEqual([])
                 expect(data.excluded_count).toBe(1)
@@ -613,7 +613,7 @@ describe('postingController', () => {
             addPosting('P-2')
             addApplicant('P-1', '서류접수', 3)
             addApplicant('P-2', '서류접수', 3)
-            const base = ['posting_id', 'title', 'status', 'link', 'can_view_applicants']
+            const base = ['posting_id', 'title', 'job', 'status', 'link', 'can_view_applicants']
 
             for (const posting of list(login(3))) {
                 expect(Object.keys(posting)).toEqual(base)
@@ -729,6 +729,65 @@ describe('postingController', () => {
             expect(list(token)[0].stage_counts).toEqual(NO_APPLICANTS)
             expect(warnOnce.mock.calls).toEqual([[`지원자 ${unknown}번: 현재_단계 값을 알 수 없습니다`]])
             warnOnce.mockRestore()
+        })
+    })
+
+    describe('공고의 직무와 번호', () => {
+        beforeEach(() => {
+            const { cradle } = registerFakes(container)
+            insertPosting(cradle, { posting_id: '1', title: '공고1', job: 'MD', status: '진행', created_at: '2026-12-03T00:00:00+09:00' })
+            insertPosting(cradle, { posting_id: '2', title: '공고2', status: '진행', created_at: '2026-12-02T00:00:00+09:00' })
+            insertPosting(cradle, { posting_id: 'N001', title: '공고3', job: '디자이너', status: '진행', created_at: '2026-12-01T00:00:00+09:00' })
+            insertApplicant(cradle, { applicant_id: '1', posting_id: 'N001', name: '지원자1', stage: '서류접수' })
+        })
+
+        /** 권한을 가진 사람을 만들고 로그인 토큰을 돌려준다. invitedTo의 공고에는 초대한다. */
+        function login(roleId: number, invitedTo: string[] = []): string {
+            const { accountService, sessionService } = container.cradle
+            const employeeId = insertEmployee(container.cradle)
+            invitedTo.forEach((postingId) => insertInvitation(container.cradle, postingId, employeeId))
+            const { account_id } = accountService.create({ employee_id: employeeId, email: `user${employeeId}@example.com`, role_id: roleId })
+            return sessionService.create(account_id).accessToken
+        }
+
+        function get<T>(url: string, token: string, params: Record<string, string> = {}): T {
+            const response = serverApi({ method: 'GET', url, token, params })
+            expect(response.status).toBe(200)
+            return response.data as T
+        }
+
+        const jobs = (postings: { posting_id: string; job: string }[]) =>
+            Object.fromEntries(postings.map((posting) => [posting.posting_id, posting.job]))
+
+        it.each([
+            ['관리자', 1],
+            ['초대받은 C레벨', 2],
+            ['초대받은 일반', 3],
+        ])('%s에게 세 API의 job이 시트의 직무와 같고, 빈 칸이면 빈 문자열이다', (_name, roleId) => {
+            const ids = ['1', '2', 'N001']
+            const token = login(roleId, roleId === 1 ? [] : ids)
+            const expected = { 1: 'MD', 2: '', N001: '디자이너' }
+
+            const { postings } = get<PostingListResponse>('/postings', token)
+            const boards = ids.map((posting_id) => get<BoardResponse>('/postings/board', token, { posting_id }))
+            const all = get<BoardListResponse>('/postings/boards', token)
+
+            expect(jobs(postings)).toEqual(expected)
+            expect(jobs(boards.map((board) => board.posting))).toEqual(expected)
+            expect(jobs(all.boards.map((board) => board.posting))).toEqual(expected)
+        })
+
+        it('공고_id가 N001이어도 목록과 보드가 나온다', () => {
+            const token = login(1)
+
+            const { postings } = get<PostingListResponse>('/postings', token)
+            const board = get<BoardResponse>('/postings/board', token, { posting_id: 'N001' })
+            const all = get<BoardListResponse>('/postings/boards', token)
+
+            expect(postings.map((posting) => posting.posting_id)).toContain('N001')
+            expect(board.posting.posting_id).toBe('N001')
+            expect(board.applicants.map((applicant) => applicant.applicant_id)).toEqual([1])
+            expect(all.boards.find((item) => item.posting.posting_id === 'N001')?.applicants).toHaveLength(1)
         })
     })
 

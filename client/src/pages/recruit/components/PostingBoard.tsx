@@ -7,7 +7,7 @@ import BoardCards from '../applicant/components/BoardCards/BoardCards.tsx'
 import FindApplicants from '../applicant/components/FindApplicants/FindApplicants.tsx'
 import InviteInterviewer from '../invitation/components/InviteInterviewer/InviteInterviewer.tsx'
 import PostingBody from '../posting/components/PostingBody/PostingBody.tsx'
-import PostingLink from '../posting/components/PostingLink.tsx'
+import PostingDialog from '../posting/components/PostingDialog/PostingDialog.tsx'
 import RegisterApplicant from '../applicant/components/RegisterApplicant/RegisterApplicant.tsx'
 
 /** 공고를 펼쳤을 때의 내용. */
@@ -17,7 +17,7 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
     canRegister,
     canInvite,
     bodyOpen,
-    toggleBody,
+    openBody,
     boardState,
     boardError,
     hasBoard,
@@ -28,7 +28,6 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
     moveError,
     retryBoard,
   } = usePostingBoard(posting)
-  const body = <PostingBody />
   const finder = useDisclosure()
   const findButtonRef = useRef<HTMLButtonElement>(null)
   const finding = finder.isOpen && hasBoard && canRegister
@@ -43,7 +42,7 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
     return (
       <>
         {canViewAny && <p>초대받은 공고의 지원자만 볼 수 있습니다</p>}
-        {body}
+        <PostingBody />
       </>
     )
   }
@@ -53,15 +52,14 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={toggleBody}
-          aria-expanded={bodyOpen}
-          className="border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 aria-expanded:bg-gray-100"
+          onClick={openBody}
+          aria-haspopup="dialog"
+          className="border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
         >
           공고 내용
         </button>
         {hasBoard && canInvite && <InviteInterviewer postingId={posting.posting_id} />}
         {!!interviewerCount && <span className="text-sm text-gray-500">면접관 {interviewerCount}명</span>}
-        <PostingLink link={posting.link} />
         {hasBoard && canRegister && (
           <div className="ml-auto flex flex-wrap justify-end gap-3">
             <button
@@ -78,7 +76,7 @@ function PostingBoard({ posting }: { posting: PostingRow }) {
         )}
       </div>
 
-      {bodyOpen && body}
+      {bodyOpen && <PostingDialog title={posting.title} link={posting.link} />}
 
       {boardState === 'loading' && <p className="text-sm text-gray-500">불러오는 중</p>}
 

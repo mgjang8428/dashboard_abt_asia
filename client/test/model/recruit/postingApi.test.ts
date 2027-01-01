@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../src/api/apiError.ts'
 import { callServer } from '../../../src/api/callServer.ts'
 import { tokenStore } from '../../../src/api/tokenStore.ts'
-import { getBoard, getBoards, getPostingBody, getPostings } from '../../../src/model/recruit/postingApi.ts'
+import { getBoard, getBoards, getPostingBody, getPostings, savePostingBody } from '../../../src/model/recruit/postingApi.ts'
+
+import { longHtml } from '../../support/longHtml.ts'
 
 vi.mock('../../../src/api/callServer.ts')
 
@@ -41,6 +43,22 @@ describe('postingApi', () => {
     await expect(getPostingBody('P-1')).resolves.toBe('<p>본문</p>')
     expect(callServer).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'GET', url: '/postings/body', params: { posting_id: 'P-1' } }),
+    )
+  })
+
+  it('저장은 고친 본문과 처음 본문을 한 글자도 바꾸지 않고 담는다', async () => {
+    const draft = `  ${longHtml()}\n\n`
+    const original = '<p>처음</p>\r\n'
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { body_html: '저장된 값' } })
+
+    await expect(savePostingBody('P-1', draft, original)).resolves.toBe('저장된 값')
+
+    expect(callServer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'PUT',
+        url: '/admin/postings/body',
+        data: { posting_id: 'P-1', body_html: draft, original_body_html: original },
+      }),
     )
   })
 

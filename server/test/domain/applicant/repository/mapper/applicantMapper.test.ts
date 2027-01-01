@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseSheetTable } from '../../../../../src/common/sheet/sheetFormat.ts'
 import { APPLICANT_COLUMNS, ApplicantMapper } from '../../../../../src/domain/applicant/repository/mapper/applicantMapper.ts'
 
 const toRecord = (values: Partial<Record<keyof typeof APPLICANT_COLUMNS, string>>) =>
@@ -56,6 +57,15 @@ describe('ApplicantMapper', () => {
 
     it.each([['', null], ['0', null], ['1.5', null], ['두번', null], ['2', 2]])('면접_차수 "%s"는 %s다', (text, round) => {
         expect(mapper.toEntity(toRecord({ applicant_id: '1', interview_round: text })).interview_round).toBe(round)
+    })
+
+    it('번호 칸이 글자여도 숫자여도 같은 번호로 읽는다', () => {
+        const columns = [APPLICANT_COLUMNS.applicant_id, APPLICANT_COLUMNS.source_applicant_id]
+        const { rows } = parseSheetTable('지원자', [columns, [12, ''], ['13', 12], [14, '12'], ['15', ' 12 ']], columns)
+        const applicants = rows.map(({ record }) => mapper.toEntity({ ...toRecord({}), ...record }))
+
+        expect(applicants.map(({ applicant_id }) => applicant_id)).toEqual([12, 13, 14, 15])
+        expect(applicants.map(({ source_applicant_id }) => source_applicant_id)).toEqual([null, 12, 12, 12])
     })
 
     it('엔티티로 바꿨다가 되돌리면 같은 행이다', () => {

@@ -34,13 +34,15 @@ interface Options {
   memoDraft?: string
   memoError?: string
   deleteError?: string
+  /** 펼친 공고의 직무. */
+  job?: string
 }
 
 /** 그 지원자를 고른 상태로 만든다. */
-function select(source: Applicant, { admin = false, saving, memoDraft, memoError, deleteError }: Options = {}) {
+function select(source: Applicant, { admin = false, saving, memoDraft, memoError, deleteError, job = '' }: Options = {}) {
   const state: Partial<RecruitState> = {
     expandedId: 'A',
-    boards: { A: { posting: { posting_id: 'A', title: '공고', status: '진행', link: null }, interviewer_count: 0, applicants: [source] } },
+    boards: { A: { posting: { posting_id: 'A', title: '공고', status: '진행', link: null, job }, interviewer_count: 0, applicants: [source] } },
     selectedId: source.applicant_id,
     pendingMoves: {},
     savingIds: saving ? [source.applicant_id] : [],
@@ -240,6 +242,20 @@ describe('ApplicantDetail', () => {
 
     expect(html).toMatch(/희망 연봉<\/dt><dd[^>]*>없음<\/dd>/)
     expect(html).toContain('&lt;b&gt;경력&lt;/b&gt;')
+  })
+
+  it('공고에 직무가 있으면 첫 줄이 "직무"이고 다음이 "경력"이다', () => {
+    const html = render(applicant, { job: '직무A' })
+
+    expect([...html.matchAll(/<\/svg>([^<]*)<\/dt>/g)].map(([, label]) => label).slice(0, 2)).toEqual(['직무', '경력'])
+    expect(html).toMatch(/직무<\/dt><dd[^>]*>직무A<\/dd>/)
+  })
+
+  it('직무가 비어 있으면 줄이 없고, 다른 빈 값은 "없음"이다', () => {
+    const html = render({ ...applicant, career_summary: '' }, { job: '' })
+
+    expect(html).not.toContain('직무')
+    expect(html).toMatch(/경력<\/dt><dd[^>]*>없음<\/dd>/)
   })
 
   it('서류는 "이력서"와 "포트폴리오"를 새 탭 링크로 보여준다', () => {

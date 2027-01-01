@@ -17,6 +17,7 @@ vi.mock('../../../../../../src/pages/recruit/applicant/components/FindApplicants
 const posting = (posting_id: string) => ({
   posting_id,
   title: `공고 ${posting_id}`,
+  job: '',
   status: '진행',
   link: null,
   can_view_applicants: true,
