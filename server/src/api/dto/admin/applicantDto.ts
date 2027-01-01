@@ -1,4 +1,5 @@
 import { DomainError } from '../../../common/errors.ts'
+import type { ResumeExtractResult } from '../../../domain/applicant/dto/applicantDto.ts'
 import { APPLICANT_STAGES, type ApplicantStage } from '../../../domain/applicant/entity/applicant.ts'
 import type { ApiRequest } from '../../types.ts'
 
@@ -24,6 +25,24 @@ export interface MoveApplicantRequest {
     updated_at: string
     stage: ApplicantStage
 }
+
+export interface ExtractResumeRequest {
+    /** PDF의 base64. */
+    file: string
+}
+
+export interface ResumeExtractResponse {
+    name: string | null
+    email: string | null
+    career_summary: string | null
+    desired_salary: string | null
+    invalid_fields: string[]
+}
+
+const MAX_RESUME_BYTES = 20 * 1024 * 1024
+
+/** "%PDF-"로 시작하는 파일의 base64 앞부분. */
+const PDF_BASE64_PREFIX = /^JVBERi[0-3]/
 
 /** 고칠 수 있는 정보. 메모는 따로 고친다. */
 const UPDATE_FIELDS = [
@@ -62,6 +81,24 @@ export function parseCreateApplicantRequest({ data }: ApiRequest): CreateApplica
         desired_salary: requireText(body.desired_salary, 'desired_salary'),
         memo: requireText(body.memo, 'memo'),
     }
+}
+
+/** 파일은 디코드하지 않고 base64의 앞부분과 길이로 확인한다. */
+export function parseExtractResumeRequest({ data }: ApiRequest): ExtractResumeRequest {
+    const { file } = (data ?? {}) as Record<string, unknown>
+    if (typeof file !== 'string' || !PDF_BASE64_PREFIX.test(file)) {
+        throw new DomainError('PDF 파일만 읽을 수 있습니다')
+    }
+    const padding = file.endsWith('==') ? 2 : file.endsWith('=') ? 1 : 0
+    if (Math.floor(file.length * 3 / 4) - padding > MAX_RESUME_BYTES) {
+        throw new DomainError('20MB 이하의 파일만 읽을 수 있습니다')
+    }
+    return { file }
+}
+
+export function toResumeExtractResponse(result: ResumeExtractResult): ResumeExtractResponse {
+    const { name, email, career_summary, desired_salary, invalid_fields } = result
+    return { name, email, career_summary, desired_salary, invalid_fields }
 }
 
 export function parseMoveApplicantRequest({ data }: ApiRequest): MoveApplicantRequest {

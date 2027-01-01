@@ -46,6 +46,8 @@ import { InterviewerService } from '../domain/invitation/service/interviewerServ
 import { ApplicantRepository } from '../domain/applicant/repository/applicantRepository.ts'
 import { APPLICANT_HEADERS, ApplicantMapper } from '../domain/applicant/repository/mapper/applicantMapper.ts'
 import { ApplicantService } from '../domain/applicant/service/applicantService.ts'
+import { GeminiResumeExtractRepository, type ResumeExtractRepository } from '../domain/applicant/repository/resumeExtractRepository.ts'
+import { ResumeExtractService } from '../domain/applicant/service/resumeExtractService.ts'
 import { BoardService } from '../domain/applicant/service/boardService.ts'
 import { STAGE_HISTORY_HEADERS, StageHistoryMapper } from '../domain/applicant/repository/mapper/stageHistoryMapper.ts'
 import { StageHistoryRepository } from '../domain/applicant/repository/stageHistoryRepository.ts'
@@ -113,6 +115,8 @@ export interface Cradle {
     stageHistorySheet: SheetClient
     stageHistoryMapper: StageHistoryMapper
     stageHistoryRepository: StageHistoryRepository
+    resumeExtractRepository: ResumeExtractRepository
+    resumeExtractService: ResumeExtractService
 }
 
 /** 의존성을 모두 등록한 컨테이너를 만든다. 꺼낼 때 필요한 것을 만들어 연결하고, 한 번 만든 것은 다시 쓴다. */
@@ -179,6 +183,8 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         stageHistorySheet: asFunction(() => new GoogleSheetClient('단계_이력', STAGE_HISTORY_HEADERS)).singleton(),
         stageHistoryMapper: asClass(StageHistoryMapper).singleton(),
         stageHistoryRepository: asClass(StageHistoryRepository).singleton(),
+        resumeExtractRepository: asClass(GeminiResumeExtractRepository).singleton(),
+        resumeExtractService: asClass(ResumeExtractService).singleton(),
     })
 }
 

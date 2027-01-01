@@ -98,6 +98,23 @@ export interface PostingSummaryResult extends PostingResult {
     overdue_count?: number
 }
 
+/** 이력서에서 읽은 값. 저장하지 않는다. */
+export interface ResumeExtractResult {
+    name: string | null
+    email: string | null
+    career_summary: string | null
+    desired_salary: string | null
+    /** 찾았지만 쓸 수 없어 비운 값의 이름. */
+    invalid_fields: string[]
+}
+
+/** 값 확인은 아직 하지 않으므로 invalid_fields는 비어 있다. */
+export function toResumeExtractResult(
+    { name, email, career_summary, desired_salary }: Omit<ResumeExtractResult, 'invalid_fields'>,
+): ResumeExtractResult {
+    return { name, email, career_summary, desired_salary, invalid_fields: [] }
+}
+
 /** 볼 수 있는 범위에 맞는 값만 담는다. */
 export function toApplicantResult(
     applicant: Applicant & { stage: ApplicantStage },

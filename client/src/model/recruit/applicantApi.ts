@@ -40,6 +40,16 @@ export interface StageMove {
   stage: ApplicantStage
 }
 
+/** 이력서 PDF에서 읽은 값. 찾지 못했거나 비운 값은 null이다. */
+export interface ResumeExtract {
+  name: string | null
+  email: string | null
+  career_summary: string | null
+  desired_salary: string | null
+  /** 찾았지만 규칙에 어긋나 비운 값의 이름. */
+  invalid_fields: string[]
+}
+
 /** 관리자만 쓸 수 있다. */
 export async function createApplicant(applicant: NewApplicant): Promise<Applicant> {
   return (await api.post<Applicant>('/admin/applicants', applicant)).data
@@ -63,4 +73,9 @@ export async function deleteApplicant(applicantId: number, updatedAt: string): P
 /** 관리자만 쓸 수 있다. */
 export async function moveStage(move: StageMove): Promise<Applicant> {
   return (await api.put<Applicant>('/admin/applicants/stage', move)).data
+}
+
+/** 관리자만 쓸 수 있다. file은 PDF의 base64이고, 저장하지 않고 읽기만 한다. */
+export async function extractResume(file: string): Promise<ResumeExtract> {
+  return (await api.post<ResumeExtract>('/admin/applicants/extract', { file })).data
 }
