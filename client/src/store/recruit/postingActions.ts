@@ -1,5 +1,6 @@
 import { ApiError } from '../../api/apiError.ts'
 import { toErrorMessage } from '../../model/errorMessage.ts'
+import { toEditorText } from '../../model/recruit/formatHtml.ts'
 import { getPostingBody, getPostings, savePostingBody, type PostingListItem } from '../../model/recruit/postingApi.ts'
 import { bodyLength, MAX_BODY_LENGTH, normalizeBody } from '../../model/recruit/postingBody.ts'
 import { emptyBoards, emptyView } from './boardActions.ts'
@@ -141,9 +142,13 @@ export function createPostingActions(
     requestCloseBody() {
       const { editDraft, editOriginal, savingBody } = get()
       if (savingBody) return
-      if (editDraft !== null && normalizeBody(editDraft) !== normalizeBody(editOriginal)) {
-        set({ asking: 'unsaved' })
-        return
+      if (editDraft !== null) {
+        // 저장된 본문과 같거나, 창이 정리해 보여준 그대로면 고치지 않은 것이다
+        const draft = normalizeBody(editDraft)
+        if (draft !== normalizeBody(editOriginal) && draft !== normalizeBody(toEditorText(editOriginal))) {
+          set({ asking: 'unsaved' })
+          return
+        }
       }
       get().closeBody()
     },
@@ -151,7 +156,7 @@ export function createPostingActions(
     startEdit() {
       const { bodyHtml } = get()
       if (bodyHtml === null) return
-      set({ ...emptyEditor, editDraft: bodyHtml, editOriginal: bodyHtml })
+      set({ ...emptyEditor, editDraft: toEditorText(bodyHtml), editOriginal: bodyHtml })
     },
 
     changeDraft(draft) {

@@ -351,6 +351,60 @@ describe('recruitStore', () => {
     })
   })
 
+  describe('공고 수정 창의 줄 맞추기', () => {
+    const saved = '<ul><li>a</li></ul>'
+    const formatted = '<ul>\n  <li>a</li>\n</ul>'
+
+    async function edit(bodyHtml = saved) {
+      vi.mocked(getPostingBody).mockResolvedValue(bodyHtml)
+      await state().open()
+      await state().openBody()
+      state().startEdit()
+    }
+
+    it('한 줄 본문은 정리해 보여주고 원래 본문은 그대로 둔다', async () => {
+      await edit()
+
+      expect(state()).toMatchObject({ editDraft: formatted, editOriginal: saved, bodyHtml: saved })
+    })
+
+    it.each([formatted, saved])('고치지 않은 %j는 묻지 않고 닫고 저장하지 않는다', async (draft) => {
+      await edit()
+      state().changeDraft(draft)
+
+      state().requestCloseBody()
+
+      expect(state()).toMatchObject({ bodyOpen: false, asking: null, editDraft: null })
+      expect(savePostingBody).not.toHaveBeenCalled()
+    })
+
+    it('고치면 닫기 전에 묻는다', async () => {
+      await edit()
+      state().changeDraft(formatted.replace('a', 'b'))
+
+      state().requestCloseBody()
+
+      expect(state()).toMatchObject({ bodyOpen: true, asking: 'unsaved' })
+    })
+
+    it('보이는 글을 저장하고 원래 본문은 정리 전 값으로 보낸다', async () => {
+      vi.mocked(savePostingBody).mockResolvedValue(formatted)
+      await edit()
+
+      await state().saveBody()
+
+      expect(savePostingBody).toHaveBeenCalledWith('A', formatted, saved)
+    })
+
+    it('정리하면 45,000자를 넘는 본문은 그대로 보여준다', async () => {
+      const long = `<ul><li>${'가'.repeat(45000 - saved.length + 1)}</li></ul>`
+
+      await edit(long)
+
+      expect(state()).toMatchObject({ editDraft: long, editOriginal: long })
+    })
+  })
+
   describe('지원자 옮기기', () => {
     const counts = { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 }
     const person = (applicant_id: number, fields: Partial<Applicant> = {}): Applicant => ({

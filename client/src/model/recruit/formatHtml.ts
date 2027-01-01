@@ -1,3 +1,5 @@
+import { bodyLength, MAX_BODY_LENGTH } from './postingBody.ts'
+
 // 글자를 토큰으로 나눠 토큰 사이의 공백만 바꾼다. DOM으로 다시 만들지 않으므로 태그, 속성, 글자는 원문 그대로다.
 
 const words = (value: string) => new Set(value.split(' '))
@@ -242,4 +244,10 @@ export function formatHtml(source: string): string {
   })
   if (preserved || !places.at(-1)!.block) result += trailing
   return result
+}
+
+/** 수정 창에 처음 보여줄 글. 정리해서 저장 한도를 넘으면 저장할 수 있게 원문을 그대로 보여준다. */
+export function toEditorText(bodyHtml: string): string {
+  const formatted = formatHtml(bodyHtml)
+  return bodyLength(formatted) > MAX_BODY_LENGTH ? bodyHtml : formatted
 }

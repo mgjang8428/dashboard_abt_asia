@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent } from 'react'
-import { formatHtml } from '../../../../../../model/recruit/formatHtml.ts'
+import { useEffect, useState, type ClipboardEvent } from 'react'
 import { readPaste } from '../../../../../../model/recruit/pasteHtml.ts'
 import { bodyLength, bodyLengthText, MAX_BODY_LENGTH, toSrcDoc } from '../../../../../../model/recruit/postingBody.ts'
 import { useRecruitStore } from '../../../../../../store/recruit/recruitStore.ts'
@@ -8,14 +7,13 @@ import { insertText } from './insertText.ts'
 /** 글자마다 깜빡이지 않게 미리보기를 모아서 바꾸는 시간. */
 const PREVIEW_DELAY_MS = 300
 
-/** 수정 화면의 입력, 붙여넣기, 줄 맞추기, 미리보기, 저장. */
+/** 수정 화면의 입력, 붙여넣기, 미리보기, 저장. */
 export function usePostingEditor() {
   const draft = useRecruitStore((s) => s.editDraft) ?? ''
   const saving = useRecruitStore((s) => s.savingBody)
   const error = useRecruitStore((s) => s.saveError)
   const [preview, setPreview] = useState(draft)
   const [droppedImages, setDroppedImages] = useState(0)
-  const areaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => setPreview(draft), PREVIEW_DELAY_MS)
@@ -43,16 +41,6 @@ export function usePostingEditor() {
     if (result.text) insertText(event.currentTarget, result.text, change)
   }
 
-  /** 입력 칸 전체를 선택해 정리한 글로 바꾼다. */
-  function format() {
-    const area = areaRef.current
-    if (!area || saving) return
-    const formatted = formatHtml(area.value)
-    if (formatted === area.value) return
-    area.select()
-    insertText(area, formatted, change)
-  }
-
   return {
     draft,
     saving,
@@ -66,9 +54,6 @@ export function usePostingEditor() {
         : '',
     change,
     paste,
-    areaRef,
-    canFormat: !saving && draft !== '',
-    format,
     save: () => {
       setDroppedImages(0)
       void useRecruitStore.getState().saveBody()
