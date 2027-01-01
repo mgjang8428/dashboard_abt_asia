@@ -118,7 +118,7 @@ export type ApplicantFormModel = ReturnType<typeof useFormStore> & {
 }
 
 export type RegisterFormModel = ApplicantFormModel &
-  Pick<ApplicantFormState, 'skills' | 'skillDraft' | 'dropError' | 'typeSkill' | 'commitSkill' | 'removeSkill'> & {
+  Pick<ApplicantFormState, 'skills' | 'skillDraft' | 'dropError' | 'previewFile' | 'typeSkill' | 'commitSkill' | 'removeSkill'> & {
     /** 못 찾은 칸을 알리는 글. */
     resumeNotes: string[]
     dropFiles: (files: File[]) => void
@@ -134,6 +134,7 @@ export function useApplicantForm({ postingId, names, onSave }: Options): Registe
   const skillDraft = useStore(store, (s) => s.skillDraft)
   const dropError = useStore(store, (s) => s.dropError)
   const result = useStore(store, (s) => s.result)
+  const previewFile = useStore(store, (s) => s.previewFile)
 
   return {
     today,
@@ -141,6 +142,7 @@ export function useApplicantForm({ postingId, names, onSave }: Options): Registe
     skills,
     skillDraft,
     dropError,
+    previewFile,
     resumeNotes: model.reading ? [] : toResumeNotes(result),
     dropFiles: (files) => void store.getState().dropFiles(files),
     typeSkill: (text) => store.getState().typeSkill(text),

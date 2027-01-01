@@ -55,6 +55,8 @@ export interface ApplicantFormState {
   ai: FormAi
   /** 고른 파일. 고르지 않았으면 null이다. */
   file: ResumeFileState | null
+  /** 미리보기로 보여줄 파일. PDF로 확인한 파일만 담는다. */
+  previewFile: File | null
   /** 지금 고른 파일에서 읽은 값. 아직 읽지 못했으면 null이다. */
   result: ResumeExtract | null
   /** 자동으로 바꾼 뒤 고치지 않은 칸. */
@@ -130,7 +132,7 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
     /** 고른 파일을 빼고, 그 파일에서 채운 칸을 되돌린다. */
     function drop() {
       reads++
-      set({ file: null, result: null, dropError: null, ...removeResume({ form: get().form, marks: get().marks }) })
+      set({ file: null, previewFile: null, result: null, dropError: null, ...removeResume({ form: get().form, marks: get().marks }) })
     }
 
     /** 한 번에 하나만 보낸다. 실패하면 입력한 값은 두고 이유를 보여준다. */
@@ -153,6 +155,7 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
       done: false,
       ai: { status: 'checking' },
       file: null,
+      previewFile: null,
       result: null,
       marks: {},
       skills: [],
@@ -180,7 +183,10 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
         const { ai, saving, done } = get()
         if (ai.status !== 'on' || saving || done) return
         const { provider } = ai
+        // 파일을 바꿀 때 확인하는 사이에 창이 좁아졌다 넓어지지 않게 앞의 미리보기를 잠시 둔다
+        const { previewFile } = get()
         drop()
+        set({ previewFile })
         const read = reads
         const { name } = picked
         // 창을 닫은 뒤에 온 결과도 버린다
@@ -191,7 +197,10 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
         try {
           const problem = await checkResumeFile(picked)
           if (isStale()) return
-          if (problem) return set({ file: { name, provider, status: 'failed', error: problem, rejected: true } })
+          if (problem) {
+            return set({ file: { name, provider, status: 'failed', error: problem, rejected: true }, previewFile: null })
+          }
+          set({ previewFile: picked })
           const data = await toBase64(picked)
           if (isStale()) return
           const result = await extract(data, provider)
@@ -203,6 +212,8 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
         } catch (error) {
           // 파일 이름이나 읽은 값이 섞일 수 있어 console에 남기지 않는다
           if (isStale()) return
+          // 파일을 확인하지 못했으면 앞의 미리보기를 남기지 않는다
+          if (get().previewFile !== picked) set({ previewFile: null })
           fail(error instanceof ApiError && error.status < 500 ? error.message : READ_FAILED)
           // 창을 연 뒤에 설정이 바뀌었을 수 있다. 안내와 입력한 값은 그대로 둔다
           if (error instanceof ApiError && error.status === 400) await get().loadAi()

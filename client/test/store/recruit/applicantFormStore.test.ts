@@ -707,4 +707,36 @@ describe('applicantFormStore 스킬', () => {
     expect(extract).not.toHaveBeenCalled()
     expect(store.getState().file).toMatchObject({ status: 'failed', rejected: true })
   })
+
+  it('PDF로 확인한 파일만 미리보기에 담고, 바꾸는 동안에는 앞의 것을 두며, 빼면 비운다', async () => {
+    const store = await registering()
+    const first = pdf()
+    const picking = store.getState().pickFile(first)
+    expect(store.getState().previewFile).toBeNull()
+    await picking
+    expect(store.getState().previewFile).toBe(first)
+
+    const second = pdf('b.pdf')
+    const replacing = store.getState().pickFile(second)
+    expect(store.getState().previewFile).toBe(first)
+    await replacing
+    expect(store.getState().previewFile).toBe(second)
+
+    await store.getState().pickFile(pdf('a.txt'))
+    expect(store.getState().previewFile).toBeNull()
+
+    await store.getState().pickFile(first)
+    store.getState().removeFile()
+    expect(store.getState().previewFile).toBeNull()
+  })
+
+  it('읽기에 실패해도 미리보기는 남는다', async () => {
+    extract.mockRejectedValueOnce(new ApiError(500, 'CODE', '실패'))
+    const store = await registering()
+
+    await store.getState().pickFile(pdf())
+
+    expect(store.getState().file).toMatchObject({ status: 'failed' })
+    expect(store.getState().previewFile).not.toBeNull()
+  })
 })

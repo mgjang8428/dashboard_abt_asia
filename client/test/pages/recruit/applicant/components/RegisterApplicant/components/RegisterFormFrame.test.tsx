@@ -6,6 +6,11 @@ import RegisterFormFrame from '../../../../../../../src/pages/recruit/applicant/
 import { handleSkillEnter } from '../../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/components/skillEnter.ts'
 import { blockFileDrop } from '../../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/hooks/useBlockFileDrop.ts'
 import { toResumeNotes, type RegisterFormModel } from '../../../../../../../src/pages/recruit/applicant/hooks/useApplicantForm.ts'
+import { useWideDialog } from '../../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/hooks/useWideDialog.ts'
+
+vi.mock('../../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/hooks/useWideDialog.ts', () => ({
+  useWideDialog: vi.fn(() => false),
+}))
 
 const empty = emptyApplicantForm('2026-12-25')
 
@@ -28,6 +33,7 @@ function render(state: Partial<RegisterFormModel> = {}) {
     skills: [],
     skillDraft: '',
     dropError: null,
+    previewFile: null,
     retryAi: () => {},
     pickFile: () => {},
     dropFiles: () => {},
@@ -137,6 +143,44 @@ describe('RegisterFormFrame', () => {
 
     expect(html).toContain('AI 기능이 비활성화되어 있습니다')
     expect(html).toMatch(/type="file"[^>]*disabled=""/)
+  })
+})
+
+describe('RegisterFormFrame 넓은 창과 크게 보기', () => {
+  const previewFile = new File(['%PDF-1.4'], 'a.pdf', { type: 'application/pdf' })
+  const picked = { file: { name: 'a.pdf', provider: 'gemini', status: 'reading' }, previewFile, reading: true } as const
+  const preview = 'aria-label="이력서 미리보기"'
+
+  it('넓은 화면에서 PDF를 고르면 창이 넓어지고 읽는 중에도 미리보기와 크게 보기가 있다', () => {
+    vi.mocked(useWideDialog).mockReturnValue(true)
+    const html = render({ ...picked, form: { ...empty, memo: '미리 적은 메모' } })
+
+    expect(html).toContain('max-w-5xl')
+    expect(html).toContain(preview)
+    expect(html).toContain('이력서를 불러오는 중...')
+    expect(html).toContain('>크게 보기</button>')
+    expect(html).toContain('aria-label="이력서 파일 바꾸기"')
+    expect(html).toContain('value="미리 적은 메모"')
+    expect(html).not.toContain(box)
+  })
+
+  it('좁은 화면에서는 미리보기 없이 크게 보기만 있고, 저장 중에도 누를 수 있다', () => {
+    vi.mocked(useWideDialog).mockReturnValue(false)
+    const html = render({ ...picked, saving: true })
+
+    expect(html).not.toContain('max-w-5xl')
+    expect(html).not.toContain(preview)
+    expect(html).toMatch(/<button type="button" class="[^"]*">크게 보기<\/button>/)
+  })
+
+  it('거절한 파일은 넓히지 않고 크게 보기도 없다', () => {
+    vi.mocked(useWideDialog).mockReturnValue(true)
+    const file = { name: 'a.txt', provider: 'gemini', status: 'failed', error: '안내', rejected: true } as const
+    const html = render({ file })
+
+    expect(html).not.toContain('max-w-5xl')
+    expect(html).not.toContain('크게 보기')
+    expect(html).toContain(box)
   })
 })
 

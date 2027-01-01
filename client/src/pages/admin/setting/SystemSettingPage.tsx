@@ -2,7 +2,6 @@ import type { Setting } from '../../../model/admin/settingApi.ts'
 import { useAiProvider } from './hooks/useAiProvider.ts'
 import { useSystemSetting } from './hooks/useSystemSetting.ts'
 import AiSettingSection from './components/AiSettingSection.tsx'
-import PdfPreviewTrial from './components/PdfPreviewTrial.tsx'
 import SettingSwitch from '../components/SettingSwitch.tsx'
 
 const switches: { key: keyof Setting; label: string; description: string }[] = [
@@ -65,7 +64,6 @@ function SystemSettingPage() {
       )}
 
       <AiSettingSection {...ai} />
-      <PdfPreviewTrial />
     </>
   )
 }
