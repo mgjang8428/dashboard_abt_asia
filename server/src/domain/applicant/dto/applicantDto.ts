@@ -108,11 +108,11 @@ export interface ResumeExtractResult {
     invalid_fields: string[]
 }
 
-/** 값 확인은 아직 하지 않으므로 invalid_fields는 비어 있다. */
 export function toResumeExtractResult(
     { name, email, career_summary, desired_salary }: Omit<ResumeExtractResult, 'invalid_fields'>,
+    invalid_fields: string[],
 ): ResumeExtractResult {
-    return { name, email, career_summary, desired_salary, invalid_fields: [] }
+    return { name, email, career_summary, desired_salary, invalid_fields }
 }
 
 /** 볼 수 있는 범위에 맞는 값만 담는다. */

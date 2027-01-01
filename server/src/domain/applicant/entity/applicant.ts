@@ -130,6 +130,23 @@ export class Applicant {
         })
     }
 
+    /**
+     * 값 하나를 저장할 모양으로 정리해 돌려준다. 규칙에 어긋나 저장할 수 없으면 null.
+     * 지원일은 오늘 날짜가 필요해 받지 않는다.
+     */
+    static acceptValue(field: Exclude<keyof ApplicantProfile, 'applied_on'>, value: string): string | null {
+        const normalized = normalizeValue(field, value)
+        try {
+            assertProfile({ [field]: normalized }, '')
+        } catch (error) {
+            if (error instanceof DomainError) {
+                return null
+            }
+            throw error
+        }
+        return normalized
+    }
+
     /** 삭제되지 않은 지원자인지 확인한다. */
     isActive(): boolean {
         return this.deleted_at === ''
