@@ -7,17 +7,40 @@ const bandStyle = 'bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-900'
 /** 왼쪽에 HTML 입력 칸, 오른쪽에 미리보기. 좁은 화면에서는 위아래로 둔다. */
 function PostingEditor() {
   const inputId = useId()
-  const { draft, saving, error, previewDoc, lengthText, tooLong, pasteNotice, change, paste, save, cancel } =
-    usePostingEditor()
+  const {
+    draft,
+    saving,
+    error,
+    previewDoc,
+    lengthText,
+    tooLong,
+    pasteNotice,
+    change,
+    paste,
+    areaRef,
+    canFormat,
+    format,
+    save,
+    cancel,
+  } = usePostingEditor()
 
   return (
     <div className="flex flex-col gap-3">
       <div className="grid md:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2 md:pr-3">
-          <label htmlFor={inputId} className={bandStyle}>
-            HTML
-          </label>
+          <div className={`${bandStyle} flex items-center justify-between gap-2`}>
+            <label htmlFor={inputId}>HTML</label>
+            <button
+              type="button"
+              onClick={format}
+              disabled={!canFormat}
+              className="-my-1 border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
+            >
+              줄 맞추기
+            </button>
+          </div>
           <textarea
+            ref={areaRef}
             id={inputId}
             autoFocus
             spellCheck={false}
