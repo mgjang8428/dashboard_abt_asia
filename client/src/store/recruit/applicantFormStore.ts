@@ -1,6 +1,8 @@
 import { createStore } from 'zustand/vanilla'
+import { ApiError } from '../../api/apiError.ts'
+import { getAiSetting, isAiEnabled, type AiProvider, type AiSetting } from '../../model/aiProvider.ts'
 import { toErrorMessage } from '../../model/errorMessage.ts'
-import type { ApplicantProfile, NewApplicant } from '../../model/recruit/applicantApi.ts'
+import { extractResume, type ApplicantProfile, type NewApplicant, type ResumeExtract } from '../../model/recruit/applicantApi.ts'
 import {
   emptyApplicantForm,
   hasSameName,
@@ -9,6 +11,34 @@ import {
   toNewApplicant,
   type ApplicantForm,
 } from '../../model/recruit/applicantForm.ts'
+import {
+  addResume,
+  AUTOFILL_FIELDS,
+  removeResume,
+  type AutofillField,
+  type AutofillMarks,
+} from '../../model/recruit/resumeAutofill.ts'
+import { checkResumeFile, toBase64 } from '../../model/recruit/resumeFile.ts'
+
+const READ_FAILED = '파일을 읽지 못했습니다. 직접 적어 주세요'
+const NOTHING_FOUND = '채울 값을 찾지 못했습니다. 직접 적어 주세요'
+
+/** 고른 파일 하나의 상태. error는 읽지 못한 이유이고 status가 failed일 때만 있다. */
+export interface ResumeFileState {
+  name: string
+  /** 읽는 AI. 읽는 동안에는 보낸 AI이고, 다 읽으면 실제로 읽은 AI다. */
+  provider: AiProvider
+  status: 'reading' | 'done' | 'failed'
+  error?: string
+}
+
+/** 창이 쓰는 AI. checking: 확인 중, failed: 확인 실패, off: AI 기능이 꺼짐 */
+export type FormAi = { status: 'checking' | 'failed' | 'off' } | { status: 'on'; provider: AiProvider }
+
+/** PDF를 읽는다. file은 base64이고 provider는 화면에 보인 AI다. */
+type Extract = (file: string, provider: AiProvider) => Promise<ResumeExtract>
+
+type LoadAiSetting = () => Promise<AiSetting>
 
 export interface ApplicantFormState {
   form: ApplicantForm
@@ -18,6 +48,19 @@ export interface ApplicantFormState {
   confirming: 'duplicate' | 'discard' | null
   /** 창을 닫아도 되는 상태. 저장했거나 닫기로 했다. */
   done: boolean
+  ai: FormAi
+  /** 고른 파일. 고르지 않았으면 null이다. */
+  file: ResumeFileState | null
+  /** 지금 고른 파일에서 읽은 값. 아직 읽지 못했으면 null이다. */
+  result: ResumeExtract | null
+  /** 자동으로 바꾼 뒤 고치지 않은 칸. */
+  marks: AutofillMarks
+  /** 지금 AI를 불러온다. 창을 열 때와 다시 시도에 쓴다. */
+  loadAi: () => Promise<void>
+  /** 파일을 골라 읽는다. 앞에 고른 파일이 있으면 먼저 뺀다. AI 기능이 켜져 있지 않거나 저장하는 동안에는 고를 수 없다. */
+  pickFile: (file: File) => Promise<void>
+  /** 읽기 취소와 빼기. 늦게 오는 결과는 버린다. */
+  removeFile: () => void
   change: (field: keyof ApplicantForm, value: string) => void
   submit: () => Promise<void>
   /** 같은 이름 확인에서 그래도 등록한다. */
@@ -34,6 +77,8 @@ interface Options {
   names: string[]
   today: string
   save: (applicant: NewApplicant) => Promise<void>
+  extract?: Extract
+  loadSetting?: LoadAiSetting
 }
 
 interface FormOptions<T> {
@@ -44,11 +89,33 @@ interface FormOptions<T> {
   /** 보내기 전에 같은 이름인지 물어야 하는지. */
   isDuplicate?: (payload: T) => boolean
   save: (payload: T) => Promise<void>
+  extract: Extract
+  loadSetting: LoadAiSetting
+}
+
+/** 파일을 읽는 중인지. 읽는 중이면 저장하지 않는다. */
+export function selectReading({ file }: Pick<ApplicantFormState, 'file'>): boolean {
+  return file?.status === 'reading'
+}
+
+function isAutofillField(field: keyof ApplicantForm): field is AutofillField {
+  return (AUTOFILL_FIELDS as readonly string[]).includes(field)
 }
 
 /** 지원자 입력 창의 상태와 동작. 창마다 하나씩 만든다. */
-function createFormStore<T extends object>({ initial, toPayload, isDirty, isDuplicate, save }: FormOptions<T>) {
+function createFormStore<T extends object>({ initial, toPayload, isDirty, isDuplicate, save, extract, loadSetting }: FormOptions<T>) {
   return createStore<ApplicantFormState>()((set, get) => {
+    // 취소했거나 다른 파일을 고른 뒤에 온 결과를 버리려고 번호를 매긴다
+    let reads = 0
+    // 다시 불러오는 동안 온 이전 응답을 버리려고 번호를 매긴다
+    let aiLoads = 0
+
+    /** 고른 파일을 빼고, 그 파일에서 채운 칸을 되돌린다. */
+    function drop() {
+      reads++
+      set({ file: null, result: null, ...removeResume({ form: get().form, marks: get().marks }) })
+    }
+
     /** 한 번에 하나만 보낸다. 실패하면 입력한 값은 두고 이유를 보여준다. */
     async function send(payload: T) {
       set({ saving: true, error: null })
@@ -67,13 +134,74 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
       error: null,
       confirming: null,
       done: false,
+      ai: { status: 'checking' },
+      file: null,
+      result: null,
+      marks: {},
+
+      async loadAi() {
+        if (get().done) return
+        const load = ++aiLoads
+        const isStale = () => load !== aiLoads || get().done
+        set({ ai: { status: 'checking' } })
+        try {
+          const setting = await loadSetting()
+          if (isStale()) return
+          // 켜져 있으면 고른 AI가 있다
+          set({ ai: isAiEnabled(setting) ? { status: 'on', provider: setting.provider! } : { status: 'off' } })
+        } catch (error) {
+          if (isStale()) return
+          console.error(error)
+          set({ ai: { status: 'failed' } })
+        }
+      },
+
+      async pickFile(picked) {
+        const { ai, saving, done } = get()
+        if (ai.status !== 'on' || saving || done) return
+        const { provider } = ai
+        drop()
+        const read = reads
+        const { name } = picked
+        // 창을 닫은 뒤에 온 결과도 버린다
+        const isStale = () => read !== reads || get().done
+        const fail = (error: string, by = provider) => set({ file: { name, provider: by, status: 'failed', error } })
+
+        set({ file: { name, provider, status: 'reading' } })
+        try {
+          const problem = await checkResumeFile(picked)
+          if (isStale()) return
+          if (problem) return fail(problem)
+          const data = await toBase64(picked)
+          if (isStale()) return
+          const result = await extract(data, provider)
+          if (isStale()) return
+          set({ result, ...addResume({ form: get().form, marks: get().marks }, result) })
+          const found = AUTOFILL_FIELDS.some((field) => result[field])
+          if (found) set({ file: { name, provider: result.provider, status: 'done' } })
+          else fail(NOTHING_FOUND, result.provider)
+        } catch (error) {
+          // 파일 이름이나 읽은 값이 섞일 수 있어 console에 남기지 않는다
+          if (isStale()) return
+          fail(error instanceof ApiError && error.status < 500 ? error.message : READ_FAILED)
+          // 창을 연 뒤에 설정이 바뀌었을 수 있다. 안내와 입력한 값은 그대로 둔다
+          if (error instanceof ApiError && error.status === 400) await get().loadAi()
+        }
+      },
+
+      removeFile() {
+        if (get().saving || get().done) return
+        drop()
+      },
 
       change(field, value) {
-        set({ form: { ...get().form, [field]: value } })
+        const marks = { ...get().marks }
+        if (isAutofillField(field)) delete marks[field]
+        set({ form: { ...get().form, [field]: value }, marks })
       },
 
       async submit() {
-        if (get().saving || get().done) return
+        if (get().saving || get().done || selectReading(get())) return
         const payload = toPayload(get().form)
         if (payload === null) return set({ done: true })
         if (typeof payload === 'string') return set({ error: payload })
@@ -106,7 +234,14 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
 }
 
 /** 지원자 등록 창. */
-export function createApplicantFormStore({ postingId, names, today, save }: Options) {
+export function createApplicantFormStore({
+  postingId,
+  names,
+  today,
+  save,
+  extract = extractResume,
+  loadSetting = getAiSetting,
+}: Options) {
   const initial = emptyApplicantForm(today)
 
   return createFormStore<NewApplicant>({
@@ -115,6 +250,8 @@ export function createApplicantFormStore({ postingId, names, today, save }: Opti
     isDirty: (form) => isChanged(form, initial),
     isDuplicate: (applicant) => hasSameName(names, applicant.name),
     save,
+    extract,
+    loadSetting,
   })
 }
 
@@ -122,6 +259,8 @@ export function createApplicantFormStore({ postingId, names, today, save }: Opti
 export function createApplicantEditStore(
   initial: ApplicantForm,
   save: (changes: Partial<ApplicantProfile>) => Promise<void>,
+  extract: Extract = extractResume,
+  loadSetting: LoadAiSetting = getAiSetting,
 ) {
   return createFormStore<Partial<ApplicantProfile>>({
     initial,
@@ -134,5 +273,7 @@ export function createApplicantEditStore(
       return typeof changes === 'string' || Object.keys(changes).length > 0
     },
     save,
+    extract,
+    loadSetting,
   })
 }

@@ -4,6 +4,7 @@ import { tokenStore } from '../../../src/api/tokenStore.ts'
 import {
   createApplicant,
   deleteApplicant,
+  extractResume,
   moveStage,
   updateApplicant,
   updateMemo,
@@ -67,5 +68,24 @@ describe('applicantApi', () => {
       params: { applicant_id: '1', updated_at: '' },
       token: 'a',
     })
+  })
+
+  it('PDF의 base64와 화면에 보인 AI를 POST data로 보내고 읽은 값과 읽은 AI를 받는다', async () => {
+    const extract = { name: '지원자A', email: null, career_summary: null, desired_salary: '4500', invalid_fields: ['email'], provider: 'claude' }
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: extract })
+
+    await expect(extractResume('JVBERi0=', 'claude')).resolves.toEqual(extract)
+    expect(callServer).toHaveBeenCalledWith({
+      method: 'POST',
+      url: '/admin/applicants/extract',
+      data: { file: 'JVBERi0=', provider: 'claude' },
+      token: 'a',
+    })
+  })
+
+  it('읽지 못하면 status와 message를 담은 에러를 던진다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 400, data: { code: 'C', message: '읽지 못했습니다' } })
+
+    await expect(extractResume('', 'gemini')).rejects.toMatchObject({ status: 400, message: '읽지 못했습니다' })
   })
 })

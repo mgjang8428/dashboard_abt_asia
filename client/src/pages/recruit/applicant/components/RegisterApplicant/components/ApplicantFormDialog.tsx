@@ -1,6 +1,6 @@
 import type { NewApplicant } from '../../../../../../model/recruit/applicantApi.ts'
 import { useApplicantForm } from '../../../hooks/useApplicantForm.ts'
-import ApplicantFormFrame from '../../ApplicantFormFrame.tsx'
+import ApplicantFormFrame from '../../ApplicantFormFrame/ApplicantFormFrame.tsx'
 
 interface Props {
   postingId: string

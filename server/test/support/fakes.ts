@@ -15,6 +15,7 @@ import type { AccessTokenOwner, AccessTokenRepository } from '../../src/domain/a
 import { SESSION_HEADERS } from '../../src/domain/auth/repository/mapper/sessionMapper.ts'
 import type { TokenGenerator } from '../../src/domain/auth/repository/tokenGenerator.ts'
 import { DAILY_LOG_HEADERS } from '../../src/domain/log/repository/mapper/dailyLogMapper.ts'
+import { AiSetting, type AiProvider } from '../../src/domain/setting/entity/aiProvider.ts'
 import { MenuAccess } from '../../src/domain/setting/entity/menuAccess.ts'
 import { SystemSetting } from '../../src/domain/setting/entity/systemSetting.ts'
 import type { SettingRepository } from '../../src/domain/setting/repository/settingRepository.ts'
@@ -254,14 +255,23 @@ export function fakeAccessTokenRepository(): AccessTokenRepository & { owners: M
     }
 }
 
-/** 메모리에 두는 가짜 설정 저장소. 처음에는 DEBUG를 끄고 INFO를 켠다. */
+/** 메모리에 두는 가짜 설정 저장소. 처음에는 DEBUG를 끄고 INFO를 켠다. AI 기능은 켜져 있고 고른 AI와 키는 없다. */
 export function fakeSettingRepository(): SettingRepository {
+    let ai: { enabled: boolean, provider: AiProvider | null } = { enabled: true, provider: null }
     let saved = { log_debug: false, log_info: true }
     const menus = new Map<string, boolean>()
     return {
         find: () => new SystemSetting(saved),
         update({ log_debug, log_info }) {
             saved = { log_debug, log_info }
+        },
+        findAiSetting: () => new AiSetting(ai),
+        hasApiKey: () => false,
+        updateAiEnabled(enabled) {
+            ai = { ...ai, enabled }
+        },
+        updateAiProvider(provider) {
+            ai = { ...ai, provider }
         },
         findMenuAccess(roleId, menu) {
             const access = MenuAccess.createDefault(roleId, menu)

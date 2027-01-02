@@ -1,5 +1,7 @@
 import type { Setting } from '../../../model/admin/settingApi.ts'
+import { useAiProvider } from './hooks/useAiProvider.ts'
 import { useSystemSetting } from './hooks/useSystemSetting.ts'
+import AiSettingSection from './components/AiSettingSection.tsx'
 import SettingSwitch from '../components/SettingSwitch.tsx'
 
 const switches: { key: keyof Setting; label: string; description: string }[] = [
@@ -13,6 +15,7 @@ const switches: { key: keyof Setting; label: string; description: string }[] = [
 
 function SystemSettingPage() {
   const { loadState, setting, saving, saveError, retry, toggle } = useSystemSetting()
+  const ai = useAiProvider()
 
   return (
     <>
@@ -59,6 +62,8 @@ function SystemSettingPage() {
           </p>
         </div>
       )}
+
+      <AiSettingSection {...ai} />
     </>
   )
 }

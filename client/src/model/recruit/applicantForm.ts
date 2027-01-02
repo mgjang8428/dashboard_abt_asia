@@ -11,6 +11,7 @@ export const MAX_LENGTHS = {
   career_summary: 1000,
   resume_link: 2000,
   portfolio_link: 2000,
+  desired_salary: 100,
   memo: 200,
 } as const
 
