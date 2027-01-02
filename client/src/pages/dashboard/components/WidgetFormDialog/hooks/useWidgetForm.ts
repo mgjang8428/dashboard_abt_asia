@@ -31,6 +31,11 @@ interface State {
 const canSave = ({ title, metrics, saving }: Pick<State, 'title' | 'metrics' | 'saving'>) =>
   !saving && metrics !== null && title.trim() !== ''
 
+/** 저장된 지표가 불러온 목록에 없으면 그 코드. 그 밖에는 null. */
+export function findRemovedMetricId(metrics: MetricOption[] | null, storedId: string | null): string | null {
+  return metrics?.every((metric) => metric.metric_id !== storedId) ? storedId : null
+}
+
 export function createWidgetFormStore(
   initialTitle: string,
   initialMetricId: string | null,
@@ -99,11 +104,7 @@ export function useWidgetForm(
     metricId,
     metrics,
     metricsError,
-    /** 저장된 지표가 불러온 목록에 없으면 그 코드. 그 밖에는 null. */
-    removedMetricId:
-      initialMetricId !== null && metrics?.every((metric) => metric.metric_id !== initialMetricId)
-        ? initialMetricId
-        : null,
+    removedMetricId: findRemovedMetricId(metrics, initialMetricId),
     saving,
     error,
     canSave: canSave({ title, metrics, saving }),

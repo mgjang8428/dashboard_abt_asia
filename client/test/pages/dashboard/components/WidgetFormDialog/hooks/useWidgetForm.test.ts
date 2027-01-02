@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../../../../src/api/apiError.ts'
 import { getMetrics, type MetricOption } from '../../../../../../src/model/dashboard/metricApi.ts'
-import { createWidgetFormStore } from '../../../../../../src/pages/dashboard/components/WidgetFormDialog/hooks/useWidgetForm.ts'
+import {
+  createWidgetFormStore,
+  findRemovedMetricId,
+} from '../../../../../../src/pages/dashboard/components/WidgetFormDialog/hooks/useWidgetForm.ts'
 
 vi.mock('../../../../../../src/model/dashboard/metricApi.ts')
 
@@ -161,5 +164,12 @@ describe('useWidgetForm', () => {
     await first
 
     expect(store.getState()).toMatchObject({ metrics, metricsError: null })
+  })
+
+  it('저장된 지표가 불러온 목록에 없을 때만 뺀 지표로 본다', () => {
+    expect(findRemovedMetricId(metrics, 'removed_metric')).toBe('removed_metric')
+    expect(findRemovedMetricId(metrics, 'hires')).toBeNull()
+    expect(findRemovedMetricId(metrics, null)).toBeNull()
+    expect(findRemovedMetricId(null, 'removed_metric')).toBeNull()
   })
 })
