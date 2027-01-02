@@ -19,7 +19,8 @@ export function usePreviousApplication(sourceApplicantId: number) {
   const boards = useRecruitStore((s) => s.boards)
   const pendingMoves = useRecruitStore((s) => s.pendingMoves)
   const complete = useRecruitStore(selectHasAllBoards)
-  const [loaded, setLoaded] = useState(false)
+  /** 이전 지원이 없을 때 보여줄 상태. 보드를 다 받기 전에는 삭제된 것인지 알 수 없다. */
+  const [absence, setAbsence] = useState<'loading' | 'missing' | 'failed'>('loading')
 
   const viewable = postings.flatMap((posting) =>
     posting.can_view_applicants ? (boards[posting.posting_id] ?? []) : [],
@@ -33,11 +34,16 @@ export function usePreviousApplication(sourceApplicantId: number) {
     void useRecruitStore
       .getState()
       .loadAllBoards()
-      .catch((error: unknown) => console.error(error))
-      .finally(() => setLoaded(true))
+      .then(
+        () => setAbsence('missing'),
+        (error: unknown) => {
+          console.error(error)
+          setAbsence('failed')
+        },
+      )
   }, [needsBoards])
 
-  if (!found) return { state: needsBoards && !loaded ? ('loading' as const) : ('missing' as const) }
+  if (!found) return { state: complete ? ('missing' as const) : absence }
 
   const { applicant, posting } = found
   const stage = pendingMoves[applicant.applicant_id] ?? applicant.stage

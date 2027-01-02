@@ -1,6 +1,12 @@
 import { usePreviousApplication } from '../hooks/usePreviousApplication.ts'
 import DetailIcon from './DetailIcon.tsx'
 
+const ABSENCES = {
+  loading: '불러오는 중',
+  missing: '이전 지원 정보를 찾을 수 없어요',
+  failed: '이전 지원 정보를 불러오지 못했어요. 다시 시도해 주세요',
+}
+
 /** 이름 아래의 재추천 한 줄. */
 function PreviousApplication({ sourceApplicantId }: { sourceApplicantId: number }) {
   const previous = usePreviousApplication(sourceApplicantId)
@@ -21,10 +27,8 @@ function PreviousApplication({ sourceApplicantId }: { sourceApplicantId: number 
               이전 기록 보기
             </button>
           </>
-        ) : previous.state === 'loading' ? (
-          '불러오는 중'
         ) : (
-          '이전 지원 정보를 찾을 수 없어요'
+          ABSENCES[previous.state]
         )}
       </p>
     </div>
