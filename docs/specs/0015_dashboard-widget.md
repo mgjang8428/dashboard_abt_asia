@@ -228,7 +228,7 @@ model/dashboard/widgetApi.ts               타입, 서버 통신
 store/dashboard/widgetStore.ts             목록, 추가, 수정, 삭제. 화면마다 하나씩 만든다
 pages/dashboard/DashboardPage.tsx
 pages/dashboard/hooks/useDashboard.ts
-pages/dashboard/components/WidgetCard.tsx  칸 하나
+pages/dashboard/components/WidgetCard/WidgetCard.tsx  칸 하나. 숫자는 그 안의 components/WidgetMetric.tsx(0016)
 pages/dashboard/components/WidgetFormDialog/WidgetFormDialog.tsx, hooks/useWidgetForm.ts
 ```
 
