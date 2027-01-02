@@ -1,7 +1,7 @@
 import type { InterviewerResult, ViewScope } from '../../invitation/dto/invitationDto.ts'
 import type { PostingResult } from '../../posting/dto/postingDto.ts'
 import type { AiProvider } from '../../setting/entity/aiProvider.ts'
-import type { Applicant, ApplicantProfile, ApplicantStage, BoardStage } from '../entity/applicant.ts'
+import type { Applicant, ApplicantChanges, ApplicantProfile, ApplicantStage, BoardStage } from '../entity/applicant.ts'
 
 /** 보드를 보는 사람. */
 export interface FindBoardsQuery {
@@ -41,7 +41,7 @@ export interface MoveApplicantCommand {
 }
 
 /** 고치는 값만 담는다. 없는 값은 그대로 두고, 빈 문자열은 값을 지운다. */
-export interface UpdateApplicantCommand extends Partial<Omit<ApplicantProfile, 'memo'>> {
+export interface UpdateApplicantCommand extends Omit<ApplicantChanges, 'memo'> {
     applicant_id: number
     /** 화면이 받은 수정시각. 시트와 다르면 먼저 바뀐 것이다. */
     updated_at: string

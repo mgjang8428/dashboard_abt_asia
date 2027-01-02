@@ -67,6 +67,9 @@ const PROFILE_FIELDS = [
 
 export type ApplicantProfile = Record<typeof PROFILE_FIELDS[number], string>
 
+/** 고칠 수 있는 값. 고치는 것만 담는다. */
+export type ApplicantChanges = Partial<ApplicantProfile & { skills: string[] }>
+
 /** 지원자. */
 export class Applicant {
     /** 저장하기 전에는 null. 번호는 저장할 때 repository가 매긴다. */
@@ -243,27 +246,35 @@ export class Applicant {
     /**
      * 적은 값 중 앞뒤 공백과 줄바꿈을 정리해도 시트와 다른 것만 바꾸고, 바꾼 값의 이름을 반환한다.
      * 적지 않은 값은 그대로 두고, 규칙도 바뀌는 값만 확인한다. 빈 문자열은 값을 지운다.
+     * 스킬은 정리한 목록이 지금과 다를 때만 바꾼다.
      * 메모 말고 바뀌는 값이 있으면 고친 결과에 이메일과 전화번호가 있어야 한다.
      * 바뀐 것이 없으면 수정 시각도 그대로 둔다. 단계를 알 수 없는 지원자는 보드에 없으므로 고칠 수 없다.
      */
-    edit(changes: Partial<ApplicantProfile>, at: string): (keyof ApplicantProfile)[] {
+    edit(changes: ApplicantChanges, at: string): (keyof ApplicantChanges)[] {
         if (this.stage === null) {
             throw new DomainError('단계를 알 수 없는 지원자는 고칠 수 없습니다')
         }
-        const values: Partial<ApplicantProfile> = {}
+        const values: ApplicantChanges = {}
         for (const field of PROFILE_FIELDS) {
             const value = changes[field]
             if (value !== undefined && normalizeValue(field, value) !== normalizeValue(field, this[field])) {
                 values[field] = normalizeValue(field, value)
             }
         }
-        const changed = Object.keys(values) as (keyof ApplicantProfile)[]
+        const skills = changes.skills && uniqueSkills(changes.skills)
+        if (skills && !isSameList(skills, this.skills)) {
+            values.skills = skills
+        }
+        const changed = Object.keys(values) as (keyof ApplicantChanges)[]
         if (changed.length === 0) {
             return changed
         }
         assertProfile(values, at.slice(0, 10))
         if (changed.some((field) => field !== 'memo')) {
             assertContacts({ email: values.email ?? this.email, phone: values.phone ?? this.phone })
+        }
+        if (values.skills) {
+            assertSkills(values.skills)
         }
         Object.assign(this, values)
         if (values.memo !== undefined) {
@@ -368,6 +379,11 @@ function assertNotFormula(values: readonly string[]): void {
     if (values.some((value) => value.trim().startsWith('='))) {
         throw new DomainError("'='로 시작하는 값은 적을 수 없습니다")
     }
+}
+
+/** 두 목록의 값과 순서가 같은지 확인한다. */
+function isSameList(left: readonly string[], right: readonly string[]): boolean {
+    return left.length === right.length && left.every((value, index) => value === right[index])
 }
 
 /** 새로 적는 스킬의 규칙. 시트에는 쉼표로 이어 적으므로 이름에 쉼표가 있으면 나뉘어 읽힌다. */

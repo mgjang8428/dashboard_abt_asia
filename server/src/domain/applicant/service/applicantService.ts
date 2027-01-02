@@ -15,7 +15,7 @@ import {
     type UpdateApplicantCommand,
     type UpdateApplicantMemoCommand,
 } from '../dto/applicantDto.ts'
-import { Applicant, type ApplicantProfile, type ApplicantStage } from '../entity/applicant.ts'
+import { Applicant, type ApplicantChanges, type ApplicantStage } from '../entity/applicant.ts'
 import { StageHistory } from '../entity/stageHistory.ts'
 import type { ApplicantRepository, ApplicantRow } from '../repository/applicantRepository.ts'
 import type { StageHistoryRepository } from '../repository/stageHistoryRepository.ts'
@@ -30,7 +30,7 @@ const STAGE_LABELS: Record<ApplicantStage, string> = {
 }
 
 /** 로그에 적는 항목 이름. 값은 적지 않는다. */
-const PROFILE_LABELS: Record<keyof ApplicantProfile, string> = {
+const PROFILE_LABELS: Record<keyof ApplicantChanges, string> = {
     name: '이름',
     applied_on: '지원일',
     email: '이메일',
@@ -40,6 +40,7 @@ const PROFILE_LABELS: Record<keyof ApplicantProfile, string> = {
     portfolio_link: '포트폴리오_링크',
     desired_salary: '희망_연봉',
     memo: '메모',
+    skills: '스킬',
 }
 
 export interface ApplicantServiceDeps {
@@ -189,7 +190,7 @@ export class ApplicantService {
      * 바뀐 열만 쓰고, 관리자가 보드에서 받는 모양으로 돌려준다.
      * 새 번호를 매기지 않으므로 번호 칸이 잘못된 다른 행이 있어도 막지 않는다.
      */
-    private edit(applicantId: number, updatedAt: string, requesterId: number, changes: Partial<ApplicantProfile>): ApplicantResult {
+    private edit(applicantId: number, updatedAt: string, requesterId: number, changes: ApplicantChanges): ApplicantResult {
         const { applicant, changed } = this.runAsAdmin(requesterId, () => {
             const row = this.getUnchangedRow(applicantId, updatedAt)
             const changed = row.applicant.edit(changes, formatDateTime(this.now()))

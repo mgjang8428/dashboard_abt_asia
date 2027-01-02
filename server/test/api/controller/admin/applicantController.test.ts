@@ -323,17 +323,90 @@ describe('POST /admin/applicants', () => {
         expect(rows()).toEqual({ applicants: [], histories: [] })
     })
 
-    it('정보를 수정해도 태그가 그대로이고, 보낸 skills는 쓰지 않는다', () => {
-        const created = create({ ...FULL_VALUES, skills: ['포토샵', '일본어'] }).data as ApplicantResponse
+    const register = (skills: string[]) => create({ ...FULL_VALUES, skills }).data as ApplicantResponse
 
-        const response = serverApi({
-            method: 'PUT', url: '/admin/applicants', token: adminToken,
-            data: { applicant_id: 1, updated_at: created.updated_at, name: '새이름', skills: [] },
-        })
+    const edit = (updatedAt: string | undefined, values: Record<string, unknown>) => serverApi({
+        method: 'PUT', url: '/admin/applicants', token: adminToken, data: { applicant_id: 1, updated_at: updatedAt, ...values },
+    })
 
-        expect(response.status).toBe(200)
+    /** 수정시각이 바뀌는지 보려고 하루 전으로 돌려 둔다. */
+    function backdate(): string {
+        const updatedAt = '2026-12-21T09:00:00+09:00'
+        container.cradle.applicantSheet.updateRow(2, { 수정시각: updatedAt })
+        return updatedAt
+    }
+
+    it('수정에서 skills를 보내지 않으면 태그가 그대로다', () => {
+        const created = register(['포토샵', '일본어'])
+
+        const response = edit(created.updated_at, { name: '새이름' })
+
         expect(response.data).toHaveProperty('skills', ['포토샵', '일본어'])
         expect(rows().applicants[0]).toMatchObject({ 이름: '새이름', 태그: '포토샵, 일본어' })
+    })
+
+    it.each<[string, string[], string, string[]]>([
+        ['바꾸면', [' Figma ', 'figma', '', '영어'], 'Figma, 영어', ['Figma', '영어']],
+        ['순서만 바꾸면', ['일본어', '포토샵'], '일본어, 포토샵', ['일본어', '포토샵']],
+        ['[]이면', [], '', []],
+    ])('수정에서 스킬을 %s 태그와 수정시각만 바뀌고, 로그에는 항목 이름만 남는다', (_name, skills, cell, saved) => {
+        register(['포토샵', '일본어'])
+        const updatedAt = backdate()
+        const before = rows().applicants[0]
+        const info = vi.spyOn(container.cradle.logger, 'info')
+
+        const response = edit(updatedAt, { skills })
+
+        expect(response.data).toHaveProperty('skills', saved)
+        const after = rows().applicants[0]
+        expect(after).toEqual({ ...before, 태그: cell, 수정시각: after.수정시각 })
+        expect(after.수정시각).not.toBe(updatedAt)
+        expect(info.mock.calls).toEqual([['지원자 수정: 지원자 1번, 스킬']])
+        vi.restoreAllMocks()
+    })
+
+    it('수정에서 정리한 스킬이 지금과 같으면 아무것도 바꾸지 않는다', () => {
+        register(['포토샵', '일본어'])
+        const updatedAt = backdate()
+        const before = rows()
+
+        expect(edit(updatedAt, { skills: [' 포토샵', '', '일본어', '포토샵'] }).status).toBe(200)
+        expect(rows()).toEqual(before)
+    })
+
+    it.each<[string, unknown, string]>([
+        ['null', null, 'skills이(가) 올바르지 않습니다'],
+        ['문자열', '비밀스킬', 'skills이(가) 올바르지 않습니다'],
+        ['문자열이 아닌 값이 있는 배열', [1], 'skills이(가) 올바르지 않습니다'],
+        ['쉼표', ['포토샵, 일본어'], '스킬 이름에는 쉼표와 줄바꿈을 넣을 수 없습니다'],
+        ['줄바꿈', ['비밀스킬\n일본어'], '스킬 이름에는 쉼표와 줄바꿈을 넣을 수 없습니다'],
+        ['51자', ['비'.repeat(51)], '스킬은(는) 50자까지 적을 수 있습니다'],
+        ['31개', numberedSkills(31), '스킬은 30개까지 적을 수 있습니다'],
+        ['= 시작', ['=비밀스킬'], "'='로 시작하는 값은 적을 수 없습니다"],
+    ])('수정에서 skills가 %s이면 400이고 시트가 그대로다', (_name, skills, message) => {
+        const created = register(['포토샵', '일본어'])
+        const before = rows()
+
+        expect(edit(created.updated_at, { skills })).toEqual({ status: 400, data: { code: 'INVALID', message } })
+        expect(rows()).toEqual(before)
+    })
+
+    it('시트에 규칙에 어긋난 스킬이 있어도, 스킬을 바꾸지 않으면 다른 값을 고칠 수 있다', () => {
+        const created = register([])
+        const long = '가'.repeat(51)
+        container.cradle.applicantSheet.updateRow(2, { 태그: long })
+
+        expect(edit(created.updated_at, { name: '새이름', skills: [long] }).status).toBe(200)
+        expect(rows().applicants[0]).toMatchObject({ 이름: '새이름', 태그: long })
+    })
+
+    it('연락처가 빈 지원자는 스킬만 고쳐도 400이다', () => {
+        const created = register([])
+        container.cradle.applicantSheet.updateRow(2, { 전화번호: '' })
+        const before = rows()
+
+        expect(edit(created.updated_at, { skills: ['포토샵'] }).status).toBe(400)
+        expect(rows()).toEqual(before)
     })
 
     it('등록한 스킬은 재추천으로 추가한 카드에도 복사되고, 로그에는 스킬 값이 없다', () => {

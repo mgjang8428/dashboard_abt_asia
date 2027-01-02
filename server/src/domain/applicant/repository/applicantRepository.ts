@@ -2,7 +2,7 @@ import type { Logger } from '../../../common/logger/logger.ts'
 import type { InvalidRow, RowReader } from '../../../common/sheet/rowReader.ts'
 import type { SheetClient } from '../../../common/sheet/sheetClient.ts'
 import type { SheetRecord } from '../../../common/sheet/sheetFormat.ts'
-import type { Applicant, ApplicantProfile } from '../entity/applicant.ts'
+import type { Applicant, ApplicantChanges } from '../entity/applicant.ts'
 import { APPLICANT_COLUMNS, type ApplicantMapper } from './mapper/applicantMapper.ts'
 
 /** 지원자와 그 지원자가 적힌 시트의 행 번호. */
@@ -66,7 +66,7 @@ export class ApplicantRepository {
     }
 
     /** 고친 값과 수정시각의 칸만 적는다. 메모를 고쳤으면 메모_수정시각도 적는다. updateStage처럼 행 번호로 쓴다. */
-    updateProfile(row: ApplicantRow, changed: readonly (keyof ApplicantProfile)[]): void {
+    updateProfile(row: ApplicantRow, changed: readonly (keyof ApplicantChanges)[]): void {
         const memoFields = changed.includes('memo') ? ['memo_updated_at' as const] : []
         this.updateColumns(row, [...changed, ...memoFields, 'updated_at'])
     }

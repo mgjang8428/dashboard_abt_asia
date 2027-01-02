@@ -73,6 +73,7 @@ const UPDATE_FIELDS = [
 export interface UpdateApplicantRequest extends Partial<Record<typeof UPDATE_FIELDS[number], string>> {
     applicant_id: number
     updated_at: string
+    skills?: string[]
 }
 
 export interface UpdateApplicantMemoRequest {
@@ -134,7 +135,7 @@ export function parseMoveApplicantRequest({ data }: ApiRequest): MoveApplicantRe
     }
 }
 
-/** 보내지 않은 항목은 결과에도 없다. 보낸 항목은 문자열이어야 한다. */
+/** 보내지 않은 항목은 결과에도 없다. 보낸 항목은 문자열, 스킬은 문자열의 배열이어야 한다. */
 export function parseUpdateApplicantRequest({ data }: ApiRequest): UpdateApplicantRequest {
     const body = (data ?? {}) as Record<string, unknown>
     const sent = UPDATE_FIELDS.filter((field) => body[field] !== undefined)
@@ -142,6 +143,7 @@ export function parseUpdateApplicantRequest({ data }: ApiRequest): UpdateApplica
         applicant_id: requireId(body.applicant_id, 'applicant_id'),
         updated_at: requireText(body.updated_at, 'updated_at'),
         ...Object.fromEntries(sent.map((field) => [field, requireText(body[field], field)])),
+        ...(body.skills !== undefined && { skills: requireTexts(body.skills, 'skills') }),
     }
 }
 
