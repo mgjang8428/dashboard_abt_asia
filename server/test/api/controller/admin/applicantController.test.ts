@@ -400,6 +400,18 @@ describe('POST /admin/applicants', () => {
         expect(rows().applicants[0]).toMatchObject({ 이름: '새이름', 태그: long })
     })
 
+    it('시트에 규칙에 어긋난 스킬이 있어도, skills를 보내지 않으면 다른 값을 고칠 수 있고 로그에 스킬 값이 없다', () => {
+        const created = register([])
+        const long = '비밀스킬'.repeat(13)
+        container.cradle.applicantSheet.updateRow(2, { 태그: long })
+        const spies = (['debug', 'info', 'warn', 'error'] as const).map((level) => vi.spyOn(container.cradle.logger, level))
+
+        expect(edit(created.updated_at, { name: '새이름' }).status).toBe(200)
+        expect(rows().applicants[0]).toMatchObject({ 이름: '새이름', 태그: long })
+        expect(JSON.stringify(spies.map((spy) => spy.mock.calls))).not.toContain('비밀스킬')
+        vi.restoreAllMocks()
+    })
+
     it('연락처가 빈 지원자는 스킬만 고쳐도 400이다', () => {
         const created = register([])
         container.cradle.applicantSheet.updateRow(2, { 전화번호: '' })

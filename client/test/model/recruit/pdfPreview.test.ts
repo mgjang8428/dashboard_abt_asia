@@ -6,6 +6,15 @@ import {
   type PdfOpener,
 } from '../../../src/model/recruit/pdfPreview.ts'
 
+const pdfjs = vi.hoisted(() => ({ destroy: vi.fn(async () => {}), workerDestroy: vi.fn() }))
+vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
+  PDFWorker: class {
+    destroy = pdfjs.workerDestroy
+  },
+  getDocument: () => ({ promise: Promise.resolve({ numPages: 0 }), destroy: pdfjs.destroy }),
+}))
+vi.mock('pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw', () => ({ default: '' }))
+
 const file = new Blob(['%PDF-1.4'])
 
 function fake(pageCount: number) {
@@ -68,5 +77,28 @@ describe('toCanvasScale', () => {
     const scale = toCanvasScale(page, 3000, 2)
 
     expect(page.width * scale * page.height * scale).toBeCloseTo(4_000_000)
+  })
+})
+
+describe('openPdfPreview의 pdf.js', () => {
+  it('연 뒤에 그만두면 PDF와 worker를 닫는다', async () => {
+    const terminate = vi.fn()
+    vi.stubGlobal('Worker', class {
+      terminate = terminate
+      onerror = null
+      set onmessage(ready: (() => void) | null) {
+        if (ready) queueMicrotask(ready)
+      }
+    })
+    const controller = new AbortController()
+    await openPdfPreview(file, controller.signal)
+    expect(pdfjs.destroy).not.toHaveBeenCalled()
+
+    controller.abort()
+
+    await vi.waitFor(() => expect(terminate).toHaveBeenCalled())
+    expect(pdfjs.destroy).toHaveBeenCalledTimes(1)
+    expect(pdfjs.workerDestroy).toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })
