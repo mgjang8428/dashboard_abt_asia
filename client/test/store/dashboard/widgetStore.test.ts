@@ -90,21 +90,35 @@ describe('widgetStore 추가, 수정, 삭제', () => {
     vi.mocked(createWidget).mockResolvedValue(added)
     const store = await opened()
 
-    await store.getState().add('새 칸')
+    await store.getState().add('새 칸', 'hires')
 
-    expect(createWidget).toHaveBeenCalledExactlyOnceWith('새 칸')
+    expect(createWidget).toHaveBeenCalledExactlyOnceWith('새 칸', 'hires')
     expect(store.getState().widgets).toEqual([...widgets, second, added])
   })
 
   it('수정에 성공하면 그 칸만 같은 자리에서 바뀐다', async () => {
-    const renamed: Widget = { ...widgets[0], title: '인원', updated_at: second.updated_at }
-    vi.mocked(updateWidget).mockResolvedValue(renamed)
+    const updated: Widget = {
+      ...widgets[0],
+      title: '인원',
+      updated_at: second.updated_at,
+      metric_id: 'hires',
+      metric: {
+        name: '입사',
+        unit: '명',
+        display: 'BY_CATEGORY',
+        base_month: '2026-11',
+        is_sample: true,
+        total: 5,
+        rows: [{ category: '에이비티아시아', value: 3 }],
+      },
+    }
+    vi.mocked(updateWidget).mockResolvedValue(updated)
     const store = await opened()
 
-    await store.getState().rename(widgets[0], '인원')
+    await store.getState().update(widgets[0], '인원', 'hires')
 
-    expect(updateWidget).toHaveBeenCalledExactlyOnceWith(widgets[0], '인원')
-    expect(store.getState().widgets).toEqual([renamed, second])
+    expect(updateWidget).toHaveBeenCalledExactlyOnceWith(widgets[0], '인원', 'hires')
+    expect(store.getState().widgets).toEqual([updated, second])
   })
 
   it('추가나 수정에 실패하면 목록을 그대로 두고 에러를 던진다', async () => {
@@ -113,8 +127,8 @@ describe('widgetStore 추가, 수정, 삭제', () => {
     vi.mocked(updateWidget).mockRejectedValue(error)
     const store = await opened()
 
-    await expect(store.getState().add('새 칸')).rejects.toBe(error)
-    await expect(store.getState().rename(second, '인원')).rejects.toBe(error)
+    await expect(store.getState().add('새 칸', null)).rejects.toBe(error)
+    await expect(store.getState().update(second, '인원', null)).rejects.toBe(error)
 
     expect(store.getState().widgets).toEqual([...widgets, second])
   })

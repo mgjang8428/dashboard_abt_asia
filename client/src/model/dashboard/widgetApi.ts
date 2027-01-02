@@ -31,13 +31,19 @@ export async function getWidgets(): Promise<Widget[]> {
   return (await api.get<{ widgets: Widget[] }>('/dashboard/widgets')).data.widgets
 }
 
-export async function createWidget(title: string): Promise<Widget> {
-  return (await api.post<Widget>('/admin/dashboard/widgets', { title })).data
+/** 지표를 고르지 않으면 metricId는 null이다. */
+export async function createWidget(title: string, metricId: string | null): Promise<Widget> {
+  return (await api.post<Widget>('/admin/dashboard/widgets', { title, metric_id: metricId })).data
 }
 
 /** 화면이 받은 updated_at을 함께 보낸다. 그 사이에 다른 사람이 바꿨으면 거부된다. */
-export async function updateWidget({ widget_id, updated_at }: Widget, title: string): Promise<Widget> {
-  return (await api.put<Widget>('/admin/dashboard/widgets', { widget_id, updated_at, title })).data
+export async function updateWidget(
+  { widget_id, updated_at }: Widget,
+  title: string,
+  metricId: string | null,
+): Promise<Widget> {
+  const data = { widget_id, updated_at, title, metric_id: metricId }
+  return (await api.put<Widget>('/admin/dashboard/widgets', data)).data
 }
 
 export async function deleteWidget({ widget_id, updated_at }: Widget): Promise<void> {

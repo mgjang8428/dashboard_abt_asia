@@ -20,9 +20,9 @@ export interface WidgetState {
   openForm: (target: Widget | 'new') => void
   closeForm: () => void
   /** 칸을 추가해 맨 뒤에 둔다. 실패하면 에러를 그대로 던진다. */
-  add: (title: string) => Promise<void>
-  /** 제목을 바꾼다. 실패하면 에러를 그대로 던진다. */
-  rename: (widget: Widget, title: string) => Promise<void>
+  add: (title: string, metricId: string | null) => Promise<void>
+  /** 제목과 지표를 바꾼다. 실패하면 에러를 그대로 던진다. */
+  update: (widget: Widget, title: string, metricId: string | null) => Promise<void>
   askDelete: (widget: Widget) => void
   cancelDelete: () => void
   /** 확인받은 칸을 삭제한다. */
@@ -65,14 +65,14 @@ export function createWidgetStore() {
 
     closeForm: () => set({ formTarget: null }),
 
-    async add(title) {
-      const added = await createWidget(title)
+    async add(title, metricId) {
+      const added = await createWidget(title, metricId)
       set({ widgets: [...get().widgets, added] })
     },
 
-    async rename(widget, title) {
-      const renamed = await updateWidget(widget, title)
-      set({ widgets: get().widgets.map((item) => (item.widget_id === renamed.widget_id ? renamed : item)) })
+    async update(widget, title, metricId) {
+      const updated = await updateWidget(widget, title, metricId)
+      set({ widgets: get().widgets.map((item) => (item.widget_id === updated.widget_id ? updated : item)) })
     },
 
     askDelete(widget) {

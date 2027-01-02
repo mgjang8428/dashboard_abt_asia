@@ -14,7 +14,7 @@ export function useDashboard() {
   const deleting = useStore(store, (s) => s.deleting)
   const deleteError = useStore(store, (s) => s.deleteError)
   const isAdmin = useAuthStore((s) => s.me?.is_admin ?? false)
-  const { openForm, closeForm, add, rename, askDelete, cancelDelete, confirmDelete } = store.getState()
+  const { openForm, closeForm, add, update, askDelete, cancelDelete, confirmDelete } = store.getState()
 
   useEffect(() => {
     void store.getState().load()
@@ -32,8 +32,9 @@ export function useDashboard() {
     retry: () => void store.getState().load(),
     openForm,
     closeForm,
-    /** 열려 있는 창의 대상에 따라 추가하거나 제목을 바꾼다. */
-    save: (title: string) => (formTarget === 'new' || !formTarget ? add(title) : rename(formTarget, title)),
+    /** 열려 있는 창의 대상에 따라 추가하거나 수정한다. */
+    save: (title: string, metricId: string | null) =>
+      formTarget === 'new' || !formTarget ? add(title, metricId) : update(formTarget, title, metricId),
     askDelete,
     cancelDelete,
     confirmDelete: () => void confirmDelete(),

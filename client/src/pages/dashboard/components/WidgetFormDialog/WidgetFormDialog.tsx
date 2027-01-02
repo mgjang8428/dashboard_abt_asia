@@ -5,14 +5,28 @@ import { MAX_TITLE_LENGTH, useWidgetForm } from './hooks/useWidgetForm.ts'
 interface Props {
   /** 수정할 칸. 추가면 null. */
   widget: Widget | null
-  onSave: (title: string) => Promise<void>
+  onSave: (title: string, metricId: string | null) => Promise<void>
   onClose: () => void
 }
 
 /** 칸 추가·수정 창. 그리면 바로 열린다. */
 function WidgetFormDialog({ widget, onSave, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
-  const { title, saving, error, canSave, isSaving, change, submit } = useWidgetForm(widget?.title ?? '', onSave)
+  const {
+    title,
+    metricId,
+    metrics,
+    metricsError,
+    removedMetricId,
+    saving,
+    error,
+    canSave,
+    isSaving,
+    change,
+    changeMetric,
+    retryMetrics,
+    submit,
+  } = useWidgetForm(widget?.title ?? '', widget?.metric_id ?? null, onSave)
   const heading = widget ? '칸 수정' : '칸 추가'
 
   useEffect(() => {
@@ -47,6 +61,34 @@ function WidgetFormDialog({ widget, onSave, onClose }: Props) {
             onChange={(event) => change(event.target.value)}
           />
         </label>
+
+        {metrics && (
+          <label className="flex flex-col gap-1">
+            지표
+            <select value={metricId ?? ''} disabled={saving} onChange={(event) => changeMetric(event.target.value)}>
+              <option value="">고르지 않음</option>
+              {metrics.map((metric) => (
+                <option key={metric.metric_id} value={metric.metric_id}>
+                  {metric.name}
+                </option>
+              ))}
+              {removedMetricId && <option value={removedMetricId}>더 이상 제공하지 않는 지표</option>}
+            </select>
+          </label>
+        )}
+
+        {!metrics && !metricsError && <p className="text-sm text-gray-500">지표를 불러오는 중</p>}
+
+        {metricsError && (
+          <div className="flex flex-col items-start gap-3">
+            <p role="alert" className="text-sm text-red-700">
+              {metricsError}
+            </p>
+            <button type="button" onClick={retryMetrics}>
+              다시 시도
+            </button>
+          </div>
+        )}
 
         {error && (
           <p role="alert" className="text-sm text-red-700">
