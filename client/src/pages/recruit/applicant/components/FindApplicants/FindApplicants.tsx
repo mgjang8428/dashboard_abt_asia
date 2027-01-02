@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef } from 'react'
+import { useMediaQuery } from '../../hooks/useMediaQuery.ts'
 import FindContent from './components/FindContent.tsx'
 import { useFindApplicants } from './hooks/useFindApplicants.ts'
-import { useWideScreen } from './hooks/useWideScreen.ts'
+
+/** 보드 옆에 패널을 둘 만큼 넓은 화면. Tailwind의 xl과 같다. */
+const WIDE = '(min-width: 1280px)'
 
 interface FrameProps {
   finder: ReturnType<typeof useFindApplicants>
@@ -41,7 +44,7 @@ function FindDialog({ finder, onClose }: FrameProps) {
 function FindApplicants({ postingId, onClose }: { postingId: string; onClose: () => void }) {
   // 화면 너비가 바뀌어도 고른 스킬이 남게 상태를 틀의 바깥에 둔다
   const finder = useFindApplicants(postingId)
-  const Frame = useWideScreen() ? FindPanel : FindDialog
+  const Frame = useMediaQuery(WIDE) ? FindPanel : FindDialog
 
   return <Frame finder={finder} onClose={onClose} />
 }

@@ -35,7 +35,7 @@ describe('applicantForm', () => {
 
   it('앞뒤 공백을 지우고, 적지 않은 선택 항목은 빈 문자열로 보낸다', () => {
     const form = { ...empty, name: ' 지원자A ', email: ' a@example.com ', phone: ' 010-0000-0000 ', memo: '  ' }
-    expect(toNewApplicant(form, 'P-1')).toStrictEqual({
+    expect(toNewApplicant(form, 'P-1', [])).toStrictEqual({
       posting_id: 'P-1',
       name: '지원자A',
       applied_on: '2026-12-25',
@@ -52,15 +52,15 @@ describe('applicantForm', () => {
   })
 
   it('이름과 지원일이 없으면 안내를 돌려준다', () => {
-    expect(toNewApplicant({ ...empty, name: ' ' }, 'P-1')).toBe('이름을 입력해 주세요')
-    expect(toNewApplicant({ ...empty, name: '지원자A', applied_on: '' }, 'P-1')).toBe('지원일을 입력해 주세요')
+    expect(toNewApplicant({ ...empty, name: ' ' }, 'P-1', [])).toBe('이름을 입력해 주세요')
+    expect(toNewApplicant({ ...empty, name: '지원자A', applied_on: '' }, 'P-1', [])).toBe('지원일을 입력해 주세요')
   })
 
   it('등록할 때 이메일과 전화번호가 비면 안내를 돌려준다', () => {
     const form = { ...empty, name: '지원자A', email: 'a@example.com', phone: '010-0000-0000' }
 
-    expect(toNewApplicant({ ...form, email: ' ' }, 'P-1')).toBe('이메일을 입력해 주세요')
-    expect(toNewApplicant({ ...form, phone: '' }, 'P-1')).toBe('전화번호를 입력해 주세요')
+    expect(toNewApplicant({ ...form, email: ' ' }, 'P-1', [])).toBe('이메일을 입력해 주세요')
+    expect(toNewApplicant({ ...form, phone: '' }, 'P-1', [])).toBe('전화번호를 입력해 주세요')
   })
 
   it('연락처가 빈 지원자는 고친 것이 있을 때만 두 칸을 확인한다', () => {

@@ -1,4 +1,4 @@
-import type { PDFWorker } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { PDFDocumentProxy, PDFPageProxy, PDFWorker } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 /** 앞에서부터 보여주는 쪽수. */
 export const MAX_PREVIEW_PAGES = 30
@@ -30,6 +30,7 @@ export interface PdfSource {
   close: () => Promise<void>
 }
 
+/** PDF를 연다. signal을 그만두면 여는 중이든 연 뒤든 스스로 닫아야 한다. */
 export type PdfOpener = (data: Uint8Array, signal: AbortSignal) => Promise<PdfSource>
 
 export interface PdfPreview {
@@ -38,7 +39,6 @@ export interface PdfPreview {
   /** 쪽수가 많아 앞부분만 보여주는지. */
   truncated: boolean
   draw: PdfSource['draw']
-  close: PdfSource['close']
 }
 
 /** 라이브러리의 에러에는 파일 내용이 섞일 수 있어 종류만 남긴다. */
@@ -53,7 +53,10 @@ export function toCanvasScale(page: PageSize, width: number, pixelRatio: number)
   return pixels > MAX_CANVAS_PIXELS ? scale * Math.sqrt(MAX_CANVAS_PIXELS / pixels) : scale
 }
 
-/** 미리보기를 연다. signal로 그만두면 라이브러리도 닫는다. */
+/**
+ * 미리보기를 연다. 다 쓰면 signal을 그만둔다. 여는 중이면 열기를 멈추고,
+ * 연 뒤면 opener가 닫으므로 부른 쪽은 따로 닫지 않는다.
+ */
 export async function openPdfPreview(
   file: Blob,
   signal: AbortSignal,
@@ -69,7 +72,7 @@ export async function openPdfPreview(
       pages.push(await source.pageSize(number))
     }
     signal.throwIfAborted()
-    return { pages, truncated: source.pageCount > MAX_PREVIEW_PAGES, draw: source.draw, close: source.close }
+    return { pages, truncated: source.pageCount > MAX_PREVIEW_PAGES, draw: source.draw }
   } catch (error) {
     await source.close()
     throw error
@@ -119,13 +122,10 @@ function startWorker(url: string): Promise<Worker | null> {
   })
 }
 
-/** pdf.js로 연다. 라이브러리는 처음 부를 때 불러온다. */
-const openWithPdfjs: PdfOpener = async (data, signal) => {
-  const [pdfjs, { default: workerSource }] = await Promise.all([
-    import('pdfjs-dist/legacy/build/pdf.mjs'),
-    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw'),
-  ])
+type Pdfjs = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
 
+/** pdf.js가 쓸 worker를 만든다. pdfWorker가 없으면 main thread에서 그린다. stop으로 끈다. */
+async function createPdfWorker(pdfjs: Pdfjs, workerSource: string) {
   // 단일 HTML이라 worker 파일이 따로 없으므로 소스로 주소를 만든다
   const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
   let worker: Worker | null = null
@@ -142,9 +142,54 @@ const openWithPdfjs: PdfOpener = async (data, signal) => {
   } finally {
     URL.revokeObjectURL(url)
   }
-  if (signal.aborted) {
+  const stop = () => {
     pdfWorker?.destroy()
     worker?.terminate()
+  }
+  return { pdfWorker, stop }
+}
+
+/** 쪽 하나를 그린다. 취소하면 그 쪽에서 풀어 둔 그림도 비운다. */
+function drawPage(
+  pdf: PDFDocumentProxy,
+  number: number,
+  canvas: HTMLCanvasElement,
+  width: number,
+  pixelRatio: number,
+): PageDraw {
+  let cancelled = false
+  let page: PDFPageProxy | null = null
+  let cancelRender: (() => void) | null = null
+  const done = (async () => {
+    page = await pdf.getPage(number)
+    if (cancelled) return
+    const scale = toCanvasScale(page.getViewport({ scale: 1 }), width, pixelRatio)
+    const viewport = page.getViewport({ scale })
+    canvas.width = Math.floor(viewport.width)
+    canvas.height = Math.floor(viewport.height)
+    const render = page.render({ canvas, viewport })
+    cancelRender = () => render.cancel()
+    await render.promise
+  })().catch((error: unknown) => {
+    if (!cancelled) throw error
+  })
+  const cancel = () => {
+    cancelled = true
+    cancelRender?.()
+    page?.cleanup()
+  }
+  return { done, cancel }
+}
+
+/** pdf.js로 연다. 라이브러리는 처음 부를 때 불러온다. */
+const openWithPdfjs: PdfOpener = async (data, signal) => {
+  const [pdfjs, { default: workerSource }] = await Promise.all([
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw'),
+  ])
+  const { pdfWorker, stop } = await createPdfWorker(pdfjs, workerSource)
+  if (signal.aborted) {
+    stop()
     signal.throwIfAborted()
   }
 
@@ -164,46 +209,20 @@ const openWithPdfjs: PdfOpener = async (data, signal) => {
   })
 
   let closed: Promise<void> | null = null
-  const close = () =>
-    (closed ??= task.destroy().then(() => {
-      pdfWorker?.destroy()
-      worker?.terminate()
-    }))
+  // 닫다가 실패해도 worker는 끈다
+  const close = () => (closed ??= task.destroy().finally(stop).catch(() => {}))
   // 여는 중에 그만두면 여기서 닫아야 기다리던 것이 끝난다
   signal.addEventListener('abort', () => void close(), { once: true })
 
   try {
-    const document = await task.promise
+    const pdf = await task.promise
     return {
-      pageCount: document.numPages,
+      pageCount: pdf.numPages,
       pageSize: async (number) => {
-        const { width, height } = (await document.getPage(number)).getViewport({ scale: 1 })
+        const { width, height } = (await pdf.getPage(number)).getViewport({ scale: 1 })
         return { width, height }
       },
-      draw: (number, canvas, width, pixelRatio) => {
-        let cancelled = false
-        let cancelRender: (() => void) | null = null
-        const done = (async () => {
-          const page = await document.getPage(number)
-          if (cancelled) return
-          const scale = toCanvasScale(page.getViewport({ scale: 1 }), width, pixelRatio)
-          const viewport = page.getViewport({ scale })
-          canvas.width = Math.floor(viewport.width)
-          canvas.height = Math.floor(viewport.height)
-          const render = page.render({ canvas, viewport })
-          cancelRender = () => render.cancel()
-          await render.promise
-        })().catch((error: unknown) => {
-          if (!cancelled) throw error
-        })
-        return {
-          done,
-          cancel: () => {
-            cancelled = true
-            cancelRender?.()
-          },
-        }
-      },
+      draw: (number, canvas, width, pixelRatio) => drawPage(pdf, number, canvas, width, pixelRatio),
       close,
     }
   } catch (error) {

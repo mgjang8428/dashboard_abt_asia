@@ -1,16 +1,16 @@
 import type { FormEvent } from 'react'
-import type { ApplicantForm } from '../../../../../../model/recruit/applicantForm.ts'
-import type { AutofillField, AutofillMark } from '../../../../../../model/recruit/resumeAutofill.ts'
 import type { RegisterFormModel } from '../../../hooks/useApplicantForm.ts'
+import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
 import ApplicantDialog from '../../ApplicantDialog.tsx'
-import MarkNote from '../../MarkNote.tsx'
-import { markId } from '../../markId.ts'
 import { useResumeFocus } from '../hooks/useResumeFocus.ts'
-import { useWideDialog } from '../hooks/useWideDialog.ts'
 import PdfPreview from './PdfPreview.tsx'
+import RegisterFields from './RegisterFields.tsx'
 import ResumeDropBox from './ResumeDropBox.tsx'
-import ResumeFileBar, { ResumeFileHeader, ResumeFileStatus } from './ResumeFileBar.tsx'
-import SkillInput from './SkillInput.tsx'
+import ResumeFileHeader from './ResumeFileHeader.tsx'
+import ResumeFileStatus from './ResumeFileStatus.tsx'
+
+/** 이력서를 옆에 둘 수 있는 화면. Tailwind의 lg와 같다. */
+const TWO_COLUMNS = '(min-width: 1024px)'
 
 interface Props {
   postingTitle: string
@@ -18,14 +18,10 @@ interface Props {
   onClose: () => void
 }
 
-const labelStyle = 'flex min-w-0 flex-col gap-1'
-const rowStyle = 'grid gap-4 sm:grid-cols-2'
-const markedStyle = 'border-blue-300 bg-blue-50'
-
 /** 지원자 등록 창의 모양. 그리면 바로 열린다. */
 function RegisterFormFrame({ postingTitle, model, onClose }: Props) {
-  const { today, maxLengths, form, saving, error, ai, file, readBy, reading, change, submit, requestClose } = model
-  const wideScreen = useWideDialog()
+  const { saving, error, ai, file, reading, submit, requestClose } = model
+  const wideScreen = useMediaQuery(TWO_COLUMNS)
   // 고른 파일이 PDF로 확인된 뒤에만 넓힌다. 좁은 화면에서는 그리지 않는다
   const preview = wideScreen ? model.previewFile : null
   const wide = preview !== null && file !== null
@@ -45,31 +41,11 @@ function RegisterFormFrame({ postingTitle, model, onClose }: Props) {
       {error}
     </p>
   )
-  /** 전화번호와 스킬은 지금 AI가 읽지 않지만, 읽게 되면 같은 방식으로 파랗게 보인다. */
-  const marks: Partial<Record<AutofillField | 'phone' | 'skills', AutofillMark>> = model.marks
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     submit()
   }
-
-  /** 입력 칸의 공통 속성. */
-  const field = (name: keyof ApplicantForm) => ({
-    value: form[name],
-    onChange: (event: { target: { value: string } }) => change(name, event.target.value),
-    disabled: saving,
-  })
-
-  /** PDF에서 채우는 칸의 속성. 채운 칸은 파랗다. */
-  const autofillField = (name: AutofillField, ...hints: string[]) => ({
-    ...field(name),
-    className: marks[name] ? markedStyle : undefined,
-    'aria-describedby': [...hints, marks[name] && markId(name)].filter(Boolean).join(' ') || undefined,
-  })
-
-  const markNote = (name: AutofillField) => (
-    <MarkNote name={name} mark={marks[name]} value={form[name]} readBy={readBy} quiet />
-  )
 
   return (
     <ApplicantDialog
@@ -95,12 +71,12 @@ function RegisterFormFrame({ postingTitle, model, onClose }: Props) {
           )}
           <div className={`flex flex-col gap-4 px-6 py-5 ${wide ? 'min-h-0 overflow-y-auto' : ''}`}>
             {/* PDF가 아니거나 너무 큰 파일은 고르기 전의 모양에서 알린다 */}
-            {wide && resume ? (
-              <div className="flex flex-col gap-2 text-sm">
+            {resume && !file.rejected ? (
+              // 넓은 창의 파일 이름과 버튼은 왼쪽 칸에 있다
+              <section aria-label={wide ? undefined : '이력서'} className="flex flex-col gap-2 text-sm">
+                {!wide && <ResumeFileHeader {...resume} />}
                 <ResumeFileStatus {...resume} />
-              </div>
-            ) : resume && !file.rejected ? (
-              <ResumeFileBar {...resume} />
+              </section>
             ) : (
               <ResumeDropBox
                 ai={ai}
@@ -112,88 +88,7 @@ function RegisterFormFrame({ postingTitle, model, onClose }: Props) {
               />
             )}
 
-            <div className={rowStyle}>
-              <div className={labelStyle}>
-                <label className={labelStyle}>
-                  이름 *
-                  <input required maxLength={maxLengths.name} {...autofillField('name')} />
-                </label>
-                {markNote('name')}
-              </div>
-              <label className={labelStyle}>
-                전화번호 *
-                <input
-                  type="tel"
-                  aria-required
-                  placeholder="010-0000-0000"
-                  maxLength={maxLengths.phone}
-                  {...field('phone')}
-                  className={marks.phone ? markedStyle : undefined}
-                />
-              </label>
-            </div>
-
-            <div className={labelStyle}>
-              <label className={labelStyle}>
-                이메일 *{/* required를 쓰면 브라우저의 안내가 먼저 나온다 */}
-                <input type="email" aria-required maxLength={maxLengths.email} {...autofillField('email')} />
-              </label>
-              {markNote('email')}
-            </div>
-
-            <SkillInput
-              skills={model.skills}
-              draft={model.skillDraft}
-              disabled={saving}
-              marked={!!marks.skills}
-              onType={model.typeSkill}
-              onCommit={model.commitSkill}
-              onRemove={model.removeSkill}
-            />
-
-            <div className={labelStyle}>
-              <label className={labelStyle}>
-                경력 요약
-                <textarea
-                  rows={3}
-                  maxLength={maxLengths.career_summary}
-                  {...autofillField('career_summary', 'applicant-career-hint')}
-                />
-              </label>
-              {markNote('career_summary')}
-              <small id="applicant-career-hint">면접관에게도 보입니다. 연봉은 적지 마세요</small>
-            </div>
-
-            <div className={rowStyle}>
-              <label className={`${labelStyle} self-start`}>
-                지원일 *
-                <input type="date" required max={today} {...field('applied_on')} />
-              </label>
-              <div className={labelStyle}>
-                <label className={labelStyle}>
-                  희망 연봉 (만원)
-                  <input maxLength={maxLengths.desired_salary} {...autofillField('desired_salary', 'applicant-salary-hint')} />
-                </label>
-                <small id="applicant-salary-hint">숫자만 적으면 만원 단위입니다</small>
-                {markNote('desired_salary')}
-              </div>
-            </div>
-
-            <div className={rowStyle}>
-              <label className={labelStyle}>
-                이력서 링크
-                <input placeholder="https://" maxLength={maxLengths.resume_link} {...field('resume_link')} />
-              </label>
-              <label className={labelStyle}>
-                포트폴리오 링크
-                <input placeholder="https://" maxLength={maxLengths.portfolio_link} {...field('portfolio_link')} />
-              </label>
-            </div>
-
-            <label className={labelStyle}>
-              한 줄 메모
-              <input maxLength={maxLengths.memo} {...field('memo')} />
-            </label>
+            <RegisterFields model={model} />
 
             {!wide && errorMessage}
           </div>

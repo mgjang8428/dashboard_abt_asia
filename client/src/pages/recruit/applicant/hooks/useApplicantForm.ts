@@ -9,7 +9,6 @@ import {
   createApplicantEditStore,
   createApplicantFormStore,
   selectReading,
-  type ApplicantFormState,
 } from '../../../../store/recruit/applicantFormStore.ts'
 import { useRecruitStore } from '../../../../store/recruit/recruitStore.ts'
 
@@ -96,8 +95,6 @@ function useFormStore(store: ReturnType<typeof createApplicantFormStore>) {
     readBy: result?.provider ?? null,
     marks,
     reading,
-    /** 다 읽기 전에는 알리지 않는다. */
-    resumeNotice: reading ? null : toResumeNotice(result),
     retryAi: () => void store.getState().loadAi(),
     pickFile: (picked: File) => void store.getState().pickFile(picked),
     removeFile: () => store.getState().removeFile(),
@@ -117,15 +114,13 @@ export type ApplicantFormModel = ReturnType<typeof useFormStore> & {
   today: string
 }
 
-export type RegisterFormModel = ApplicantFormModel &
-  Pick<ApplicantFormState, 'skills' | 'skillDraft' | 'dropError' | 'previewFile' | 'typeSkill' | 'commitSkill' | 'removeSkill'> & {
-    /** 못 찾은 칸을 알리는 글. */
-    resumeNotes: string[]
-    dropFiles: (files: File[]) => void
-  }
+export type RegisterFormModel = ReturnType<typeof useApplicantForm>
+
+/** unreadable은 창의 model과 따로 넘긴다. */
+export type ApplicantEditModel = Omit<ReturnType<typeof useApplicantEdit>, 'unreadable'>
 
 /** 지원자 등록 창의 상태와 동작. */
-export function useApplicantForm({ postingId, names, onSave }: Options): RegisterFormModel {
+export function useApplicantForm({ postingId, names, onSave }: Options) {
   const [today] = useState(() => koreanDate(new Date()))
   const [store] = useState(() => createApplicantFormStore({ postingId, names, today, save: onSave }))
 
@@ -143,11 +138,12 @@ export function useApplicantForm({ postingId, names, onSave }: Options): Registe
     skillDraft,
     dropError,
     previewFile,
+    /** 못 찾은 칸을 알리는 글. 다 읽기 전에는 알리지 않는다. */
     resumeNotes: model.reading ? [] : toResumeNotes(result),
-    dropFiles: (files) => void store.getState().dropFiles(files),
-    typeSkill: (text) => store.getState().typeSkill(text),
+    dropFiles: (files: File[]) => void store.getState().dropFiles(files),
+    typeSkill: (text: string) => store.getState().typeSkill(text),
     commitSkill: () => store.getState().commitSkill(),
-    removeSkill: (skill) => store.getState().removeSkill(skill),
+    removeSkill: (skill: string) => store.getState().removeSkill(skill),
   }
 }
 
@@ -170,5 +166,14 @@ export function useApplicantEdit(
     return () => useRecruitStore.getState().setEditOpen(false)
   }, [])
 
-  return { today, unreadable, ...useFormStore(store) }
+  const model = useFormStore(store)
+  const result = useStore(store, (s) => s.result)
+
+  return {
+    today,
+    unreadable,
+    ...model,
+    /** 다 읽은 뒤의 안내. 다 읽기 전에는 알리지 않는다. */
+    resumeNotice: model.reading ? null : toResumeNotice(result),
+  }
 }

@@ -10,8 +10,8 @@ const screen = vi.hoisted(() => ({ wide: false }))
 vi.mock('../../../../../../src/store/recruit/recruitStore.ts', () => ({
   useRecruitStore: (selector: (state: object) => unknown) => selector(recruit.state),
 }))
-vi.mock('../../../../../../src/pages/recruit/applicant/components/FindApplicants/hooks/useWideScreen.ts', () => ({
-  useWideScreen: () => screen.wide,
+vi.mock('../../../../../../src/pages/recruit/applicant/hooks/useMediaQuery.ts', () => ({
+  useMediaQuery: () => screen.wide,
 }))
 
 const posting = (posting_id: string) => ({

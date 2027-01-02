@@ -129,10 +129,16 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
     // 다시 불러오는 동안 온 이전 응답을 버리려고 번호를 매긴다
     let aiLoads = 0
 
-    /** 고른 파일을 빼고, 그 파일에서 채운 칸을 되돌린다. */
+    /** 지금 파일을 받을 수 있으면 읽을 AI를, 아니면 null을 돌려준다. */
+    function pickableProvider(): AiProvider | null {
+      const { ai, saving, done } = get()
+      return ai.status === 'on' && !saving && !done ? ai.provider : null
+    }
+
+    /** 앞에 고른 파일의 읽기를 버리고, 그 파일에서 채운 칸을 되돌린다. 미리보기는 남긴다. */
     function drop() {
       reads++
-      set({ file: null, previewFile: null, result: null, dropError: null, ...removeResume({ form: get().form, marks: get().marks }) })
+      set({ file: null, result: null, dropError: null, ...removeResume({ form: get().form, marks: get().marks }) })
     }
 
     /** 한 번에 하나만 보낸다. 실패하면 입력한 값은 두고 이유를 보여준다. */
@@ -180,13 +186,10 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
       },
 
       async pickFile(picked) {
-        const { ai, saving, done } = get()
-        if (ai.status !== 'on' || saving || done) return
-        const { provider } = ai
-        // 파일을 바꿀 때 확인하는 사이에 창이 좁아졌다 넓어지지 않게 앞의 미리보기를 잠시 둔다
-        const { previewFile } = get()
+        const provider = pickableProvider()
+        if (!provider) return
+        // 앞의 미리보기는 새 파일을 확인할 때까지 둔다. 그사이에 창이 좁아졌다 넓어지지 않는다
         drop()
-        set({ previewFile })
         const read = reads
         const { name } = picked
         // 창을 닫은 뒤에 온 결과도 버린다
@@ -221,8 +224,7 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
       },
 
       async dropFiles(files) {
-        const { ai, saving, done } = get()
-        if (ai.status !== 'on' || saving || done || files.length === 0) return
+        if (!pickableProvider() || files.length === 0) return
         if (files.length > 1) return set({ dropError: ONE_FILE_ONLY })
         await get().pickFile(files[0])
       },
@@ -230,6 +232,7 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
       removeFile() {
         if (get().saving || get().done) return
         drop()
+        set({ previewFile: null })
       },
 
       change(field, value) {
@@ -239,8 +242,9 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
       },
 
       typeSkill(text) {
-        if (/[,\n]/.test(text)) set({ skills: addSkills(get().skills, text), skillDraft: '' })
-        else set({ skillDraft: text })
+        set({ skillDraft: text })
+        // 한 줄 입력 칸이라 줄바꿈은 들어오지 않는다
+        if (text.includes(',')) get().commitSkill()
       },
 
       commitSkill() {

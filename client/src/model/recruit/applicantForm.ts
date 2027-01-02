@@ -48,7 +48,7 @@ function missingContact({ email, phone }: { email: string; phone: string }): str
 }
 
 /** 앞뒤 공백을 지운 보낼 값. 필수 값이 비었으면 안내 문구를 돌려준다. 나머지 규칙은 서버가 판단한다. */
-export function toNewApplicant(form: ApplicantForm, postingId: string, skills: string[] = []): NewApplicant | string {
+export function toNewApplicant(form: ApplicantForm, postingId: string, skills: string[]): NewApplicant | string {
   const applicant: NewApplicant = {
     posting_id: postingId,
     name: form.name.trim(),

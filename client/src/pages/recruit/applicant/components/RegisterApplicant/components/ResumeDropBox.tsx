@@ -1,6 +1,7 @@
 import type { DragEvent } from 'react'
 import { AI_NAMES, AI_OFF } from '../../../../../../model/aiProvider.ts'
 import type { FormAi } from '../../../../../../store/recruit/applicantFormStore.ts'
+import AiRetry from './AiRetry.tsx'
 import ResumeFileButton from './ResumeFileButton.tsx'
 
 interface Props {
@@ -62,18 +63,9 @@ function ResumeDropBox({ ai, error, disabled, onRetry, onPick, onDrop }: Props) 
         )}
       </div>
 
-      {ai.status === 'failed' && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p role="alert" className="text-red-700">
-            사용하는 AI를 확인하지 못했습니다
-          </p>
-          <button type="button" onClick={onRetry} className="border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-            다시 시도
-          </button>
-        </div>
-      )}
+      {ai.status === 'failed' && <AiRetry onRetry={onRetry} />}
 
-      {error && error !== AI_OFF && (
+      {error && (
         <p role="alert" className="text-red-700">
           {error}
         </p>

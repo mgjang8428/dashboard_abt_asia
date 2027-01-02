@@ -4,7 +4,7 @@ import { emptyApplicantForm, MAX_LENGTHS } from '../../../../../../src/model/rec
 import type { Applicant } from '../../../../../../src/model/recruit/postingApi.ts'
 import ApplicantEditDialog from '../../../../../../src/pages/recruit/applicant/components/ApplicantDetail/components/ApplicantEditDialog.tsx'
 import ApplicantFormFrame from '../../../../../../src/pages/recruit/applicant/components/ApplicantFormFrame/ApplicantFormFrame.tsx'
-import { toResumeNotice, type ApplicantFormModel } from '../../../../../../src/pages/recruit/applicant/hooks/useApplicantForm.ts'
+import { toResumeNotice, type ApplicantEditModel } from '../../../../../../src/pages/recruit/applicant/hooks/useApplicantForm.ts'
 
 const applicant: Applicant = {
   applicant_id: 1,
@@ -17,8 +17,8 @@ const applicant: Applicant = {
   resume_link: '',
 }
 
-function render(state: Partial<ApplicantFormModel> = {}) {
-  const model: ApplicantFormModel = {
+function render(state: Partial<ApplicantEditModel> = {}) {
+  const model: ApplicantEditModel = {
     today: '2026-12-25',
     maxLengths: MAX_LENGTHS,
     form: emptyApplicantForm('2026-12-25'),

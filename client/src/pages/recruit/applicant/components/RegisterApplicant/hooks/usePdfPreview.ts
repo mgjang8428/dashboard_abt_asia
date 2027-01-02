@@ -19,21 +19,16 @@ export function usePdfPreview(file: File) {
 
   useEffect(() => {
     const controller = new AbortController()
-    let opened: PdfPreview | null = null
     openPdfPreview(file, controller.signal).then(
       (preview) => {
-        if (controller.signal.aborted) return void preview.close()
-        opened = preview
-        setLoaded({ file, state: { status: 'ready', preview } })
+        if (!controller.signal.aborted) setLoaded({ file, state: { status: 'ready', preview } })
       },
       (error: unknown) => {
         if (!controller.signal.aborted) setLoaded({ file, state: { status: toPreviewFailure(error) } })
       },
     )
-    return () => {
-      controller.abort()
-      void opened?.close()
-    }
+    // 그만두면 model이 PDF와 worker까지 닫는다
+    return () => controller.abort()
   }, [file])
 
   // 쪽을 상자의 너비에 맞춘다

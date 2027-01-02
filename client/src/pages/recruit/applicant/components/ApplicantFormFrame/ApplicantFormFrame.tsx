@@ -1,7 +1,7 @@
 import type { FormEvent, ReactNode } from 'react'
 import type { ApplicantForm } from '../../../../../model/recruit/applicantForm.ts'
 import type { AutofillField } from '../../../../../model/recruit/resumeAutofill.ts'
-import type { ApplicantFormModel } from '../../hooks/useApplicantForm.ts'
+import type { ApplicantEditModel } from '../../hooks/useApplicantForm.ts'
 import ApplicantDialog from '../ApplicantDialog.tsx'
 import MarkNote from '../MarkNote.tsx'
 import { markId } from '../markId.ts'
@@ -12,7 +12,7 @@ interface Props {
   submitLabel: string
   savingLabel: string
   discardTitle: string
-  model: ApplicantFormModel
+  model: ApplicantEditModel
   /** 고치지 않은 값 때문에 저장이 막히지 않게 브라우저의 기본 입력 검사를 끈다. */
   noValidate?: boolean
   /** 시트의 값을 읽을 수 없어 비어 보이는 칸. */
