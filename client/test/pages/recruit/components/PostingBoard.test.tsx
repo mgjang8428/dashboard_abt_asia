@@ -30,6 +30,7 @@ const posting: PostingListItem = {
   title: '공고 A',
   status: '진행',
   link: null,
+  job: '',
   can_view_applicants: true,
 }
 
@@ -113,7 +114,7 @@ describe('PostingBoard', () => {
   })
 
   it('관리자가 아니면 상세 패널에 정보 수정, 메모, 삭제, 단계 칩 버튼이 없다', () => {
-    const viewer = render(false)
+    const viewer = detailOf(render(false))
 
     expect(viewer).toContain('aria-label="지원자 상세"')
     for (const text of ['정보 수정', '삭제', '메모', 'aria-haspopup="dialog"']) {
@@ -153,16 +154,40 @@ describe('PostingBoard', () => {
     }
   })
 
-  it('윗줄은 공고 내용, 면접관 초대, 인원 수, 공고 보기, 지원자 등록 순서다', () => {
+  it('지난 지원자 찾기는 관리자에게만 있고 마감 공고에는 없으며, 지원자 등록 왼쪽이다', () => {
+    const html = render(true)
+
+    expect(html.indexOf('지난 지원자 찾기')).toBeGreaterThan(-1)
+    expect(html.indexOf('지난 지원자 찾기')).toBeLessThan(html.indexOf('+ 지원자 등록'))
+    expect(render(true, { ...posting, status: '마감' })).not.toContain('지난 지원자 찾기')
+    expect(render(false)).not.toContain('지난 지원자 찾기')
+  })
+
+  it('재추천이면 카드에 "재추천"이 있고 공고 이름은 없다', () => {
+    const cardWith = (source_applicant_id: number | null | undefined) => {
+      setState({
+        boards: { A: { ...board, applicants: [{ ...applicant, days_in_stage: 0, source_applicant_id }] } },
+        selectedId: null,
+      })
+      return render(true)
+    }
+
+    expect(cardWith(12)).toContain('재추천')
+    expect(cardWith(12)).not.toContain('에서 ·')
+    for (const none of [null, undefined]) expect(cardWith(none)).not.toContain('재추천')
+  })
+
+  it('윗줄은 공고 내용, 면접관 초대, 인원 수, 지원자 등록 순서이고 공고 보기가 없다', () => {
     const linked = { ...posting, link: 'https://example.com/a' }
     setState({ postings: [linked], boards: { A: { ...board, interviewer_count: 2 } } })
     const html = render(true, linked)
-    const places = ['공고 내용', '+ 면접관 초대', '면접관 2명', '공고 보기', '+ 지원자 등록'].map((text) =>
+    const places = ['공고 내용', '+ 면접관 초대', '면접관 2명', '+ 지원자 등록'].map((text) =>
       html.indexOf(text),
     )
 
     expect(places.every((place) => place >= 0)).toBe(true)
     expect(places).toEqual([...places].sort((a, b) => a - b))
+    expect(html).not.toContain('공고 보기')
   })
 
   it('고른 지원자가 없으면 상세 패널을 그리지 않는다', () => {

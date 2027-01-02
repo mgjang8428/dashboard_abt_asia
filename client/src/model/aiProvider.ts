@@ -7,6 +7,9 @@ export type AiProvider = (typeof AI_PROVIDERS)[number]
 
 export const AI_NAMES: Record<AiProvider, string> = { gemini: 'Gemini', claude: 'Claude' }
 
+/** AI 기능이 꺼져 있을 때 입력 창에 보이는 안내. */
+export const AI_OFF = 'AI 기능이 비활성화되어 있습니다. 내용을 직접 적어 주세요'
+
 /** AI 설정. */
 export interface AiSetting {
   /** 스위치의 값. AI 기능이 켜졌는지는 isAiEnabled로 판단한다. */

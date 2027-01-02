@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseSheetTable } from '../../../../../src/common/sheet/sheetFormat.ts'
 import { APPLICANT_COLUMNS, ApplicantMapper } from '../../../../../src/domain/applicant/repository/mapper/applicantMapper.ts'
 
 const toRecord = (values: Partial<Record<keyof typeof APPLICANT_COLUMNS, string>>) =>
@@ -58,11 +59,38 @@ describe('ApplicantMapper', () => {
         expect(mapper.toEntity(toRecord({ applicant_id: '1', interview_round: text })).interview_round).toBe(round)
     })
 
+    it('번호 칸이 글자여도 숫자여도 같은 번호로 읽는다', () => {
+        const columns = [APPLICANT_COLUMNS.applicant_id, APPLICANT_COLUMNS.source_applicant_id]
+        const { rows } = parseSheetTable('지원자', [columns, [12, ''], ['13', 12], [14, '12'], ['15', ' 12 ']], columns)
+        const applicants = rows.map(({ record }) => mapper.toEntity({ ...toRecord({}), ...record }))
+
+        expect(applicants.map(({ applicant_id }) => applicant_id)).toEqual([12, 13, 14, 15])
+        expect(applicants.map(({ source_applicant_id }) => source_applicant_id)).toEqual([null, 12, 12, 12])
+    })
+
     it('엔티티로 바꿨다가 되돌리면 같은 행이다', () => {
         const record = toRecord({ applicant_id: '3', name: '지원자', stage: '면접완료', interview_round: '2', desired_salary: '1000' })
 
         expect(mapper.toRecord(mapper.toEntity(record))).toEqual(record)
     })
+
+    it.each([
+        ['포토샵, 일본어,, 포토샵', ['포토샵', '일본어'], '포토샵, 일본어'],
+        ['', [], ''],
+        [' , ,', [], ''],
+        ['Figma, figma ,피그마', ['Figma', '피그마'], 'Figma, 피그마'],
+        [`일본어, ${'일본어'.normalize('NFD')}`, ['일본어'], '일본어'],
+    ])('태그 "%s"를 스킬 목록으로 읽고 다시 쉼표로 적는다', (text, skills, written) => {
+        const applicant = mapper.toEntity(toRecord({ applicant_id: '1', skills: text }))
+
+        expect(applicant.skills).toEqual(skills)
+        expect(mapper.toRecord(applicant)[APPLICANT_COLUMNS.skills]).toBe(written)
+    })
+
+    it.each([['12', 12], ['', null], ['abc', null], ['0', null], ['-1', null], ['1.5', null]])(
+        '원래_지원자_id "%s"는 %s다', (text, id) => {
+            expect(mapper.toEntity(toRecord({ applicant_id: '1', source_applicant_id: text })).source_applicant_id).toBe(id)
+        })
 
     it('빈 면접_차수는 되돌려 적어도 빈 칸이다', () => {
         const record = toRecord({ applicant_id: '3', stage: '서류접수' })

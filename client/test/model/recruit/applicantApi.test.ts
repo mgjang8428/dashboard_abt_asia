@@ -6,6 +6,7 @@ import {
   deleteApplicant,
   extractResume,
   moveStage,
+  recommendApplicant,
   updateApplicant,
   updateMemo,
   type NewApplicant,
@@ -33,16 +34,32 @@ describe('applicantApi', () => {
       name: '지원자A',
       applied_on: '2026-12-25',
       email: 'a@example.com',
+      phone: '010-0000-0000',
       career_summary: '',
       resume_link: '',
       portfolio_link: '',
       desired_salary: '4500',
       memo: '',
+      skills: ['포토샵'],
     }
     vi.mocked(callServer).mockResolvedValue({ status: 200, data: { applicant_id: 1 } })
 
     await expect(createApplicant(applicant)).resolves.toEqual({ applicant_id: 1 })
     expect(callServer).toHaveBeenCalledWith({ method: 'POST', url: '/admin/applicants', data: applicant, token: 'a' })
+  })
+
+  it('지난 지원자 추가는 POST로 보낸다', async () => {
+    vi.mocked(callServer).mockResolvedValue({ status: 200, data: { applicant_id: 1 } })
+    const recommendation = { applicant_id: 1, posting_id: 'P-1' }
+
+    await recommendApplicant(recommendation)
+
+    expect(callServer).toHaveBeenCalledWith({
+      method: 'POST',
+      url: '/admin/applicants/recommend',
+      data: recommendation,
+      token: 'a',
+    })
   })
 
   it('바뀐 항목과 메모를 각각 PUT data로 보낸다', async () => {

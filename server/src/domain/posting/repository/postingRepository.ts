@@ -50,6 +50,17 @@ export class PostingRepository {
         return current.isActive() && current.posting_id === posting.posting_id ? row.record[POSTING_BODY_COLUMN] : null
     }
 
+    /**
+     * 그 행의 본문과 수정시각 두 칸만 쓴다. 같은 공고_id의 삭제된 행이 위에 있을 수 있어 행 번호로 쓴다.
+     * 행 번호는 바뀔 수 있으므로 행 찾기부터 한 잠금 안에서 부른다.
+     */
+    updateBody({ rowNumber, posting }: PostingRow, body: string): void {
+        this.postingSheet.updateRow(rowNumber, {
+            [POSTING_BODY_COLUMN]: body,
+            [POSTING_COLUMNS.updated_at]: posting.updated_at,
+        })
+    }
+
     /** findAll의 규칙으로 고른 공고와 행 번호. */
     private findRows(): PostingRow[] {
         const rows = new Map<string, PostingRow>()

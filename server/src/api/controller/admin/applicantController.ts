@@ -4,6 +4,7 @@ import {
     parseDeleteApplicantRequest,
     parseExtractResumeRequest,
     parseMoveApplicantRequest,
+    parseRecommendApplicantRequest,
     parseUpdateApplicantMemoRequest,
     parseUpdateApplicantRequest,
     toResumeExtractResponse,
@@ -17,6 +18,12 @@ import type { Handler } from '../../types.ts'
 export const create: Handler = (request, context) => {
     const command = { ...parseCreateApplicantRequest(request), requester_id: context.account!.account_id }
     return { status: 200, data: toApplicantResponse(container.cradle.applicantService.create(command)) }
+}
+
+/** 지난 불합격자를 공고에 추가한다. */
+export const recommend: Handler = (request, context) => {
+    const command = { ...parseRecommendApplicantRequest(request), requester_id: context.account!.account_id }
+    return { status: 200, data: toApplicantResponse(container.cradle.applicantService.recommend(command)) }
 }
 
 /** 지원자의 정보를 고친다. */

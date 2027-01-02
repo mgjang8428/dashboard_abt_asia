@@ -11,10 +11,11 @@ import {
     type CreateApplicantCommand,
     type DeleteApplicantCommand,
     type MoveApplicantCommand,
+    type RecommendApplicantCommand,
     type UpdateApplicantCommand,
     type UpdateApplicantMemoCommand,
 } from '../dto/applicantDto.ts'
-import { Applicant, type ApplicantProfile, type ApplicantStage } from '../entity/applicant.ts'
+import { Applicant, type ApplicantChanges, type ApplicantStage } from '../entity/applicant.ts'
 import { StageHistory } from '../entity/stageHistory.ts'
 import type { ApplicantRepository, ApplicantRow } from '../repository/applicantRepository.ts'
 import type { StageHistoryRepository } from '../repository/stageHistoryRepository.ts'
@@ -29,15 +30,17 @@ const STAGE_LABELS: Record<ApplicantStage, string> = {
 }
 
 /** 로그에 적는 항목 이름. 값은 적지 않는다. */
-const PROFILE_LABELS: Record<keyof ApplicantProfile, string> = {
+const PROFILE_LABELS: Record<keyof ApplicantChanges, string> = {
     name: '이름',
     applied_on: '지원일',
     email: '이메일',
+    phone: '전화번호',
     career_summary: '경력_요약',
     resume_link: '이력서_링크',
     portfolio_link: '포트폴리오_링크',
     desired_salary: '희망_연봉',
     memo: '메모',
+    skills: '스킬',
 }
 
 export interface ApplicantServiceDeps {
@@ -50,7 +53,7 @@ export interface ApplicantServiceDeps {
     now: () => Date
 }
 
-/** 지원자를 등록, 이동, 수정, 삭제한다. 관리자만 쓴다. */
+/** 지원자를 등록, 추가, 이동, 수정, 삭제한다. 관리자만 쓴다. */
 export class ApplicantService {
     private readonly applicantRepository: ApplicantRepository
     private readonly stageHistoryRepository: StageHistoryRepository
@@ -82,29 +85,49 @@ export class ApplicantService {
      * 공고에 지원자를 서류접수로 등록하고 단계 이력을 한 행 남긴다. 같은 이름은 화면에서 묻고 여기서는 막지 않는다.
      * 관리자가 보드에서 받는 모양으로 돌려준다.
      */
-    create({ posting_id, requester_id, ...profile }: CreateApplicantCommand): ApplicantResult {
+    create({ posting_id, requester_id, skills, ...profile }: CreateApplicantCommand): ApplicantResult {
         const applicant = this.runAsAdmin(requester_id, () => {
-            const posting = this.postingService.findById(posting_id)
-            if (!posting) {
-                throw new DomainError('공고가 없습니다')
-            }
-            if (posting.is_closed) {
-                throw new DomainError('마감된 공고에는 등록할 수 없습니다')
-            }
+            this.assertOpenPosting(posting_id)
             const at = formatDateTime(this.now())
-            const created = Applicant.create(posting_id, profile, at)
+            const created = Applicant.create(posting_id, profile, skills, at)
             // 한쪽 탭만 쓰이지 않게, 쓰기 전에 두 탭을 읽어 본다
             this.assertAllRowsReadable()
-            const saved = this.applicantRepository.insert(created)
-            try {
-                this.stageHistoryRepository.insert(StageHistory.create(saved.applicant_id!, 'DOCUMENT', null, at))
-            } catch (error) {
-                this.cancelCreate(saved, at)
-                throw error
-            }
-            return saved
+            return this.insertWithHistory(created, at)
         })
         this.logger.info(`지원자 등록: 지원자 ${applicant.applicant_id}번`)
+        return this.toAdminResult(applicant)
+    }
+
+    /**
+     * 지난 불합격자를 공고의 서류접수에 새 지원자로 추가하고 단계 이력을 한 행 남긴다. 고른 지원자는 고치지 않는다.
+     * 같은 사람이 이미 그 공고에 있으면 추가하지 않는다. 관리자가 보드에서 받는 모양으로 돌려준다.
+     */
+    recommend({ applicant_id, posting_id, requester_id }: RecommendApplicantCommand): ApplicantResult {
+        const applicant = this.runAsAdmin(requester_id, () => {
+            this.assertOpenPosting(posting_id)
+            this.assertAllRowsReadable()
+            const applicants = this.applicantRepository.findAll()
+            const source = applicants.find((candidate) => candidate.applicant_id === applicant_id)
+            if (!source) {
+                throw new DomainError('지원자가 없습니다')
+            }
+            const postingIds = new Set(this.postingService.findAllWithoutScope().map((posting) => posting.posting_id))
+            if (!postingIds.has(source.posting_id)) {
+                throw new DomainError('공고가 없습니다')
+            }
+            if (source.stage !== 'REJECTED') {
+                throw new DomainError('불합격 지원자만 추가할 수 있습니다')
+            }
+            // 화면의 찾기처럼 삭제된 공고의 지원자는 없는 것으로 보고 따라간다
+            const personOf = this.toPersonResolver(applicants.filter((candidate) => postingIds.has(candidate.posting_id)))
+            const person = personOf(applicant_id)
+            if (applicants.some((candidate) => candidate.posting_id === posting_id && personOf(candidate.applicant_id!) === person)) {
+                throw new DomainError('이미 이 공고에 있는 지원자입니다')
+            }
+            const at = formatDateTime(this.now())
+            return this.insertWithHistory(Applicant.recommend(source, posting_id, at), at)
+        })
+        this.logger.info(`재추천: 지원자 ${applicant_id}번 → 지원자 ${applicant.applicant_id}번`)
         return this.toAdminResult(applicant)
     }
 
@@ -167,7 +190,7 @@ export class ApplicantService {
      * 바뀐 열만 쓰고, 관리자가 보드에서 받는 모양으로 돌려준다.
      * 새 번호를 매기지 않으므로 번호 칸이 잘못된 다른 행이 있어도 막지 않는다.
      */
-    private edit(applicantId: number, updatedAt: string, requesterId: number, changes: Partial<ApplicantProfile>): ApplicantResult {
+    private edit(applicantId: number, updatedAt: string, requesterId: number, changes: ApplicantChanges): ApplicantResult {
         const { applicant, changed } = this.runAsAdmin(requesterId, () => {
             const row = this.getUnchangedRow(applicantId, updatedAt)
             const changed = row.applicant.edit(changes, formatDateTime(this.now()))
@@ -198,6 +221,51 @@ export class ApplicantService {
             }
             return task()
         })
+    }
+
+    /** 지원자를 추가할 수 있는, 있고 마감이 아닌 공고인지 확인한다. */
+    private assertOpenPosting(postingId: string): void {
+        const posting = this.postingService.findById(postingId)
+        if (!posting) {
+            throw new DomainError('공고가 없습니다')
+        }
+        if (posting.is_closed) {
+            throw new DomainError('마감된 공고에는 등록할 수 없습니다')
+        }
+    }
+
+    /** 지원자를 저장하고 서류접수 이력을 남긴다. 이력을 쓰지 못하면 지원자를 삭제 상태로 바꾼다. */
+    private insertWithHistory(applicant: Applicant, at: string): Applicant {
+        const saved = this.applicantRepository.insert(applicant)
+        try {
+            this.stageHistoryRepository.insert(StageHistory.create(saved.applicant_id!, 'DOCUMENT', null, at))
+        } catch (error) {
+            this.cancelCreate(saved, at)
+            throw error
+        }
+        return saved
+    }
+
+    /**
+     * 원래 지원자를 따라간 끝의 번호를 찾는 함수를 만든다. 이 번호가 같으면 같은 사람이다.
+     * 목록에 없는(삭제된) 지원자에서는 그 번호에서 멈춘다.
+     */
+    private toPersonResolver(applicants: Applicant[]): (applicantId: number) => number {
+        const sources = new Map(applicants.map((applicant) => [applicant.applicant_id!, applicant.source_applicant_id]))
+        return (applicantId) => {
+            const path: number[] = []
+            let current = applicantId
+            while (!path.includes(current)) {
+                path.push(current)
+                const source = sources.get(current)
+                if (!source) {
+                    return current
+                }
+                current = source
+            }
+            // 번호가 돌고 돌면 어디서 시작해도 같은 값이 되게 가장 작은 번호를 쓴다
+            return Math.min(...path.slice(path.indexOf(current)))
+        }
     }
 
     /** 탭이나 헤더가 없으면 에러가 난다. 읽을 수 없는 행이 있으면 새 번호가 겹칠 수 있어 저장하지 않는다. */

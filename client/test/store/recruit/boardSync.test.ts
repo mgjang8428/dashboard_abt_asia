@@ -32,6 +32,7 @@ const posting = (posting_id: string): PostingListItem => ({
   title: `공고 ${posting_id}`,
   status: '진행',
   link: null,
+  job: '',
   can_view_applicants: true,
   stage_counts: counts,
   overdue_count: 0,

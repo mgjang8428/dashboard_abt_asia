@@ -45,6 +45,10 @@ const NEW_LINK_PATTERN = /^https:\/\//i
 
 const MAX_SALARY = 100_000
 
+const MAX_SKILL_LENGTH = 50
+
+const MAX_SKILLS = 30
+
 /** 숫자와 소수점만 있는 희망 연봉은 금액(만원)으로 보고, 그 밖의 값은 글로 본다. */
 const NUMERIC_SALARY_PATTERN = /^[\d.]+$/
 
@@ -53,6 +57,7 @@ const PROFILE_FIELDS = [
     'name',
     'applied_on',
     'email',
+    'phone',
     'career_summary',
     'resume_link',
     'portfolio_link',
@@ -61,6 +66,9 @@ const PROFILE_FIELDS = [
 ] as const
 
 export type ApplicantProfile = Record<typeof PROFILE_FIELDS[number], string>
+
+/** 고칠 수 있는 값. 고치는 것만 담는다. */
+export type ApplicantChanges = Partial<ApplicantProfile & { skills: string[] }>
 
 /** 지원자. */
 export class Applicant {
@@ -77,6 +85,12 @@ export class Applicant {
     interview_round: number | null
     /** 민감한 값. */
     email: string
+    /** 전화번호. 민감한 값. 적지 않은 기존 행은 빈 문자열. */
+    phone: string
+    /** 스킬. 등록할 때 적는다. 없으면 빈 배열. */
+    skills: string[]
+    /** 재추천으로 추가할 때 고른 불합격 지원자의 번호. 직접 등록했으면 null. */
+    readonly source_applicant_id: number | null
     career_summary: string
     portfolio_link: string
     resume_link: string
@@ -98,6 +112,9 @@ export class Applicant {
         this.stage_changed_at = fields.stage_changed_at
         this.interview_round = fields.interview_round
         this.email = fields.email
+        this.phone = fields.phone
+        this.skills = fields.skills
+        this.source_applicant_id = fields.source_applicant_id
         this.career_summary = fields.career_summary
         this.portfolio_link = fields.portfolio_link
         this.resume_link = fields.resume_link
@@ -113,17 +130,55 @@ export class Applicant {
      * 서류접수에서 시작하는 새 지원자를 만든다. 값의 앞뒤 공백을 지우고, 규칙에 어긋난 값이 있으면 에러를 낸다.
      * 에러 메시지에는 적은 값을 넣지 않는다.
      */
-    static create(posting_id: string, profile: ApplicantProfile, at: string): Applicant {
+    static create(posting_id: string, profile: ApplicantProfile, skills: string[], at: string): Applicant {
         const values = normalizeProfile(profile)
         assertProfile(values, at.slice(0, 10))
+        assertContacts(values)
+        const cleanedSkills = uniqueSkills(skills)
+        assertSkills(cleanedSkills)
         return new Applicant({
             ...values,
+            skills: cleanedSkills,
+            source_applicant_id: null,
             applicant_id: null,
             posting_id,
             stage: 'DOCUMENT',
             stage_changed_at: at,
             interview_round: null,
             memo_updated_at: values.memo === '' ? '' : at,
+            created_at: at,
+            updated_at: at,
+            deleted_at: '',
+        })
+    }
+
+    /**
+     * 지난 지원자를 공고에 추가하는 새 지원자를 만든다. 서류접수에서 시작하고 지원일은 추가한 날이다.
+     * 값은 등록 규칙에 맞지 않거나 비어 있어도 그대로 복사하고, '='로 시작하는 값만 거부한다.
+     */
+    static recommend(source: Applicant, posting_id: string, at: string): Applicant {
+        const copied = {
+            name: source.name,
+            email: source.email,
+            phone: source.phone,
+            career_summary: source.career_summary,
+            resume_link: source.resume_link,
+            portfolio_link: source.portfolio_link,
+        }
+        assertNotFormula([...Object.values(copied), ...source.skills])
+        return new Applicant({
+            ...copied,
+            skills: [...source.skills],
+            source_applicant_id: source.applicant_id,
+            applicant_id: null,
+            posting_id,
+            applied_on: at.slice(0, 10),
+            stage: 'DOCUMENT',
+            stage_changed_at: at,
+            interview_round: null,
+            desired_salary: '',
+            memo: '',
+            memo_updated_at: '',
             created_at: at,
             updated_at: at,
             deleted_at: '',
@@ -191,24 +246,36 @@ export class Applicant {
     /**
      * 적은 값 중 앞뒤 공백과 줄바꿈을 정리해도 시트와 다른 것만 바꾸고, 바꾼 값의 이름을 반환한다.
      * 적지 않은 값은 그대로 두고, 규칙도 바뀌는 값만 확인한다. 빈 문자열은 값을 지운다.
+     * 스킬은 정리한 목록이 지금과 다를 때만 바꾼다.
+     * 메모 말고 바뀌는 값이 있으면 고친 결과에 이메일과 전화번호가 있어야 한다.
      * 바뀐 것이 없으면 수정 시각도 그대로 둔다. 단계를 알 수 없는 지원자는 보드에 없으므로 고칠 수 없다.
      */
-    edit(changes: Partial<ApplicantProfile>, at: string): (keyof ApplicantProfile)[] {
+    edit(changes: ApplicantChanges, at: string): (keyof ApplicantChanges)[] {
         if (this.stage === null) {
             throw new DomainError('단계를 알 수 없는 지원자는 고칠 수 없습니다')
         }
-        const values: Partial<ApplicantProfile> = {}
+        const values: ApplicantChanges = {}
         for (const field of PROFILE_FIELDS) {
             const value = changes[field]
             if (value !== undefined && normalizeValue(field, value) !== normalizeValue(field, this[field])) {
                 values[field] = normalizeValue(field, value)
             }
         }
-        const changed = Object.keys(values) as (keyof ApplicantProfile)[]
+        const skills = changes.skills && uniqueSkills(changes.skills)
+        if (skills && !isSameList(skills, this.skills)) {
+            values.skills = skills
+        }
+        const changed = Object.keys(values) as (keyof ApplicantChanges)[]
         if (changed.length === 0) {
             return changed
         }
         assertProfile(values, at.slice(0, 10))
+        if (changed.some((field) => field !== 'memo')) {
+            assertContacts({ email: values.email ?? this.email, phone: values.phone ?? this.phone })
+        }
+        if (values.skills) {
+            assertSkills(values.skills)
+        }
         Object.assign(this, values)
         if (values.memo !== undefined) {
             this.memo_updated_at = at
@@ -233,6 +300,18 @@ export class Applicant {
     }
 }
 
+/** 앞뒤 공백과 빈 값을 버리고, 대소문자, 앞뒤 공백, 한글 자모만 다른 것은 처음 것만 남긴다. */
+export function uniqueSkills(values: readonly string[]): string[] {
+    const skills = new Map<string, string>()
+    for (const skill of values.map((value) => value.trim())) {
+        const key = skill.normalize('NFC').toLowerCase()
+        if (skill !== '' && !skills.has(key)) {
+            skills.set(key, skill)
+        }
+    }
+    return [...skills.values()]
+}
+
 /**
  * 옮긴 뒤의 면접 차수. 면접요청과 면접완료에만 차수가 있다.
  * 면접을 본 뒤(면접완료) 다시 면접요청으로 가면 다음 차수다. 마지막 차수를 모르면 1차로 본다.
@@ -255,16 +334,13 @@ function normalizeValue(field: keyof ApplicantProfile, value: string): string {
     return field === 'career_summary' ? trimmed.replace(/\r\n?/g, '\n') : trimmed
 }
 
-/** 적은 값만 확인한다. today는 한국 날짜 `YYYY-MM-DD`. 이름과 지원일 말고는 비워 둘 수 있다. */
+/** 적은 값만 확인한다. today는 한국 날짜 `YYYY-MM-DD`. 이름과 지원일 말고는 비어 있어도 통과한다. */
 function assertProfile(values: Partial<ApplicantProfile>, today: string): void {
-    // 시트가 수식으로 볼 수 있는 값
-    if (PROFILE_FIELDS.some((field) => values[field]?.startsWith('='))) {
-        throw new DomainError("'='로 시작하는 값은 적을 수 없습니다")
-    }
+    assertNotFormula(PROFILE_FIELDS.map((field) => values[field] ?? ''))
     // 비워 둘 수 있는 값은 적지 않았으면 빈 값으로 보면 확인을 통과한다
     const {
         name, applied_on,
-        email = '', career_summary = '', resume_link = '', portfolio_link = '', desired_salary = '', memo = '',
+        email = '', phone = '', career_summary = '', resume_link = '', portfolio_link = '', desired_salary = '', memo = '',
     } = values
     if (name === '') {
         throw new DomainError('이름은 필수입니다')
@@ -283,6 +359,7 @@ function assertProfile(values: Partial<ApplicantProfile>, today: string): void {
         throw new DomainError('이메일 형식이 아닙니다')
     }
     assertLength(email, 254, '이메일')
+    assertLength(phone, 30, '전화번호')
     assertLength(career_summary, 1000, '경력 요약')
     for (const [link, label] of [[resume_link, '이력서 링크'], [portfolio_link, '포트폴리오 링크']]) {
         if (link !== '' && !NEW_LINK_PATTERN.test(link)) {
@@ -295,6 +372,40 @@ function assertProfile(values: Partial<ApplicantProfile>, today: string): void {
         throw new DomainError('메모는 한 줄로 적어야 합니다')
     }
     assertLength(memo, 200, '메모')
+}
+
+/** 시트가 수식으로 볼 수 있는 값을 거부한다. */
+function assertNotFormula(values: readonly string[]): void {
+    if (values.some((value) => value.trim().startsWith('='))) {
+        throw new DomainError("'='로 시작하는 값은 적을 수 없습니다")
+    }
+}
+
+/** 두 목록의 값과 순서가 같은지 확인한다. */
+function isSameList(left: readonly string[], right: readonly string[]): boolean {
+    return left.length === right.length && left.every((value, index) => value === right[index])
+}
+
+/** 새로 적는 스킬의 규칙. 시트에는 쉼표로 이어 적으므로 이름에 쉼표가 있으면 나뉘어 읽힌다. */
+function assertSkills(skills: readonly string[]): void {
+    assertNotFormula(skills)
+    if (skills.some((skill) => /[,\r\n]/.test(skill))) {
+        throw new DomainError('스킬 이름에는 쉼표와 줄바꿈을 넣을 수 없습니다')
+    }
+    skills.forEach((skill) => assertLength(skill, MAX_SKILL_LENGTH, '스킬'))
+    if (skills.length > MAX_SKILLS) {
+        throw new DomainError(`스킬은 ${MAX_SKILLS}개까지 적을 수 있습니다`)
+    }
+}
+
+/** 등록하고 고칠 때의 필수 값. 값 하나씩 확인하는 assertProfile과 나눠, 자동 채우기에는 적용하지 않는다. */
+function assertContacts({ email, phone }: Pick<ApplicantProfile, 'email' | 'phone'>): void {
+    if (email.trim() === '') {
+        throw new DomainError('이메일을 입력해 주세요')
+    }
+    if (phone.trim() === '') {
+        throw new DomainError('전화번호를 입력해 주세요')
+    }
 }
 
 /** 금액이면 0보다 크고 100,000 이하인 정수, 글이면 한 줄 100자까지. */

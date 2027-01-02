@@ -6,6 +6,7 @@ import { Posting } from '../../entity/posting.ts'
 export const POSTING_COLUMNS = {
     posting_id: '공고_id',
     title: '공고명',
+    job: '직무',
     status: '상태',
     link: '링크',
     created_at: '등록시각',
@@ -25,6 +26,7 @@ export class PostingMapper {
         return new Posting({
             posting_id: record[POSTING_COLUMNS.posting_id],
             title: record[POSTING_COLUMNS.title],
+            job: record[POSTING_COLUMNS.job],
             status: record[POSTING_COLUMNS.status],
             link: record[POSTING_COLUMNS.link],
             created_at: record[POSTING_COLUMNS.created_at],

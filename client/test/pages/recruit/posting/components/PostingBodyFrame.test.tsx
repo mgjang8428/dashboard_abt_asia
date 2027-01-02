@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { toSrcDoc } from '../../../../../../../src/model/recruit/postingBody.ts'
-import PostingBodyFrame from '../../../../../../../src/pages/recruit/posting/components/PostingBody/components/PostingBodyFrame.tsx'
+import { toSrcDoc } from '../../../../../src/model/recruit/postingBody.ts'
+import PostingBodyFrame from '../../../../../src/pages/recruit/posting/components/PostingBodyFrame.tsx'
 
 const body = '<base target="_self"><script>alert(1)</script>'
 

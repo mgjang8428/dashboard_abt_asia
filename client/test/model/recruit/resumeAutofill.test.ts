@@ -9,7 +9,7 @@ function extract(values: Partial<ResumeExtract> = {}): ResumeExtract {
 
 const resume = extract({ name: '이력서이름', career_summary: '이력서 경력', desired_salary: '4500' })
 
-const original = { ...emptyApplicantForm('2027-01-01'), name: '원래이름', email: 'old@example.com', memo: '메모' }
+const original = { ...emptyApplicantForm('2027-01-01'), name: '원래이름', email: 'old@example.com', phone: '010-0000-0000', memo: '메모' }
 const start: Autofilled = { form: original, marks: {} }
 
 /** 관리자가 칸을 고친 뒤. */
@@ -42,7 +42,7 @@ describe('addResume', () => {
   it('수정 창은 읽어서 달라진 항목만 보낸다', () => {
     const { form } = addResume(start, extract({ name: '원래이름', email: 'new@example.com' }))
 
-    expect(toChanges(form, original)).toStrictEqual({ email: 'new@example.com' })
+    expect(toChanges(form, original, [], [])).toStrictEqual({ email: 'new@example.com' })
   })
 })
 

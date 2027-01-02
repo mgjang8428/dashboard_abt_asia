@@ -39,6 +39,8 @@ export interface Card {
   round: string | null
   daysText: string
   overdue: boolean
+  /** 전에 다른 공고에서 불합격한 사람. 관리자에게만 있다. */
+  recommended?: true
 }
 
 export interface Column {
@@ -49,7 +51,7 @@ export interface Column {
 }
 
 /** 상세 칸의 아이콘. */
-export type IconName = 'career' | 'date' | 'email' | 'salary' | 'documents' | 'pdf' | 'link'
+export type IconName = 'job' | 'skill' | 'career' | 'date' | 'email' | 'phone' | 'salary' | 'documents' | 'pdf' | 'link' | 'again'
 
 /** 새 탭에서 여는 서류. */
 export interface DocumentLink {
@@ -65,6 +67,8 @@ export interface DetailItem {
   value: string | null
   /** 서류 항목에만 있다. 열 수 있는 것만 담는다. */
   links?: DocumentLink[]
+  /** 스킬 항목에만 있다. */
+  skills?: string[]
 }
 
 /** 메모. 저장하지 않은 초안이 있으면 입력 칸으로, 없으면 글로 보여준다. */
@@ -89,6 +93,8 @@ export interface Detail {
   /** 며칠째 칩. 응답에 값이 없으면 null. */
   days: { text: string; overdue: boolean } | null
   items: DetailItem[]
+  /** 재추천이면 전에 불합격한 지원자의 번호, 아니면 null. */
+  sourceApplicantId: number | null
   /** 관리자에게만 있다. */
   memo: Memo | null
   /** 삭제하지 못한 이유. */
@@ -102,6 +108,11 @@ export const STAGE_OPTIONS = (Object.keys(STAGE_LABELS) as Applicant['stage'][])
   value,
   label: STAGE_LABELS[value],
 }))
+
+/** `11/20 불합격`. 날짜가 없으면 `불합격`. */
+export function rejectedText(applicant: Applicant): string {
+  return typeof applicant.days_in_stage === 'number' ? `${cardDaysText(applicant)} 불합격` : '불합격'
+}
 
 function statusKind(status: string): PostingRow['statusKind'] {
   if (isClosedPosting(status)) return 'closed'
@@ -135,11 +146,16 @@ function toCard(applicant: Applicant, moves: Moves, savingIds: number[]): Card {
     round: moving ? null : roundText(applicant),
     daysText: cardDaysText(applicant),
     overdue: applicant.is_overdue ?? false,
+    ...(applicant.source_applicant_id && { recommended: true }),
   }
 }
 
 /** 5칸과 각 칸의 카드. */
-export function toCardColumns(applicants: Applicant[], moves: Moves = {}, savingIds: number[] = []): Column[] {
+export function toCardColumns(
+  applicants: Applicant[],
+  moves: Moves = {},
+  savingIds: number[] = [],
+): Column[] {
   return toColumns(applicants).map(({ stage, label, description, applicants: inStage }) => ({
     stage,
     label,
@@ -148,8 +164,15 @@ export function toCardColumns(applicants: Applicant[], moves: Moves = {}, saving
   }))
 }
 
-/** 상세 패널에 겹쳐 보일 저장 상태. */
+/** `2027-01-02`를 `2027.01.02`로 보여준다. 다른 형식이면 적힌 그대로 둔다. */
+function dateText(date: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replaceAll('-', '.') : date
+}
+
+/** 지원자 밖에서 오는 값. 공고의 직무와 겹쳐 보일 저장 상태다. */
 export interface DetailState {
+  /** 지원한 공고의 직무. 비어 있으면 항목을 만들지 않는다. */
+  job?: string
   /** 옮긴 것을 저장하는 중. 차수를 보여주지 않는다. */
   moving?: boolean
   /** 이 지원자를 저장하는 중. 주지 않으면 moving과 같다. */
@@ -163,15 +186,20 @@ export interface DetailState {
 /** 상세 패널. 응답에 없는 값은 항목을 만들지 않는다. */
 export function toDetail(
   applicant: Applicant,
-  { moving = false, saving = moving, memoDraft, memoError = null, deleteError = null }: DetailState = {},
+  { job, moving = false, saving = moving, memoDraft, memoError = null, deleteError = null }: DetailState = {},
 ): Detail {
-  const { days_in_stage, desired_salary, memo, email, resume_link, portfolio_link } = applicant
+  const { days_in_stage, desired_salary, memo, email, resume_link, portfolio_link, phone, skills } = applicant
   const round = moving ? null : roundText(applicant)
-  const items: DetailItem[] = [
+  const items: DetailItem[] = []
+  if (skills !== undefined) items.push({ label: '스킬', icon: 'skill', value: null, skills })
+  items.push(
     { label: '경력', icon: 'career', value: applicant.career_summary },
-    { label: '지원일', icon: 'date', value: applicant.applied_on },
-  ]
+    { label: '지원일', icon: 'date', value: dateText(applicant.applied_on) },
+  )
+  if (job) items.unshift({ label: '직무', icon: 'job', value: job })
+  // 이메일과 전화번호는 관리자에게만 온다
   if (email !== undefined) items.push({ label: '이메일', icon: 'email', value: email })
+  if (phone !== undefined) items.push({ label: '전화번호', icon: 'phone', value: phone })
   if (desired_salary !== undefined) {
     items.push({ label: '희망 연봉', icon: 'salary', value: salaryText(desired_salary) })
   }
@@ -193,6 +221,7 @@ export function toDetail(
         ? null
         : { text: cardDaysText(applicant), overdue: applicant.is_overdue ?? false },
     items,
+    sourceApplicantId: applicant.source_applicant_id ?? null,
     memo: memo === undefined ? null : toMemo(memo, applicant.memo_updated_at ?? '', memoDraft, memoError),
     deleteError,
     applicant,

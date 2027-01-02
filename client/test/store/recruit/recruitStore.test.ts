@@ -5,12 +5,13 @@ import {
   createApplicant,
   deleteApplicant,
   moveStage,
+  recommendApplicant,
   updateApplicant,
   updateMemo,
   type NewApplicant,
 } from '../../../src/model/recruit/applicantApi.ts'
 import { cancelInvitation, createInvitation, type InvitationList, type InviteResult } from '../../../src/model/recruit/invitationApi.ts'
-import { getBoard, getBoards, getPostingBody, getPostings, type Applicant, type Board, type PostingListItem } from '../../../src/model/recruit/postingApi.ts'
+import { getBoard, getBoards, getPostingBody, getPostings, savePostingBody, type Applicant, type Board, type PostingListItem } from '../../../src/model/recruit/postingApi.ts'
 import { selectBoard, selectBoardFailure, selectBoardState } from '../../../src/store/recruit/boardActions.ts'
 import { useRecruitStore } from '../../../src/store/recruit/recruitStore.ts'
 
@@ -23,6 +24,7 @@ const posting = (posting_id: string, can_view_applicants = true): PostingListIte
   title: `공고 ${posting_id}`,
   status: '진행',
   link: null,
+  job: '',
   can_view_applicants,
 })
 
@@ -120,18 +122,18 @@ describe('recruitStore', () => {
     await state().open()
     expect(getPostingBody).not.toHaveBeenCalled()
 
-    await state().toggleBody()
+    await state().openBody()
     expect(state()).toMatchObject({ bodyOpen: true, bodyState: 'ready', bodyHtml: '<p>A</p>' })
     expect(boardState()).toBe('ready')
 
-    await state().toggleBody()
+    state().closeBody()
     expect(state()).toMatchObject({ bodyOpen: false, bodyState: 'idle', bodyHtml: null })
     expect(getPostingBody).toHaveBeenCalledExactlyOnceWith('A')
   })
 
   it('새로고침하면 열려 있는 본문을 다시 불러오고, 다른 공고를 펼치면 닫힌 채로 시작한다', async () => {
     await state().open()
-    await state().toggleBody()
+    await state().openBody()
 
     await state().open()
     expect(getPostingBody).toHaveBeenCalledTimes(2)
@@ -144,7 +146,7 @@ describe('recruitStore', () => {
 
   it('화면을 떠나면 본문을 지우고 닫는다', async () => {
     await state().open()
-    await state().toggleBody()
+    await state().openBody()
 
     state().leave()
 
@@ -170,11 +172,238 @@ describe('recruitStore', () => {
     vi.mocked(getPostingBody).mockRejectedValueOnce(new ApiError(403, 'CODE', '공고를 볼 권한이 없습니다'))
     await state().open()
 
-    await state().toggleBody()
+    await state().openBody()
     expect(state()).toMatchObject({ bodyState: 'error', bodyError: '공고를 볼 권한이 없습니다', bodyHtml: null })
 
     await state().loadBody()
     expect(state()).toMatchObject({ bodyState: 'ready', bodyError: null, bodyHtml: '<p>A</p>' })
+  })
+
+  describe('공고 본문 수정', () => {
+    const rejected = new ApiError(400, 'CODE', 'server가 준 이유')
+
+    /** A의 창을 열고 수정 화면에서 내용을 고친 상태. */
+    async function edit(draft = '<p>고친 내용</p>') {
+      await state().open()
+      await state().openBody()
+      state().startEdit()
+      state().changeDraft(draft)
+    }
+
+    it('저장하면 처음 본문과 함께 보내고, 보기 화면에 응답의 본문을 보여준다', async () => {
+      vi.mocked(savePostingBody).mockResolvedValue('<p>저장된 값</p>')
+      await edit('  <p>고친 내용</p>  \n')
+
+      await state().saveBody()
+
+      expect(savePostingBody).toHaveBeenCalledExactlyOnceWith('A', '  <p>고친 내용</p>  \n', '<p>A</p>')
+      expect(state()).toMatchObject({ bodyOpen: true, editDraft: null, savingBody: false, bodyHtml: '<p>저장된 값</p>' })
+    })
+
+    it('저장하는 동안에는 닫지 않고 두 번 보내지 않는다', async () => {
+      const slow = deferred<string>()
+      vi.mocked(savePostingBody).mockReturnValue(slow.promise)
+      await edit()
+
+      const saving = state().saveBody()
+      await state().saveBody()
+      state().requestCloseBody()
+
+      expect(state()).toMatchObject({ bodyOpen: true, savingBody: true, asking: null })
+      expect(savePostingBody).toHaveBeenCalledOnce()
+      slow.resolve('<p/>')
+      await saving
+    })
+
+    it('45,000자를 넘으면 보내지 않는다', async () => {
+      await edit('a'.repeat(45001))
+
+      await state().saveBody()
+
+      expect(savePostingBody).not.toHaveBeenCalled()
+    })
+
+    it('고친 것이 있을 때만 닫기를 한 번 더 확인하고, 계속 수정하면 내용이 남는다', async () => {
+      await edit()
+
+      state().requestCloseBody()
+      expect(state()).toMatchObject({ bodyOpen: true, asking: 'unsaved' })
+      state().keepEditing()
+      expect(state()).toMatchObject({ asking: null, editDraft: '<p>고친 내용</p>' })
+
+      state().closeBody()
+      expect(state()).toMatchObject({ bodyOpen: false, editDraft: null, bodyHtml: null })
+    })
+
+    it.each(['<p>A</p>', ' <p>A</p>\r\n'])('고친 것이 없으면 바로 닫는다 (%j)', async (draft) => {
+      await edit(draft)
+
+      state().requestCloseBody()
+
+      expect(state()).toMatchObject({ bodyOpen: false, asking: null, editDraft: null })
+    })
+
+    it.each([
+      ['400이고 다시 읽은 본문이 같으면', rejected, '<p>A</p>', 'server가 준 이유'],
+      ['403이면', new ApiError(403, 'CODE', '권한이 없습니다'), '<p>다름</p>', '권한이 없습니다'],
+      ['통신에 실패하면', new Error('끊김'), '<p>다름</p>', '저장하지 못했습니다. 다시 시도해 주세요'],
+    ])('저장이 %s 이유를 보여주고 입력한 내용을 남긴다', async (_name, error, latest, message) => {
+      vi.mocked(savePostingBody).mockRejectedValue(error)
+      await edit()
+      vi.mocked(getPostingBody).mockResolvedValue(latest)
+
+      await state().saveBody()
+
+      expect(state()).toMatchObject({ saveError: message, asking: null, savingBody: false, editDraft: '<p>고친 내용</p>' })
+    })
+
+    it('400이고 본문을 다시 읽지 못해도 server의 이유를 보여준다', async () => {
+      vi.mocked(savePostingBody).mockRejectedValue(rejected)
+      await edit()
+      vi.mocked(getPostingBody).mockRejectedValue(new Error('끊김'))
+
+      await state().saveBody()
+
+      expect(state()).toMatchObject({ saveError: 'server가 준 이유', asking: null, editDraft: '<p>고친 내용</p>' })
+    })
+
+    it('400이고 다시 읽은 본문이 다르면 겹쳤다고 묻고, 최신 내용 보기는 그 본문을 보여준다', async () => {
+      vi.mocked(savePostingBody).mockRejectedValue(rejected)
+      await edit()
+      vi.mocked(getPostingBody).mockResolvedValue('<p>최신</p>')
+
+      await state().saveBody()
+      expect(state()).toMatchObject({ asking: 'conflict', saveError: null, editDraft: '<p>고친 내용</p>' })
+
+      state().keepEditing()
+      expect(state()).toMatchObject({ asking: null, editDraft: '<p>고친 내용</p>' })
+
+      await state().saveBody()
+      state().showLatestBody()
+      expect(state()).toMatchObject({ bodyOpen: true, asking: null, editDraft: null, bodyHtml: '<p>최신</p>' })
+    })
+
+    /** 첫 저장은 응답을 못 받고, 더 고친 두 번째 저장은 400이며 시트에는 latest가 있다. */
+    async function saveAfterLost(lost: unknown, latest: string) {
+      vi.mocked(savePostingBody).mockRejectedValueOnce(lost).mockRejectedValueOnce(rejected)
+      await edit('<p>첫 저장</p>')
+      await state().saveBody()
+      state().changeDraft('<p>더 고침</p>')
+      vi.mocked(getPostingBody).mockResolvedValue(latest)
+      vi.mocked(savePostingBody).mockResolvedValueOnce('<p>더 고침</p>')
+      await state().saveBody()
+    }
+
+    it.each([
+      ['통신 실패', new Error('끊김')],
+      ['500', new ApiError(500, 'CODE', '서버 에러')],
+    ])('%s 뒤에 내가 저장한 것이 있으면 거기서 이어 한 번 더 저장한다', async (_name, lost) => {
+      await saveAfterLost(lost, '<p>첫 저장</p>')
+
+      expect(savePostingBody).toHaveBeenCalledTimes(3)
+      expect(savePostingBody).toHaveBeenLastCalledWith('A', '<p>더 고침</p>', '<p>첫 저장</p>')
+      expect(state()).toMatchObject({ asking: null, editDraft: null, bodyHtml: '<p>더 고침</p>' })
+    })
+
+    it('결과를 모르는 저장 뒤라도 다른 사람이 바꿨으면 겹쳤다고 묻는다', async () => {
+      await saveAfterLost(new Error('끊김'), '<p>남의 것</p>')
+
+      expect(savePostingBody).toHaveBeenCalledTimes(2)
+      expect(state()).toMatchObject({ asking: 'conflict', editDraft: '<p>더 고침</p>' })
+    })
+
+    it('한 번 더 저장해도 400이면 다시 시도하지 않는다', async () => {
+      vi.mocked(savePostingBody).mockRejectedValueOnce(new Error('끊김')).mockRejectedValue(rejected)
+      await edit('<p>첫 저장</p>')
+      await state().saveBody()
+      state().changeDraft('<p>더 고침</p>')
+      vi.mocked(getPostingBody).mockResolvedValue('<p>첫 저장</p>')
+
+      await state().saveBody()
+
+      expect(savePostingBody).toHaveBeenCalledTimes(3)
+      expect(state()).toMatchObject({ saveError: 'server가 준 이유', savingBody: false })
+    })
+
+    it('수정 화면을 새로 열거나 닫으면 기억을 지운다', async () => {
+      vi.mocked(savePostingBody).mockRejectedValue(new Error('끊김'))
+      await edit()
+      await state().saveBody()
+      state().startEdit()
+      expect(state().unconfirmedBodies).toEqual([])
+
+      state().changeDraft('<p>다시</p>')
+      await state().saveBody()
+      state().closeBody()
+      expect(state().unconfirmedBodies).toEqual([])
+    })
+
+    it('화면을 떠난 뒤에 온 저장 응답은 버린다', async () => {
+      const slow = deferred<string>()
+      vi.mocked(savePostingBody).mockReturnValue(slow.promise)
+      await edit()
+
+      const saving = state().saveBody()
+      state().leave()
+      slow.resolve('<p>늦음</p>')
+      await saving
+
+      expect(state()).toMatchObject({ bodyOpen: false, bodyHtml: null, editDraft: null, savingBody: false })
+    })
+  })
+
+  describe('공고 수정 창의 줄 맞추기', () => {
+    const saved = '<ul><li>a</li></ul>'
+    const formatted = '<ul>\n  <li>a</li>\n</ul>'
+
+    async function edit(bodyHtml = saved) {
+      vi.mocked(getPostingBody).mockResolvedValue(bodyHtml)
+      await state().open()
+      await state().openBody()
+      state().startEdit()
+    }
+
+    it('한 줄 본문은 정리해 보여주고 원래 본문은 그대로 둔다', async () => {
+      await edit()
+
+      expect(state()).toMatchObject({ editDraft: formatted, editOriginal: saved, bodyHtml: saved })
+    })
+
+    it.each([formatted, saved])('고치지 않은 %j는 묻지 않고 닫고 저장하지 않는다', async (draft) => {
+      await edit()
+      state().changeDraft(draft)
+
+      state().requestCloseBody()
+
+      expect(state()).toMatchObject({ bodyOpen: false, asking: null, editDraft: null })
+      expect(savePostingBody).not.toHaveBeenCalled()
+    })
+
+    it('고치면 닫기 전에 묻는다', async () => {
+      await edit()
+      state().changeDraft(formatted.replace('a', 'b'))
+
+      state().requestCloseBody()
+
+      expect(state()).toMatchObject({ bodyOpen: true, asking: 'unsaved' })
+    })
+
+    it('보이는 글을 저장하고 원래 본문은 정리 전 값으로 보낸다', async () => {
+      vi.mocked(savePostingBody).mockResolvedValue(formatted)
+      await edit()
+
+      await state().saveBody()
+
+      expect(savePostingBody).toHaveBeenCalledWith('A', formatted, saved)
+    })
+
+    it('정리하면 45,000자를 넘는 본문은 그대로 보여준다', async () => {
+      const long = `<ul><li>${'가'.repeat(45000 - saved.length + 1)}</li></ul>`
+
+      await edit(long)
+
+      expect(state()).toMatchObject({ editDraft: long, editOriginal: long })
+    })
   })
 
   describe('지원자 옮기기', () => {
@@ -749,6 +978,93 @@ describe('recruitStore', () => {
       await reloading
 
       expect(shown()?.interviewer_count).toBe(2)
+    })
+  })
+
+  describe('지난 지원자 추가', () => {
+    const counts = { DOCUMENT: 0, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 0, ONBOARDING: 0 }
+    const added: Applicant = {
+      applicant_id: 40,
+      name: '지원자A',
+      stage: 'DOCUMENT',
+      interview_round: 0,
+      applied_on: '2026-12-30',
+      career_summary: '',
+      portfolio_link: null,
+      days_in_stage: 0,
+      source_applicant_id: 12,
+      updated_at: 'added',
+    }
+
+    beforeEach(async () => {
+      vi.mocked(getPostings).mockResolvedValue(['A', 'B'].map((id) => ({ ...posting(id), stage_counts: counts })))
+      await state().open()
+    })
+
+    it('저장하는 동안에는 한 번만 보내고, 성공하면 카드와 인원 수가 바뀐다', async () => {
+      const slow = deferred<Applicant>()
+      vi.mocked(recommendApplicant).mockReturnValue(slow.promise)
+
+      const first = state().recommendApplicant(12, 'A')
+      await state().recommendApplicant(12, 'A')
+      expect(state().recommending).toBe(true)
+      slow.resolve(added)
+      await first
+
+      expect(recommendApplicant).toHaveBeenCalledExactlyOnceWith({ applicant_id: 12, posting_id: 'A' })
+      expect(state().recommending).toBe(false)
+      expect(shown()?.applicants).toEqual([added])
+      expect(state().postings[0].stage_counts?.DOCUMENT).toBe(1)
+    })
+
+    it('추가한 카드를 삭제하면 받은 수정시각을 보내고 카드와 인원 수가 준다', async () => {
+      vi.mocked(recommendApplicant).mockResolvedValue(added)
+      vi.mocked(deleteApplicant).mockResolvedValue()
+      await state().recommendApplicant(12, 'A')
+
+      await state().removeApplicant(40)
+
+      expect(deleteApplicant).toHaveBeenCalledExactlyOnceWith(40, 'added')
+      expect(shown()?.applicants).toEqual([])
+      expect(state().postings[0].stage_counts?.DOCUMENT).toBe(0)
+    })
+
+    it('이전 기록을 열면 그 공고를 펼치고 지원자를 고르며 적던 메모를 버린다', async () => {
+      vi.mocked(getBoard).mockImplementation(async (id) => ({
+        ...board(id),
+        applicants: id === 'B' ? [{ ...added, applicant_id: 12, stage: 'REJECTED' }] : [],
+      }))
+      state().changeMemo(1, '적던 메모')
+
+      await state().showApplicant('B', 12)
+
+      expect(state()).toMatchObject({ expandedId: 'B', selectedId: 12, memoDrafts: {} })
+    })
+
+    it('실패하면 에러를 던지고 잠금을 푼다', async () => {
+      vi.mocked(recommendApplicant).mockRejectedValue(new ApiError(400, 'CODE', '이미 이 공고에 있는 지원자입니다'))
+
+      await expect(state().recommendApplicant(12, 'A')).rejects.toThrow('이미 이 공고에')
+
+      expect(state().recommending).toBe(false)
+      expect(shown()?.applicants).toEqual([])
+    })
+
+    it('모든 보드를 받아 두었으면 다시 받지 않고, 없는 것이 있으면 한 번 더 받는다', async () => {
+      // 화면을 열 때의 한꺼번에 받기는 빈 목록이었다
+      vi.mocked(getBoards).mockClear().mockResolvedValue([board('A'), board('B')])
+
+      await state().loadAllBoards()
+      await state().loadAllBoards()
+
+      expect(getBoards).toHaveBeenCalledTimes(1)
+      expect(Object.keys(state().boards).sort()).toEqual(['A', 'B'])
+    })
+
+    it('모든 보드를 받지 못하면 에러를 던진다', async () => {
+      vi.mocked(getBoards).mockRejectedValue(new ApiError(500, 'CODE', '서버 오류'))
+
+      await expect(state().loadAllBoards()).rejects.toThrow('서버 오류')
     })
   })
 

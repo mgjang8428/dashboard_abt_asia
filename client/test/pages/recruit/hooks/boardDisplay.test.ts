@@ -20,6 +20,7 @@ const posting: PostingListItem = {
   title: '공고 A',
   status: '진행',
   link: null,
+  job: '',
   can_view_applicants: true,
   stage_counts: { DOCUMENT: 2, INTERVIEW_REQUEST: 0, INTERVIEW_DONE: 1, ONBOARDING: 1 },
   overdue_count: 2,
@@ -134,13 +135,27 @@ describe('boardDisplay', () => {
 
     expect(labels(hidden)).toEqual(['경력', '지원일', '서류'])
     expect(toDetail(hidden).days).toBeNull()
-    expect(labels({ ...applicant, email: '', desired_salary: '', memo: '' })).toEqual([
-      '경력',
-      '지원일',
-      '이메일',
-      '희망 연봉',
-      '서류',
-    ])
+    const admin = { ...applicant, skills: [], email: '', desired_salary: '', memo: '' }
+    expect(labels(admin)).toEqual(['스킬', '경력', '지원일', '이메일', '희망 연봉', '서류'])
+  })
+
+  it('직무가 있으면 경력 앞에 첫 항목으로 만든다', () => {
+    const { items } = toDetail(applicant, { job: '직무A' })
+
+    expect(items.slice(0, 2).map(({ label }) => label)).toEqual(['직무', '경력'])
+    expect(items[0]).toEqual({ label: '직무', icon: 'job', value: '직무A' })
+  })
+
+  it('직무가 비어 있으면 직무 항목을 만들지 않는다', () => {
+    expect(toDetail(applicant, { job: '' }).items.map(({ label }) => label)).toEqual(['경력', '지원일', '서류'])
+  })
+
+  it.each([
+    ['2026-12-01', '2026.12.01'],
+    ['12월 1일', '12월 1일'],
+    ['', ''],
+  ])('지원일 "%s"는 "%s"로 보여준다', (applied_on, text) => {
+    expect(toDetail({ ...applicant, applied_on }).items.find(({ label }) => label === '지원일')?.value).toBe(text)
   })
 
   it('며칠째, 연봉, 서류를 보여줄 값으로 만든다', () => {

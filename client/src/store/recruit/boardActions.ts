@@ -20,12 +20,14 @@ export interface BoardSlice {
   editOpen: boolean
   /** 펼친 공고의 보드를 받는다. 볼 수 없는 공고면 부르지 않는다. */
   loadBoard: () => Promise<void>
+  /** 받지 못한 공고가 있으면 모든 보드를 받는다. 실패하면 에러를 던진다. */
+  loadAllBoards: () => Promise<void>
   /** 같은 카드를 다시 고르면 닫는다. */
   toggleApplicant: (applicantId: number) => void
   setEditOpen: (open: boolean) => void
 }
 
-type BoardActions = Pick<BoardSlice, 'loadBoard' | 'toggleApplicant' | 'setEditOpen'>
+type BoardActions = Pick<BoardSlice, 'loadBoard' | 'loadAllBoards' | 'toggleApplicant' | 'setEditOpen'>
 
 /** 다른 공고를 펼치거나 접으면 지우는 상태. */
 export const emptyView = {
@@ -53,6 +55,11 @@ export function selectBoard({ boards, expandedId }: RecruitState): Board | null 
   return expandedId === null ? null : (boards[expandedId] ?? null)
 }
 
+/** 볼 수 있는 모든 공고의 보드를 받아 두었는지. */
+export function selectHasAllBoards({ postings, boards }: RecruitState): boolean {
+  return postings.every((posting) => !posting.can_view_applicants || posting.posting_id in boards)
+}
+
 /** 펼친 공고의 보드를 받지 못한 이유. */
 export function selectBoardFailure({ boardFailures, expandedId }: RecruitState): BoardFailure | null {
   return expandedId === null ? null : (boardFailures[expandedId] ?? null)
@@ -74,6 +81,7 @@ export function createBoardActions(
 ): BoardActions {
   return {
     loadBoard: () => sync.loadExpanded(),
+    loadAllBoards: () => sync.loadAll(),
 
     toggleApplicant(applicantId) {
       set({ selectedId: get().selectedId === applicantId ? null : applicantId })

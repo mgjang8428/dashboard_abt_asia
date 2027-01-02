@@ -1,7 +1,7 @@
 import type { InterviewerResult, ViewScope } from '../../invitation/dto/invitationDto.ts'
 import type { PostingResult } from '../../posting/dto/postingDto.ts'
 import type { AiProvider } from '../../setting/entity/aiProvider.ts'
-import type { Applicant, ApplicantProfile, ApplicantStage, BoardStage } from '../entity/applicant.ts'
+import type { Applicant, ApplicantChanges, ApplicantProfile, ApplicantStage, BoardStage } from '../entity/applicant.ts'
 
 /** 보드를 보는 사람. */
 export interface FindBoardsQuery {
@@ -17,6 +17,16 @@ export interface FindBoardQuery extends FindBoardsQuery {
 
 export interface CreateApplicantCommand extends ApplicantProfile {
     posting_id: string
+    skills: string[]
+    /** 요청한 관리자의 계정 번호. */
+    requester_id: number
+}
+
+export interface RecommendApplicantCommand {
+    /** 고른 불합격 지원자. */
+    applicant_id: number
+    /** 추가할 공고. */
+    posting_id: string
     /** 요청한 관리자의 계정 번호. */
     requester_id: number
 }
@@ -31,7 +41,7 @@ export interface MoveApplicantCommand {
 }
 
 /** 고치는 값만 담는다. 없는 값은 그대로 두고, 빈 문자열은 값을 지운다. */
-export interface UpdateApplicantCommand extends Partial<Omit<ApplicantProfile, 'memo'>> {
+export interface UpdateApplicantCommand extends Omit<ApplicantChanges, 'memo'> {
     applicant_id: number
     /** 화면이 받은 수정시각. 시트와 다르면 먼저 바뀐 것이다. */
     updated_at: string
@@ -65,6 +75,12 @@ export interface ApplicantResult {
     applied_on: string
     career_summary: string
     portfolio_link: string | null
+    /** 보드를 볼 수 있는 모두에게 담는다. */
+    skills: string[]
+    /** 전부 볼 수 있는 사람에게만 담는다. */
+    source_applicant_id?: number | null
+    /** 전부 볼 수 있는 사람에게만 담는다. */
+    phone?: string
     /** 연봉을 볼 수 있는 사람에게만 담는다. */
     resume_link?: string | null
     /** 옮긴 시각을 읽을 수 없으면 null. */
@@ -142,6 +158,7 @@ export function toApplicantResult(
         applied_on: applicant.applied_on,
         career_summary: applicant.career_summary,
         portfolio_link: applicant.portfolioWebLink(),
+        skills: applicant.skills,
         ...(!hidesPeriod && { days_in_stage: applicant.daysInStage(today), is_overdue: applicant.isOverdue(today) }),
         // 이력서 PDF에는 연봉이 적혀 있을 수 있어 연봉과 같이 막는다
         ...(scope !== 'WITHOUT_SALARY' && { resume_link: applicant.resumeWebLink(), desired_salary: applicant.desired_salary }),
@@ -149,6 +166,8 @@ export function toApplicantResult(
             memo: applicant.memo,
             memo_updated_at: applicant.memo_updated_at,
             email: applicant.email,
+            phone: applicant.phone,
+            source_applicant_id: applicant.source_applicant_id,
             updated_at: applicant.updated_at,
         }),
     }

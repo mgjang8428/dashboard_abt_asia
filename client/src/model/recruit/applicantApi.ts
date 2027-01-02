@@ -8,12 +8,15 @@ export interface NewApplicant {
   name: string
   applied_on: string
   email: string
+  phone: string
   career_summary: string
   resume_link: string
   portfolio_link: string
   /** 만원 단위의 숫자이거나 글. */
   desired_salary: string
   memo: string
+  /** 없으면 빈 배열. */
+  skills: string[]
 }
 
 /** 수정 창에서 고치는 값. 메모는 따로 저장한다. */
@@ -31,6 +34,14 @@ export interface MemoUpdate {
   applicant_id: number
   updated_at: string
   memo: string
+}
+
+/** 지난 지원자를 공고에 추가할 때 보내는 값. */
+export interface Recommendation {
+  /** 고른 불합격 지원자. */
+  applicant_id: number
+  /** 추가할 공고. */
+  posting_id: string
 }
 
 /** 지원자를 옮길 때 보내는 값. */
@@ -56,6 +67,11 @@ export interface ResumeExtract {
 /** 관리자만 쓸 수 있다. */
 export async function createApplicant(applicant: NewApplicant): Promise<Applicant> {
   return (await api.post<Applicant>('/admin/applicants', applicant)).data
+}
+
+/** 관리자만 쓸 수 있다. 새로 만든 지원자를 돌려준다. */
+export async function recommendApplicant(recommendation: Recommendation): Promise<Applicant> {
+  return (await api.post<Applicant>('/admin/applicants/recommend', recommendation)).data
 }
 
 /** 관리자만 쓸 수 있다. */
