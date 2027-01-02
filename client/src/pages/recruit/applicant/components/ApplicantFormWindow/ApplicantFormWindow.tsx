@@ -1,31 +1,55 @@
 import type { FormEvent } from 'react'
-import type { RegisterFormModel } from '../../../hooks/useApplicantForm.ts'
-import { useMediaQuery } from '../../../hooks/useMediaQuery.ts'
-import ApplicantDialog from '../../ApplicantDialog.tsx'
-import { useResumeFocus } from '../hooks/useResumeFocus.ts'
-import PdfPreview from './PdfPreview.tsx'
-import RegisterFields from './RegisterFields.tsx'
-import ResumeDropBox from './ResumeDropBox.tsx'
-import ResumeFileHeader from './ResumeFileHeader.tsx'
-import ResumeFileStatus from './ResumeFileStatus.tsx'
+import type { ApplicantForm } from '../../../../../model/recruit/applicantForm.ts'
+import type { ApplicantFormModel } from '../../hooks/useApplicantForm.ts'
+import { useMediaQuery } from '../../hooks/useMediaQuery.ts'
+import ApplicantDialog from './components/ApplicantDialog.tsx'
+import ApplicantFields from './components/ApplicantFields.tsx'
+import PdfPreview from './components/PdfPreview.tsx'
+import ResumeDropBox from './components/ResumeDropBox.tsx'
+import ResumeFileHeader from './components/ResumeFileHeader.tsx'
+import ResumeFileStatus from './components/ResumeFileStatus.tsx'
+import { useBlockFileDrop } from './hooks/useBlockFileDrop.ts'
+import { useResumeFocus } from './hooks/useResumeFocus.ts'
 
 /** 이력서를 옆에 둘 수 있는 화면. Tailwind의 lg와 같다. */
 const TWO_COLUMNS = '(min-width: 1024px)'
 
 interface Props {
+  title: string
   postingTitle: string
-  model: RegisterFormModel
+  /** 닫기 전에 한 번 더 묻는 창의 제목. */
+  discardTitle: string
+  submitLabel: string
+  savingLabel: string
+  model: ApplicantFormModel
+  hasMemo?: boolean
+  /** 고치지 않은 값 때문에 저장이 막히지 않게 브라우저의 기본 입력 검사를 끈다. */
+  noValidate?: boolean
+  /** 시트의 값을 읽을 수 없어 비어 보이는 칸. */
+  unreadable?: (keyof ApplicantForm)[]
   onClose: () => void
 }
 
-/** 지원자 등록 창의 모양. 그리면 바로 열린다. */
-function RegisterFormFrame({ postingTitle, model, onClose }: Props) {
+/** 지원자를 등록하고 고치는 창의 모양. 그리면 바로 열린다. */
+function ApplicantFormWindow({
+  title,
+  postingTitle,
+  discardTitle,
+  submitLabel,
+  savingLabel,
+  model,
+  hasMemo,
+  noValidate,
+  unreadable = [],
+  onClose,
+}: Props) {
   const { saving, error, ai, file, reading, submit, requestClose } = model
   const wideScreen = useMediaQuery(TWO_COLUMNS)
   // 고른 파일이 PDF로 확인된 뒤에만 넓힌다. 좁은 화면에서는 그리지 않는다
   const preview = wideScreen ? model.previewFile : null
   const wide = preview !== null && file !== null
-  const formRef = useResumeFocus(file !== null, model.previewFile, wideScreen)
+  const formRef = useResumeFocus(file !== null, model.previewFile)
+  useBlockFileDrop()
   const resume = file && {
     ai,
     file,
@@ -49,15 +73,20 @@ function RegisterFormFrame({ postingTitle, model, onClose }: Props) {
 
   return (
     <ApplicantDialog
-      title="지원자 등록"
-      discardTitle="등록 취소"
+      title={title}
+      discardTitle={discardTitle}
       model={model}
       onClose={onClose}
       className={wide ? 'h-[90vh] w-[calc(100%-3rem)] max-w-5xl overflow-hidden p-0' : 'w-full max-w-xl p-0'}
     >
-      <form ref={formRef} onSubmit={handleSubmit} className={wide ? 'flex h-full flex-col' : 'flex flex-col'}>
+      <form
+        ref={formRef}
+        onSubmit={handleSubmit}
+        noValidate={noValidate}
+        className={wide ? 'flex h-full flex-col' : 'flex flex-col'}
+      >
         <header className="border-b border-gray-200 py-4 pr-14 pl-6">
-          <h4>지원자 등록</h4>
+          <h4>{title}</h4>
           <p className="text-sm break-words text-gray-500">{postingTitle}</p>
         </header>
 
@@ -88,7 +117,7 @@ function RegisterFormFrame({ postingTitle, model, onClose }: Props) {
               />
             )}
 
-            <RegisterFields model={model} />
+            <ApplicantFields model={model} hasMemo={hasMemo} unreadable={unreadable} />
 
             {!wide && errorMessage}
           </div>
@@ -106,7 +135,7 @@ function RegisterFormFrame({ postingTitle, model, onClose }: Props) {
             취소
           </button>
           <button type="submit" disabled={saving || reading}>
-            {saving ? '등록하는 중...' : '등록'}
+            {saving ? savingLabel : submitLabel}
           </button>
         </div>
       </form>
@@ -125,4 +154,4 @@ function RegisterFormFrame({ postingTitle, model, onClose }: Props) {
   )
 }
 
-export default RegisterFormFrame
+export default ApplicantFormWindow

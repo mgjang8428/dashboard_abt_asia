@@ -97,7 +97,7 @@ export function unreadableFields({ applied_on, resume_link, portfolio_link }: Ap
   return fields
 }
 
-const PROFILE_FIELDS: (keyof ApplicantProfile)[] = [
+const PROFILE_FIELDS: Exclude<keyof ApplicantProfile, 'skills'>[] = [
   'name',
   'applied_on',
   'email',
@@ -108,17 +108,28 @@ const PROFILE_FIELDS: (keyof ApplicantProfile)[] = [
   'desired_salary',
 ]
 
+/** 순서와 대소문자까지 같은 목록인지. 공백, 빈 값, 겹친 값은 알약을 만들 때 이미 없앴다. */
+function isSameList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index])
+}
+
 /**
  * 고친 항목만 앞뒤 공백을 지워 담는다. 필수 값을 지웠으면 안내 문구를 돌려준다.
  * 고치지 않은 칸은 확인하지 않는다. 다만 고친 것이 있으면 이메일과 전화번호는 고치지 않았어도 비어 있지 않아야 한다.
  */
-export function toChanges(form: ApplicantForm, initial: ApplicantForm): Partial<ApplicantProfile> | string {
+export function toChanges(
+  form: ApplicantForm,
+  initial: ApplicantForm,
+  skills: string[],
+  initialSkills: string[],
+): Partial<ApplicantProfile> | string {
   const changes: Partial<ApplicantProfile> = Object.fromEntries(
     PROFILE_FIELDS.filter((field) => form[field].trim() !== initial[field].trim()).map((field) => [
       field,
       form[field].trim(),
     ]),
   )
+  if (!isSameList(skills, initialSkills)) changes.skills = skills
   if (changes.name === '') return '이름을 입력해 주세요'
   if (changes.applied_on === '') return '지원일을 입력해 주세요'
   if (Object.keys(changes).length === 0) return changes

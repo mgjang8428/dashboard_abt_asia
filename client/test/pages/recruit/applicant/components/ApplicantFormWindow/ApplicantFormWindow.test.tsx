@@ -1,21 +1,23 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { emptyApplicantForm, MAX_LENGTHS } from '../../../../../../../src/model/recruit/applicantForm.ts'
-import ApplicantFormDialog from '../../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/components/ApplicantFormDialog.tsx'
-import RegisterFormFrame from '../../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/components/RegisterFormFrame.tsx'
-import { handleSkillEnter } from '../../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/components/skillEnter.ts'
-import { blockFileDrop } from '../../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/hooks/useBlockFileDrop.ts'
-import { toResumeNotes, type RegisterFormModel } from '../../../../../../../src/pages/recruit/applicant/hooks/useApplicantForm.ts'
-import { useMediaQuery } from '../../../../../../../src/pages/recruit/applicant/hooks/useMediaQuery.ts'
+import { emptyApplicantForm, MAX_LENGTHS } from '../../../../../../src/model/recruit/applicantForm.ts'
+import ApplicantEditDialog from '../../../../../../src/pages/recruit/applicant/components/ApplicantDetail/components/ApplicantEditDialog.tsx'
+import RegisterApplicantDialog from '../../../../../../src/pages/recruit/applicant/components/RegisterApplicant/components/RegisterApplicantDialog.tsx'
+import ApplicantFormWindow from '../../../../../../src/pages/recruit/applicant/components/ApplicantFormWindow/ApplicantFormWindow.tsx'
+import { handleSkillEnter } from '../../../../../../src/pages/recruit/applicant/components/ApplicantFormWindow/components/skillEnter.ts'
+import { blockFileDrop } from '../../../../../../src/pages/recruit/applicant/components/ApplicantFormWindow/hooks/useBlockFileDrop.ts'
+import { toResumeNotes, type ApplicantFormModel } from '../../../../../../src/pages/recruit/applicant/hooks/useApplicantForm.ts'
+import type { Applicant } from '../../../../../../src/model/recruit/postingApi.ts'
+import { useMediaQuery } from '../../../../../../src/pages/recruit/applicant/hooks/useMediaQuery.ts'
 
-vi.mock('../../../../../../../src/pages/recruit/applicant/hooks/useMediaQuery.ts', () => ({
+vi.mock('../../../../../../src/pages/recruit/applicant/hooks/useMediaQuery.ts', () => ({
   useMediaQuery: vi.fn(() => false),
 }))
 
 const empty = emptyApplicantForm('2026-12-25')
 
-function render(state: Partial<RegisterFormModel> = {}) {
-  const model: RegisterFormModel = {
+function render(state: Partial<ApplicantFormModel> = {}) {
+  const model: ApplicantFormModel = {
     today: '2026-12-25',
     maxLengths: MAX_LENGTHS,
     form: empty,
@@ -49,17 +51,28 @@ function render(state: Partial<RegisterFormModel> = {}) {
     cancelConfirm: () => {},
     ...state,
   }
-  return renderToStaticMarkup(<RegisterFormFrame postingTitle="패키지디자이너" model={model} onClose={() => {}} />)
+  return renderToStaticMarkup(
+    <ApplicantFormWindow
+      title="지원자 등록"
+      postingTitle="패키지디자이너"
+      discardTitle="등록 취소"
+      submitLabel="등록"
+      savingLabel="등록하는 중..."
+      model={model}
+      hasMemo
+      onClose={() => {}}
+    />,
+  )
 }
 
 const box = '이력서 PDF를 여기에 끌어다 놓으세요'
 const blue = 'border-blue-300 bg-blue-50'
 const count = (html: string, text: string) => html.split(text).length - 1
 
-describe('RegisterFormFrame', () => {
+describe('ApplicantFormWindow', () => {
   it('칸이 정한 순서로 나오고 필수 칸에 별표가 있다', () => {
     const html = renderToStaticMarkup(
-      <ApplicantFormDialog postingId="P-1" postingTitle="패키지디자이너" names={[]} onSave={async () => {}} onClose={() => {}} />,
+      <RegisterApplicantDialog postingId="P-1" postingTitle="패키지디자이너" names={[]} onSave={async () => {}} onClose={() => {}} />,
     )
     const order = [
       '패키지디자이너', box, '이름 *', '전화번호 *', '이메일 *', '>스킬<', '경력 요약<textarea', '지원일 *',
@@ -145,7 +158,7 @@ describe('RegisterFormFrame', () => {
   })
 })
 
-describe('RegisterFormFrame 넓은 창과 크게 보기', () => {
+describe('ApplicantFormWindow 넓은 창과 크게 보기', () => {
   const previewFile = new File(['%PDF-1.4'], 'a.pdf', { type: 'application/pdf' })
   const picked = { file: { name: 'a.pdf', provider: 'gemini', status: 'reading' }, previewFile, reading: true } as const
   const preview = 'aria-label="이력서 미리보기"'
@@ -180,6 +193,86 @@ describe('RegisterFormFrame 넓은 창과 크게 보기', () => {
     expect(html).not.toContain('max-w-5xl')
     expect(html).not.toContain('크게 보기')
     expect(html).toContain(box)
+  })
+})
+
+const OFF = 'AI 기능이 비활성화되어 있습니다. 내용을 직접 적어 주세요'
+
+describe('ApplicantFormWindow AI 안내', () => {
+  it('다시 불러와 꺼져도 읽기 실패 안내는 남고, 같은 문구는 한 번만 보인다', () => {
+    const failed = (error: string) =>
+      render({ ai: { status: 'off' }, file: { name: 'a.pdf', provider: 'claude', status: 'failed', error } })
+
+    const noKey = failed('이력서 읽기를 아직 쓸 수 없습니다. 직접 적어 주세요')
+    expect(noKey).toMatch(/role="alert"[^>]*>이력서 읽기를 아직 쓸 수 없습니다/)
+    expect(noKey).toContain(OFF)
+    expect(failed(OFF).split(OFF)).toHaveLength(2)
+  })
+
+  it('저장하는 동안에는 파일을 바꾸거나 뺄 수 없다', () => {
+    const html = render({ saving: true, file: { name: 'a.pdf', provider: 'gemini', status: 'failed', error: '안내' } })
+
+    expect(html).toMatch(/type="file"[^>]*disabled=""/)
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="이력서 빼기"/)
+  })
+
+  it('이전 값은 읽은 값과 다를 때만 보이고, 경력 요약은 눌러 펼친다', () => {
+    const html = render({
+      readBy: 'claude',
+      form: { ...empty, name: '새이름', email: 'new@example.com', career_summary: '새 경력', desired_salary: '4500' },
+      marks: {
+        name: { previous: '' },
+        email: { previous: 'old@example.com' },
+        career_summary: { previous: '옛 경력' },
+        desired_salary: { previous: '4500' },
+      },
+    })
+
+    expect(html).toContain('이전 값: old@example.com')
+    expect(html).toMatch(/<summary[^>]*>이전 값 보기<\/summary><p[^>]*>옛 경력</)
+    expect(html.match(/이전 값/g)).toHaveLength(2)
+  })
+})
+
+describe('ApplicantEditDialog', () => {
+  const applicant: Applicant = {
+    applicant_id: 1,
+    name: '지원자A',
+    stage: 'ONBOARDING',
+    interview_round: 1,
+    applied_on: '2026-12-01',
+    career_summary: '',
+    portfolio_link: '',
+    resume_link: '',
+    email: 'a@example.com',
+    phone: '010-0000-0000',
+    skills: ['포토샵', '일본어'],
+  }
+  const edit = (values: Partial<Applicant> = {}) =>
+    renderToStaticMarkup(
+      <ApplicantEditDialog applicant={{ ...applicant, ...values }} onSave={async () => {}} onClose={() => {}} />,
+    )
+
+  it('읽을 수 없는 지원일과 링크는 비워 두고 칸마다 알린다', () => {
+    const html = edit({ applied_on: '12월 1일', resume_link: null, portfolio_link: null })
+
+    expect(html.match(/시트의 값을 읽을 수 없습니다. 비워 두면 그대로 둡니다/g)).toHaveLength(3)
+  })
+
+  it('등록 창과 같은 순서의 칸에 지금 값과 스킬 알약이 있고, 메모 칸은 없으며 버튼은 저장이다', () => {
+    const html = edit()
+    const order = [
+      '>정보 수정</h4>', box, '이름 *', '전화번호 *', '이메일 *', '>스킬<', '경력 요약<textarea', '지원일 *',
+      '희망 연봉 (만원)', '이력서 링크', '포트폴리오 링크', '>취소<', '>저장<',
+    ].map((text) => html.indexOf(text))
+
+    expect(order.every((at) => at >= 0)).toBe(true)
+    expect(order).toStrictEqual([...order].sort((a, b) => a - b))
+    expect(html).toContain('value="지원자A"')
+    expect(html).toContain('aria-label="포토샵 빼기"')
+    expect(html).toContain('aria-label="일본어 빼기"')
+    expect(html).not.toContain('한 줄 메모')
+    expect(html).not.toContain('시트의 값을 읽을 수 없습니다')
   })
 })
 

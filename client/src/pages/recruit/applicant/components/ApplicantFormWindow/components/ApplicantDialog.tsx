@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import ConfirmDialog from '../../../../components/ConfirmDialog.tsx'
-import type { ApplicantFormModel } from '../hooks/useApplicantForm.ts'
+import ConfirmDialog from '../../../../../../components/ConfirmDialog.tsx'
+import type { ApplicantFormModel } from '../../../hooks/useApplicantForm.ts'
 
 interface Props {
   title: string

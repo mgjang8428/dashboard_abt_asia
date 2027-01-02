@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { handleSkillEnter } from './skillEnter.ts'
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 
 /** 스킬을 하나씩 나눠 적는 칸. */
 function SkillInput({ skills, draft, disabled, marked, onType, onCommit, onRemove }: Props) {
+  const inputRef = useRef<HTMLInputElement>(null)
   const background = disabled ? 'bg-gray-100' : marked ? 'bg-blue-50' : 'bg-white'
 
   return (
@@ -32,7 +34,10 @@ function SkillInput({ skills, draft, disabled, marked, onType, onCommit, onRemov
               type="button"
               disabled={disabled}
               aria-label={`${skill} 빼기`}
-              onClick={() => onRemove(skill)}
+              onClick={() => {
+                onRemove(skill)
+                inputRef.current?.focus()
+              }}
               className="bg-transparent px-0.5 py-0 text-sm leading-none text-gray-500 hover:bg-transparent hover:text-gray-900"
             >
               ×
@@ -40,6 +45,7 @@ function SkillInput({ skills, draft, disabled, marked, onType, onCommit, onRemov
           </span>
         ))}
         <input
+          ref={inputRef}
           id="applicant-skills"
           value={draft}
           disabled={disabled}

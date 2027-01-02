@@ -42,7 +42,7 @@ describe('addResume', () => {
   it('수정 창은 읽어서 달라진 항목만 보낸다', () => {
     const { form } = addResume(start, extract({ name: '원래이름', email: 'new@example.com' }))
 
-    expect(toChanges(form, original)).toStrictEqual({ email: 'new@example.com' })
+    expect(toChanges(form, original, [], [])).toStrictEqual({ email: 'new@example.com' })
   })
 })
 

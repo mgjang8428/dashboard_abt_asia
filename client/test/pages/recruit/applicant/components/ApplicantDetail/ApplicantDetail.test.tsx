@@ -320,7 +320,8 @@ describe('ApplicantDetail', () => {
     expect(html).toMatch(/<button type="submit">저장<\/button>/)
   })
 
-  it('정보 수정 창은 지금 값을 채우고, 메모 칸이 없으며, 읽을 수 없는 칸을 알린다', () => {
+  it('정보 수정 창은 지금 값을 채우고, 메모 칸이 없으며, 공고 이름과 읽을 수 없는 칸을 알린다', () => {
+    recruit.state = { expandedId: 'P-1', boards: { 'P-1': { posting: { title: '패키지디자이너' } } } }
     const source = { ...applicant, applied_on: '12월 1일', resume_link: null, portfolio_link: 'https://example.com/p' }
     const html = renderToStaticMarkup(
       <ApplicantEditDialog applicant={source} onSave={async () => {}} onClose={() => {}} />,
@@ -329,6 +330,7 @@ describe('ApplicantDetail', () => {
     expect(html).toContain('value="지원자A"')
     expect(html).toContain('value="https://example.com/p"')
     expect(html).not.toContain('한 줄 메모')
+    expect(html).toContain('패키지디자이너</p>')
     expect(html).toContain('noValidate=""')
     expect(html.match(/시트의 값을 읽을 수 없습니다. 비워 두면 그대로 둡니다/g)).toHaveLength(2)
   })

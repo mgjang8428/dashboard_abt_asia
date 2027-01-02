@@ -284,7 +284,7 @@ A_이력서.pdf 크게 보기 파일 바꾸기 ✕ | 파란 칸은 [AI]가 이�
 - [ ] 정보 수정 창에서 PDF를 고르면 등록 창처럼 넓어지고 미리보기가 나온다. 바뀐 칸은 파랗고 이전 값이 보이며, 파일을 빼면 되돌아간다.
 - [ ] 정보 수정 창에서 스킬을 더하거나 지우면 `skills`를 보내고, 모두 지우면 `[]`을 보낸다. 스킬을 바꾸지 않으면 `skills`를 보내지 않는다. 바뀐 것이 없으면 아무것도 보내지 않고 닫는다.
 - [ ] 정보 수정 창에서 스킬만 바꾸고 닫으면 한 번 더 묻는다. 저장에 실패하면(다른 사람이 먼저 고침 포함) 적은 값과 알약이 남고 이유가 보인다.
-- [ ] `ApplicantFormFrame`과 `ResumePicker`가 코드에 없다.
+- [x] `ApplicantFormFrame`과 `ResumePicker`가 코드에 없다.
 
 직접 확인 (지어낸 이력서와 가짜 데이터만 쓴다)
 
@@ -313,8 +313,8 @@ A_이력서.pdf 크게 보기 파일 바꾸기 ✕ | 파란 칸은 [AI]가 이�
 4. (완료) client: `pdfjs-dist` 추가, 넓은 창과 미리보기, 좁은 화면, 1단계의 임시 실험 화면과 그 테스트 지우기 — 테스트. 빌드한 `dist/index.html`의 크기를 적는다. 화면은 6단계에서 `kjw` 웹앱으로 확인한다
 5. 문서(5장 "다른 명세에서 바뀌는 곳")와 전체 검사. 8단계 뒤에 한다
 6. (배포 완료, 2027-01-02. 6장의 남은 확인은 9단계에서 함께 한다) `kjw` 웹앱에 배포하고 6장의 "직접 확인"을 한다. 작업자가 미리보기까지 만든 뒤 배포하기로 함 (2027-01-02). 첫 화면 시간의 "넣기 전" 값은 배포하기 전에 먼저 잰다
-7. server: `PUT /admin/applicants`의 `skills` — 테스트
-8. client: 창 모양을 함께 쓰는 곳으로 옮기고 정보 수정 창에 쓰기, 스킬 고치기, 공고 이름 넘기기, 두 창의 키보드 위치, `ApplicantFormFrame`과 `ResumePicker` 지우기 — 테스트
+7. (완료) server: `PUT /admin/applicants`의 `skills` — 테스트
+8. (완료) client: 창 모양을 함께 쓰는 곳으로 옮기고 정보 수정 창에 쓰기, 스킬 고치기, 공고 이름 넘기기, 두 창의 키보드 위치, `ApplicantFormFrame`과 `ResumePicker` 지우기 — 테스트
 9. 작업자가 승인하면 `kjw` 웹앱에 배포하고 6장의 남은 "직접 확인"을 한다
 
 **고칠 기존 테스트**: 등록 요청에 `skills`가 없는 server 테스트, 등록 창의 값을 비교하는 `applicantForm.test.ts`와 `applicantFormStore.test.ts`. 7, 8단계에서는 정보 수정 창을 그리는 `ApplicantDetail.test.tsx`, 창과 함께 옮길 `RegisterFormFrame.test.tsx`를 고친다. `ApplicantFormFrame.test.tsx`는 지우되, 정보 수정 창의 확인은 새 테스트로 옮긴다.

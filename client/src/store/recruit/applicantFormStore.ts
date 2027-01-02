@@ -61,7 +61,7 @@ export interface ApplicantFormState {
   result: ResumeExtract | null
   /** 자동으로 바꾼 뒤 고치지 않은 칸. */
   marks: AutofillMarks
-  /** 등록 창의 스킬 알약. */
+  /** 스킬 알약. */
   skills: string[]
   /** 스킬 칸에 적다 만 글자. */
   skillDraft: string
@@ -102,6 +102,8 @@ interface Options {
 
 interface FormOptions<T> {
   initial: ApplicantForm
+  /** 창을 열 때의 스킬 알약. */
+  initialSkills?: string[]
   /** 보낼 값. 문자열은 안내 문구이고, null은 보낼 것이 없어 바로 닫는다. */
   toPayload: (form: ApplicantForm, skills: string[]) => T | string | null
   isDirty: (form: ApplicantForm, skills: string[]) => boolean
@@ -122,7 +124,7 @@ function isAutofillField(field: keyof ApplicantForm): field is AutofillField {
 }
 
 /** 지원자 입력 창의 상태와 동작. 창마다 하나씩 만든다. */
-function createFormStore<T extends object>({ initial, toPayload, isDirty, isDuplicate, save, extract, loadSetting }: FormOptions<T>) {
+function createFormStore<T extends object>({ initial, initialSkills = [], toPayload, isDirty, isDuplicate, save, extract, loadSetting }: FormOptions<T>) {
   return createStore<ApplicantFormState>()((set, get) => {
     // 취소했거나 다른 파일을 고른 뒤에 온 결과를 버리려고 번호를 매긴다
     let reads = 0
@@ -164,7 +166,7 @@ function createFormStore<T extends object>({ initial, toPayload, isDirty, isDupl
       previewFile: null,
       result: null,
       marks: {},
-      skills: [],
+      skills: initialSkills,
       skillDraft: '',
       dropError: null,
 
@@ -311,21 +313,34 @@ export function createApplicantFormStore({
   })
 }
 
+interface EditOptions {
+  initial: ApplicantForm
+  /** 저장되어 있는 스킬. */
+  skills: string[]
+  save: (changes: Partial<ApplicantProfile>) => Promise<void>
+  extract?: Extract
+  loadSetting?: LoadAiSetting
+}
+
 /** 정보 수정 창. 고친 항목만 보내고, 같은 이름은 묻지 않는다. */
-export function createApplicantEditStore(
-  initial: ApplicantForm,
-  save: (changes: Partial<ApplicantProfile>) => Promise<void>,
-  extract: Extract = extractResume,
-  loadSetting: LoadAiSetting = getAiSetting,
-) {
+export function createApplicantEditStore({
+  initial,
+  skills: initialSkills,
+  save,
+  extract = extractResume,
+  loadSetting = getAiSetting,
+}: EditOptions) {
+  const changesOf = (form: ApplicantForm, skills: string[]) => toChanges(form, initial, skills, initialSkills)
+
   return createFormStore<Partial<ApplicantProfile>>({
     initial,
-    toPayload: (form) => {
-      const changes = toChanges(form, initial)
+    initialSkills,
+    toPayload: (form, skills) => {
+      const changes = changesOf(form, skills)
       return typeof changes !== 'string' && Object.keys(changes).length === 0 ? null : changes
     },
-    isDirty: (form) => {
-      const changes = toChanges(form, initial)
+    isDirty: (form, skills) => {
+      const changes = changesOf(form, skills)
       return typeof changes === 'string' || Object.keys(changes).length > 0
     },
     save,

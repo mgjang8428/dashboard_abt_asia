@@ -87,7 +87,7 @@ describe('applicantFormStore', () => {
 
   it('연락처가 빈 지원자의 이름만 고치면 보내지 않고, 고친 것이 없으면 묻지 않고 닫는다', async () => {
     const blank = { ...current, email: '', phone: '' }
-    const store = createApplicantEditStore(blank, save)
+    const store = createApplicantEditStore({ initial: blank, skills: [], save })
     store.getState().change('name', '지원자B')
 
     await store.getState().submit()
@@ -95,7 +95,7 @@ describe('applicantFormStore', () => {
     expect(save).not.toHaveBeenCalled()
     expect(store.getState()).toMatchObject({ error: '이메일을 입력해 주세요', done: false })
 
-    const untouched = createApplicantEditStore(blank, save)
+    const untouched = createApplicantEditStore({ initial: blank, skills: [], save })
     untouched.getState().requestClose()
     expect(untouched.getState()).toMatchObject({ done: true, confirming: null })
   })
@@ -134,7 +134,7 @@ describe('applicantFormStore', () => {
   })
 
   it('수정 창은 바뀐 항목만 보내고 같은 이름은 묻지 않는다', async () => {
-    const store = createApplicantEditStore(current, save)
+    const store = createApplicantEditStore({ initial: current, skills: [], save })
     store.getState().change('name', '지원자B')
 
     await store.getState().submit()
@@ -144,7 +144,7 @@ describe('applicantFormStore', () => {
   })
 
   it('수정 창에서 고친 것이 없으면 보내지 않고 닫는다', async () => {
-    const store = createApplicantEditStore(current, save)
+    const store = createApplicantEditStore({ initial: current, skills: [], save })
     store.getState().change('name', ' 지원자A ')
 
     await store.getState().submit()
@@ -155,7 +155,7 @@ describe('applicantFormStore', () => {
 
   it('수정에 실패하면 입력한 값을 두고 이유를 보여주며, 닫으려 하면 한 번 더 묻는다', async () => {
     save.mockRejectedValueOnce(new ApiError(400, 'CODE', '다른 사람이 먼저 바꿨습니다'))
-    const store = createApplicantEditStore(current, save)
+    const store = createApplicantEditStore({ initial: current, skills: [], save })
     store.getState().change('desired_salary', '4500')
 
     await store.getState().submit()
@@ -199,7 +199,7 @@ function deferred() {
   return { resolve, reject }
 }
 
-const closedEdit = () => createApplicantEditStore(filled, save, extract, loadSetting)
+const closedEdit = () => createApplicantEditStore({ initial: filled, skills: [], save, extract, loadSetting })
 const closedRegister = () =>
   createApplicantFormStore({ postingId: 'P-1', names: [], today: '2026-12-25', save, extract, loadSetting })
 
@@ -738,5 +738,82 @@ describe('applicantFormStore 스킬', () => {
 
     expect(store.getState().file).toMatchObject({ status: 'failed' })
     expect(store.getState().previewFile).not.toBeNull()
+  })
+})
+
+describe('applicantFormStore 수정 창의 스킬', () => {
+  beforeEach(() => {
+    save.mockReset().mockResolvedValue()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  const editSkills = (skills = ['포토샵', '일본어']) => createApplicantEditStore({ initial: current, skills, save })
+
+  it('저장되어 있는 스킬을 채우고, 바꾸지 않으면 보내지 않고 닫는다', async () => {
+    const store = editSkills()
+    expect(store.getState().skills).toStrictEqual(['포토샵', '일본어'])
+    store.getState().typeSkill(' 포토샵 ')
+
+    await store.getState().submit()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(store.getState().done).toBe(true)
+  })
+
+  it('더하거나 지우면 목록 전체를 보내고, 모두 지우면 빈 배열을 보낸다', async () => {
+    const added = editSkills()
+    added.getState().typeSkill('영어')
+    await added.getState().submit()
+    expect(save).toHaveBeenLastCalledWith({ skills: ['포토샵', '일본어', '영어'] })
+
+    const cleared = editSkills()
+    cleared.getState().removeSkill('포토샵')
+    cleared.getState().removeSkill('일본어')
+    await cleared.getState().submit()
+    expect(save).toHaveBeenLastCalledWith({ skills: [] })
+  })
+
+  it('스킬을 바꾸지 않고 다른 칸을 고치면 skills를 보내지 않는다', async () => {
+    const store = editSkills()
+    store.getState().change('name', '지원자B')
+
+    await store.getState().submit()
+
+    expect(save).toHaveBeenCalledExactlyOnceWith({ name: '지원자B' })
+  })
+
+  it.each([
+    ['알약', (store: ReturnType<typeof editSkills>) => store.getState().removeSkill('포토샵')],
+    ['적다 만 글자', (store: ReturnType<typeof editSkills>) => store.getState().typeSkill('영어')],
+  ])('%s만 바꾸고 닫으려 하면 한 번 더 묻는다', (_, change) => {
+    const store = editSkills()
+    change(store)
+
+    store.getState().requestClose()
+
+    expect(store.getState()).toMatchObject({ confirming: 'discard', done: false })
+  })
+
+  it('저장에 실패하면 알약이 남고 이유를 보여준다', async () => {
+    save.mockRejectedValueOnce(new ApiError(400, 'CODE', '다른 사람이 먼저 바꿨습니다'))
+    const store = editSkills()
+    store.getState().typeSkill('영어,')
+
+    await store.getState().submit()
+
+    expect(store.getState()).toMatchObject({ error: '다른 사람이 먼저 바꿨습니다', done: false })
+    expect(store.getState().skills).toStrictEqual(['포토샵', '일본어', '영어'])
+  })
+
+  it('이메일이 빈 지원자의 스킬만 고치면 보내지 않고 알린다', async () => {
+    const store = createApplicantEditStore({ initial: { ...current, email: '' }, skills: [], save })
+    store.getState().typeSkill('영어')
+
+    await store.getState().submit()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(store.getState().error).toBe('이메일을 입력해 주세요')
   })
 })

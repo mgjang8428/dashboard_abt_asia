@@ -1,16 +1,24 @@
 import type { ApplicantForm } from '../../../../../../model/recruit/applicantForm.ts'
 import type { AutofillField, AutofillMark } from '../../../../../../model/recruit/resumeAutofill.ts'
-import type { RegisterFormModel } from '../../../hooks/useApplicantForm.ts'
-import MarkNote from '../../MarkNote.tsx'
-import { markId } from '../../markId.ts'
+import type { ApplicantFormModel } from '../../../hooks/useApplicantForm.ts'
+import MarkNote from './MarkNote.tsx'
+import { markId } from './markId.ts'
 import SkillInput from './SkillInput.tsx'
 
 const labelStyle = 'flex min-w-0 flex-col gap-1'
 const rowStyle = 'grid gap-4 sm:grid-cols-2'
 const markedStyle = 'border-blue-300 bg-blue-50'
 
-/** 등록 창의 입력 칸. */
-function RegisterFields({ model }: { model: RegisterFormModel }) {
+interface Props {
+  model: ApplicantFormModel
+  /** 한 줄 메모 칸을 둔다. */
+  hasMemo?: boolean
+  /** 시트의 값을 읽을 수 없어 비어 보이는 칸. */
+  unreadable: (keyof ApplicantForm)[]
+}
+
+/** 창의 입력 칸. */
+function ApplicantFields({ model, hasMemo, unreadable }: Props) {
   const { today, maxLengths, form, saving, readBy, change } = model
   /** 전화번호와 스킬은 지금 AI가 읽지 않지만, 읽게 되면 같은 방식으로 파랗게 보인다. */
   const marks: Partial<Record<AutofillField | 'phone' | 'skills', AutofillMark>> = model.marks
@@ -30,8 +38,13 @@ function RegisterFields({ model }: { model: RegisterFormModel }) {
   })
 
   const markNote = (name: AutofillField) => (
-    <MarkNote name={name} mark={marks[name]} value={form[name]} readBy={readBy} quiet />
+    <MarkNote name={name} mark={marks[name]} value={form[name]} readBy={readBy} />
   )
+
+  const unreadableHint = (name: keyof ApplicantForm) =>
+    unreadable.includes(name) && (
+      <small className="font-normal text-yellow-800">시트의 값을 읽을 수 없습니다. 비워 두면 그대로 둡니다</small>
+    )
 
   return (
     <>
@@ -91,6 +104,7 @@ function RegisterFields({ model }: { model: RegisterFormModel }) {
         <label className={`${labelStyle} self-start`}>
           지원일 *
           <input type="date" required max={today} {...field('applied_on')} />
+          {unreadableHint('applied_on')}
         </label>
         <div className={labelStyle}>
           <label className={labelStyle}>
@@ -106,19 +120,23 @@ function RegisterFields({ model }: { model: RegisterFormModel }) {
         <label className={labelStyle}>
           이력서 링크
           <input placeholder="https://" maxLength={maxLengths.resume_link} {...field('resume_link')} />
+          {unreadableHint('resume_link')}
         </label>
         <label className={labelStyle}>
           포트폴리오 링크
           <input placeholder="https://" maxLength={maxLengths.portfolio_link} {...field('portfolio_link')} />
+          {unreadableHint('portfolio_link')}
         </label>
       </div>
 
-      <label className={labelStyle}>
-        한 줄 메모
-        <input maxLength={maxLengths.memo} {...field('memo')} />
-      </label>
+      {hasMemo && (
+        <label className={labelStyle}>
+          한 줄 메모
+          <input maxLength={maxLengths.memo} {...field('memo')} />
+        </label>
+      )}
     </>
   )
 }
 
-export default RegisterFields
+export default ApplicantFields
