@@ -49,11 +49,12 @@
 |---|---|---|
 | `widget_id` | number / null | 칸 번호. 저장하기 전에는 `null`이고, 저장할 때 repository가 매긴다 |
 | `title` | string | 제목 |
+| `metric_id` | string | 고른 지표의 코드. 고르지 않았으면 빈 문자열([0016](0016_dashboard-metric.md)) |
 | `created_at` | string | 추가한 시각 |
-| `updated_at` | string | 제목을 바꾼 시각. 추가할 때는 `created_at`과 같다 |
+| `updated_at` | string | 제목이나 지표를 바꾼 시각. 추가할 때는 `created_at`과 같다 |
 | `deleted_at` | string | 삭제한 시각. 비어 있으면 유효한 칸 |
 
-메서드는 `static create`, `isActive`, `rename`(실제로 바뀌었는지 반환), `softDelete`다.
+메서드는 `static create`, `isActive`, `update`(제목과 지표를 바꾸고, 실제로 바뀌었는지 반환), `softDelete`다.
 
 ### 도메인 규칙
 
@@ -72,7 +73,7 @@
 
 - 화면이 받은 `updated_at`을 함께 보낸다. 시트의 값과 다르면 다른 사람이 먼저 바꾼 것이므로 저장하지 않는다.
 - 없는 칸과 이미 삭제된 칸은 똑같이 "칸이 없습니다"(400)로 거부한다.
-- 공백을 지운 제목이 지금과 같으면 시트에 쓰지 않고, `updated_at`도 바꾸지 않고, 로그도 남기지 않는다.
+- 공백을 지운 제목과 지표가 모두 지금과 같으면 시트에 쓰지 않고, `updated_at`도 바꾸지 않고, 로그도 남기지 않는다.
 - 삭제는 `삭제시각`만 적는다. 행을 지우지 않고 `수정시각`도 바꾸지 않는다.
 
 **권한 확인과 잠금** (제안. 지원자 관리와 같음)
@@ -94,6 +95,7 @@
 | 3 | `등록시각` | `created_at` | `2026-12-30T10:00:00+09:00` |
 | 4 | `수정시각` | `updated_at` | `2026-12-30T10:00:00+09:00` |
 | 5 | `삭제시각` | `deleted_at` | (빈 칸) |
+| 6 | `지표` | `metric_id` | `hires` ([0016](0016_dashboard-metric.md)에서 추가) |
 
 - 코드는 헤더 이름으로 찾으므로 열 순서가 달라도 된다. 탭과 헤더는 사람이 만든다.
 - `sequences`에 `대시보드_칸`과 `0`을 한 행 추가한다. 코드가 마지막 번호를 여기에 적는다. 삭제한 칸의 번호는 다시 쓰지 않는다.
@@ -140,11 +142,11 @@ domain/dashboard/service/widgetService.ts
 | Method | URL | 요청 (`params` / `data`) | 응답 `data` | 에러 |
 |---|---|---|---|---|
 | GET | `/dashboard/widgets` | | `{ widgets: Widget[] }` | 401, 403 |
-| POST | `/admin/dashboard/widgets` | `data`: `{ title }` | 추가한 칸 | 400, 401, 403 |
-| PUT | `/admin/dashboard/widgets` | `data`: `{ widget_id, updated_at, title }` | 바뀐 칸 | 400, 401, 403 |
+| POST | `/admin/dashboard/widgets` | `data`: `{ title, metric_id }` | 추가한 칸 | 400, 401, 403 |
+| PUT | `/admin/dashboard/widgets` | `data`: `{ widget_id, updated_at, title, metric_id }` | 바뀐 칸 | 400, 401, 403 |
 | DELETE | `/admin/dashboard/widgets` | `params`: `{ widget_id, updated_at }` | `null` | 400, 401, 403 |
 
-칸 하나의 모양:
+칸 하나의 모양. 여기에 더해지는 `metric_id`, `metric`과 지표의 에러는 [0016](0016_dashboard-metric.md) 4장에 있다:
 
 ```json
 { "widget_id": 1, "title": "월별 인원", "updated_at": "2026-12-30T10:00:00+09:00" }
@@ -172,7 +174,7 @@ domain/dashboard/service/widgetService.ts
 
 ## 5. 화면
 
-모양과 문구는 모두 제안이다.
+모양과 문구는 모두 제안이다. 칸 안의 "아직 내용이 없습니다"는 [0016](0016_dashboard-metric.md)에서 지표의 숫자나 안내 문구로 바뀌었다.
 
 ```
 대시보드                                              [칸 추가]
@@ -196,7 +198,7 @@ domain/dashboard/service/widgetService.ts
 
 **추가·수정 창**
 
-- 같은 창을 쓴다. 제목은 "칸 추가"나 "칸 수정"이고, 입력은 `제목` 하나, 버튼은 **취소**, **저장**이다. 수정할 때는 지금 제목이 채워져 있다.
+- 같은 창을 쓴다. 제목은 "칸 추가"나 "칸 수정"이고, 입력은 `제목`과 `지표`([0016](0016_dashboard-metric.md)), 버튼은 **취소**, **저장**이다. 수정할 때는 지금 제목이 채워져 있다.
 - 제목이 비었거나 공백뿐이면 **저장**을 누를 수 없다. 입력 칸은 50자까지만 받는다.
 - 저장하는 동안 버튼을 막고 창을 닫지 않는다. 두 번 눌러도 한 번만 보낸다.
 - 성공하면 창을 닫고 화면에 바로 반영한다. 실패하면 창과 적은 내용을 그대로 두고 이유를 보여준다.
@@ -294,6 +296,7 @@ feature 웹앱에서 직접 확인 (가짜 데이터)
 | 날짜 | 변경 내용 | 이유 |
 |---|---|---|
 | 2027-01-03 | 번호를 0012에서 0015로 바꿈 | 다른 명세와 번호가 겹침 |
+| 2027-01-03 | 칸에 지표를 더함: `metric_id`, `지표` 열, API의 요청과 응답, 칸과 창의 화면 | [0016](0016_dashboard-metric.md) 승인 |
 
 ## 9. 확인할 것과 알려진 제한
 

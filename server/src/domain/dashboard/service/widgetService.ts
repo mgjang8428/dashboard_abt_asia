@@ -13,9 +13,11 @@ import {
 } from '../dto/widgetDto.ts'
 import { Widget } from '../entity/widget.ts'
 import type { WidgetRepository, WidgetRow } from '../repository/widgetRepository.ts'
+import type { MetricService } from './metricService.ts'
 
 export interface WidgetServiceDeps {
     widgetRepository: WidgetRepository
+    metricService: MetricService
     accountService: AccountService
     lock: Lock
     logger: Logger
@@ -25,13 +27,15 @@ export interface WidgetServiceDeps {
 /** 대시보드의 칸을 추가, 조회, 수정, 삭제한다. 추가, 수정, 삭제는 관리자만 한다. */
 export class WidgetService {
     private readonly widgetRepository: WidgetRepository
+    private readonly metricService: MetricService
     private readonly accountService: AccountService
     private readonly lock: Lock
     private readonly logger: Logger
     private readonly now: () => Date
 
-    constructor({ widgetRepository, accountService, lock, logger, now }: WidgetServiceDeps) {
+    constructor({ widgetRepository, metricService, accountService, lock, logger, now }: WidgetServiceDeps) {
         this.widgetRepository = widgetRepository
+        this.metricService = metricService
         this.accountService = accountService
         this.lock = lock
         this.logger = logger
@@ -39,9 +43,10 @@ export class WidgetService {
     }
 
     /** 칸을 맨 뒤에 추가한다. */
-    create({ title, requester_id }: CreateWidgetCommand): WidgetResult {
+    create({ title, metric_id, requester_id }: CreateWidgetCommand): WidgetResult {
         const widget = this.runAsAdmin(requester_id, () => {
-            const created = Widget.create(title, formatDateTime(this.now()))
+            this.assertSelectable(metric_id)
+            const created = Widget.create(title, metric_id ?? '', formatDateTime(this.now()))
             // 읽을 수 없는 행이 있으면 새 번호가 겹칠 수 있어 저장하지 않는다
             const invalidRows = this.widgetRepository.findInvalidRows()
             if (invalidRows.length > 0) {
@@ -50,28 +55,29 @@ export class WidgetService {
             return this.widgetRepository.insert(created)
         })
         this.logger.info(`대시보드 칸 추가: 칸 ${widget.widget_id}번`)
-        return toWidgetResult(widget)
+        return this.toResult(widget)
     }
 
     /** 삭제되지 않은 칸을 추가한 순서대로 반환한다. */
     findAll(): WidgetResult[] {
-        return this.widgetRepository.findAll().map(toWidgetResult)
+        return this.widgetRepository.findAll().map((widget) => this.toResult(widget))
     }
 
-    /** 칸의 제목을 고친다. 같은 제목이면 아무것도 쓰지 않는다. */
-    update({ widget_id, updated_at, title, requester_id }: UpdateWidgetCommand): WidgetResult {
+    /** 칸의 제목과 지표를 고친다. 둘 다 같으면 아무것도 쓰지 않는다. */
+    update({ widget_id, updated_at, title, metric_id, requester_id }: UpdateWidgetCommand): WidgetResult {
         const { widget, changed } = this.runAsAdmin(requester_id, () => {
             const row = this.getUnchangedRow(widget_id, updated_at)
-            const changed = row.widget.rename(title, formatDateTime(this.now()))
+            this.assertSelectable(metric_id, row.widget.metric_id)
+            const changed = row.widget.update(title, metric_id ?? '', formatDateTime(this.now()))
             if (changed) {
-                this.widgetRepository.updateTitle(row)
+                this.widgetRepository.updateContent(row)
             }
             return { widget: row.widget, changed }
         })
         if (changed) {
             this.logger.info(`대시보드 칸 수정: 칸 ${widget_id}번`)
         }
-        return toWidgetResult(widget)
+        return this.toResult(widget)
     }
 
     /** 칸을 삭제 상태로 바꾼다. 수정시각은 그대로 둔다. */
@@ -106,5 +112,23 @@ export class WidgetService {
             throw new DomainError('다른 사람이 먼저 바꿨습니다. 새로고침해 주세요')
         }
         return row
+    }
+
+    /**
+     * 고를 수 있는 지표인지 확인한다. null은 고르지 않은 것이다.
+     * 이미 저장된 지표는 목록에서 빠졌어도 그대로 둘 수 있다.
+     */
+    private assertSelectable(metricId: string | null, storedId = ''): void {
+        if (metricId === null || (metricId !== '' && metricId === storedId)) {
+            return
+        }
+        if (!this.metricService.findAll().some((metric) => metric.metric_id === metricId)) {
+            throw new DomainError('없는 지표입니다. 다시 골라 주세요')
+        }
+    }
+
+    /** 칸에 지표의 숫자를 붙인다. */
+    private toResult(widget: Widget): WidgetResult {
+        return toWidgetResult(widget, this.metricService.findData(widget.metric_id))
     }
 }

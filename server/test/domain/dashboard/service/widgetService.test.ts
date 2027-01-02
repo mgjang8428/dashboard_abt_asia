@@ -10,15 +10,18 @@ function setUp() {
 
     const service = cradle.widgetService
     const records = () => cradle.widgetSheet.read().rows.map(({ record }) => record)
-    const create = (title = '월별 인원', requester_id = account_id) => service.create({ title, requester_id })
-    const update = (widget: { widget_id: number, updated_at: string }, title: string, requester_id = account_id) =>
-        service.update({ widget_id: widget.widget_id, updated_at: widget.updated_at, title, requester_id })
+    const create = (title = '월별 인원', requester_id = account_id, metric_id: string | null = null) =>
+        service.create({ title, metric_id, requester_id })
+    const update = (
+        widget: { widget_id: number, updated_at: string }, title: string, requester_id = account_id,
+        metric_id: string | null = null,
+    ) => service.update({ widget_id: widget.widget_id, updated_at: widget.updated_at, title, metric_id, requester_id })
     const remove = (widget: { widget_id: number, updated_at: string }, requester_id = account_id) =>
         service.delete({ widget_id: widget.widget_id, updated_at: widget.updated_at, requester_id })
 
     /** 시트에 칸 한 행을 바로 넣는다. */
     const insertRow = (id: string, title: string) => cradle.widgetSheet.append({
-        칸_id: id, 제목: title, 등록시각: 'at', 수정시각: 'at', 삭제시각: '',
+        칸_id: id, 제목: title, 등록시각: 'at', 수정시각: 'at', 삭제시각: '', 지표: '',
     })
 
     return { cradle, adminId: account_id, service, records, create, update, remove, insertRow }
@@ -30,9 +33,10 @@ describe('widgetService.create', () => {
 
         const widget = create('  월별 인원 ')
 
-        expect(widget).toEqual({ widget_id: 1, title: '월별 인원', updated_at: widget.updated_at })
+        expect(widget).toEqual(
+            { widget_id: 1, title: '월별 인원', updated_at: widget.updated_at, metric_id: null, metric: null })
         expect(records()).toEqual([
-            { 칸_id: '1', 제목: '월별 인원', 등록시각: widget.updated_at, 수정시각: widget.updated_at, 삭제시각: '' },
+            { 칸_id: '1', 제목: '월별 인원', 등록시각: widget.updated_at, 수정시각: widget.updated_at, 삭제시각: '', 지표: '' },
         ])
         expect(takeLogs(cradle)).toEqual([['INFO', '대시보드 칸 추가: 칸 1번']])
     })
@@ -104,7 +108,8 @@ describe('widgetService.update', () => {
 
         const renamed = update(first, ' 바꿈 ')
 
-        expect(renamed).toEqual({ widget_id: 1, title: '바꿈', updated_at: renamed.updated_at })
+        expect(renamed).toEqual(
+            { widget_id: 1, title: '바꿈', updated_at: renamed.updated_at, metric_id: null, metric: null })
         expect(renamed.updated_at).not.toBe(first.updated_at)
         expect(records()).toEqual([{ ...before, 제목: '바꿈', 수정시각: renamed.updated_at }, other])
         expect(takeLogs(cradle)).toEqual([['INFO', '대시보드 칸 수정: 칸 1번']])
@@ -130,6 +135,81 @@ describe('widgetService.update', () => {
 
         expect(() => update(widget, '가'.repeat(51))).toThrow('제목은 50자까지 적을 수 있습니다')
         expect(records()).toEqual(before)
+    })
+})
+
+describe('widgetService의 지표', () => {
+    it('고른 지표를 저장하고, 추가와 조회에 같은 숫자를 붙인다', () => {
+        const { cradle, adminId, service, records, create } = setUp()
+
+        const widget = create('입사', adminId, 'hires')
+
+        expect(records()[0].지표).toBe('hires')
+        expect(widget.metric_id).toBe('hires')
+        expect(widget.metric).toEqual(cradle.metricService.findData('hires'))
+        expect(service.findAll()).toEqual([widget])
+    })
+
+    it('두 칸에 같은 지표를 저장할 수 있다', () => {
+        const { adminId, records, create } = setUp()
+
+        create('첫째', adminId, 'hires')
+        create('둘째', adminId, 'hires')
+
+        expect(records().map((record) => record.지표)).toEqual(['hires', 'hires'])
+    })
+
+    it('지표만 바꿔도 지표와 수정시각을 쓰고, 고르지 않음으로 되돌릴 수 있다', () => {
+        const { cradle, adminId, records, create, update } = setUp()
+        const widget = create()
+        const [before] = records()
+        takeLogs(cradle)
+
+        const chosen = update(widget, widget.title, adminId, 'leavers')
+
+        expect(records()).toEqual([{ ...before, 지표: 'leavers', 수정시각: chosen.updated_at }])
+        expect(chosen.updated_at).not.toBe(widget.updated_at)
+        const cleared = update(chosen, chosen.title, adminId, null)
+        expect(records()).toEqual([{ ...before, 수정시각: cleared.updated_at }])
+        expect(cleared).toMatchObject({ metric_id: null, metric: null })
+        expect(takeLogs(cradle)).toEqual([['INFO', '대시보드 칸 수정: 칸 1번'], ['INFO', '대시보드 칸 수정: 칸 1번']])
+    })
+
+    it('제목과 지표가 모두 같으면 시트와 로그가 그대로다', () => {
+        const { cradle, adminId, records, create, update } = setUp()
+        const widget = create('입사', adminId, 'hires')
+        const before = records()
+        const updateRow = vi.spyOn(cradle.widgetSheet, 'updateRow')
+        takeLogs(cradle)
+
+        expect(update(widget, ' 입사 ', adminId, 'hires')).toEqual(widget)
+        expect(updateRow).not.toHaveBeenCalled()
+        expect(records()).toEqual(before)
+        expect(takeLogs(cradle)).toEqual([])
+    })
+
+    it.each(['', 'labor_cost'])('목록에 없는 지표 %j는 추가하거나 바꿀 수 없다', (metricId) => {
+        const { adminId, records, create, update } = setUp()
+        const widget = create()
+        const before = records()
+
+        expect(() => create('새 칸', adminId, metricId)).toThrow('없는 지표입니다. 다시 골라 주세요')
+        expect(() => update(widget, '바꿈', adminId, metricId)).toThrow('없는 지표입니다. 다시 골라 주세요')
+        expect(records()).toEqual(before)
+    })
+
+    it('목록에서 뺀 지표는 그 칸에만 그대로 둘 수 있다', () => {
+        const { cradle, adminId, service, records, create, update } = setUp()
+        create('옛 지표')
+        const other = create('다른 칸', adminId, 'hires')
+        cradle.widgetSheet.update('칸_id', { 칸_id: '1', 지표: 'removed' })
+
+        const [old] = service.findAll()
+
+        expect(old).toMatchObject({ metric_id: 'removed', metric: null })
+        expect(() => update(other, other.title, adminId, 'removed')).toThrow('없는 지표입니다. 다시 골라 주세요')
+        expect(update(old, '바꿈', adminId, 'removed')).toMatchObject({ metric_id: 'removed', metric: null })
+        expect(records().map((record) => record.지표)).toEqual(['removed', 'hires'])
     })
 })
 

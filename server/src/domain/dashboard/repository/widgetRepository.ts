@@ -53,14 +53,14 @@ export class WidgetRepository {
     }
 
     /**
-     * 제목과 수정시각 칸만 적는다. 번호로 찾으면 같은 번호의 삭제된 행에 쓸 수 있어 행 번호로 쓴다.
+     * 제목, 지표, 수정시각 칸만 적는다. 번호로 찾으면 같은 번호의 삭제된 행에 쓸 수 있어 행 번호로 쓴다.
      * 행 번호는 바뀔 수 있으므로 찾기부터 한 잠금 안에서 부른다.
      */
-    updateTitle(row: WidgetRow): void {
-        this.updateColumns(row, ['title', 'updated_at'])
+    updateContent(row: WidgetRow): void {
+        this.updateColumns(row, ['title', 'metric_id', 'updated_at'])
     }
 
-    /** `삭제시각` 칸만 읽은 행 번호에 적는다. updateTitle처럼 찾기부터 한 잠금 안에서 부른다. */
+    /** `삭제시각` 칸만 읽은 행 번호에 적는다. updateContent처럼 찾기부터 한 잠금 안에서 부른다. */
     softDeleteRow(row: WidgetRow): void {
         this.updateColumns(row, ['deleted_at'])
     }

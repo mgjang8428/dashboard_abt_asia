@@ -9,6 +9,7 @@ export const WIDGET_COLUMNS = {
     created_at: '등록시각',
     updated_at: '수정시각',
     deleted_at: '삭제시각',
+    metric_id: '지표',
 } as const satisfies Record<keyof Fields<Widget>, string>
 
 export const WIDGET_HEADERS = Object.values(WIDGET_COLUMNS)
@@ -22,6 +23,7 @@ export class WidgetMapper {
             created_at: record[WIDGET_COLUMNS.created_at],
             updated_at: record[WIDGET_COLUMNS.updated_at],
             deleted_at: record[WIDGET_COLUMNS.deleted_at],
+            metric_id: record[WIDGET_COLUMNS.metric_id],
         })
     }
 
@@ -33,6 +35,7 @@ export class WidgetMapper {
             [WIDGET_COLUMNS.created_at]: widget.created_at,
             [WIDGET_COLUMNS.updated_at]: widget.updated_at,
             [WIDGET_COLUMNS.deleted_at]: widget.deleted_at,
+            [WIDGET_COLUMNS.metric_id]: widget.metric_id,
         }
     }
 }

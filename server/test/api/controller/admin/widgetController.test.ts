@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { WidgetResponse } from '../../../../src/api/dto/dashboardDto.ts'
+import type { WidgetListResponse, WidgetResponse } from '../../../../src/api/dto/dashboardDto.ts'
 import type { ApiRequest } from '../../../../src/api/types.ts'
 import { container } from '../../../../src/config/container.ts'
 import { serverApi } from '../../../../src/main.ts'
@@ -33,28 +33,31 @@ const del = (params: Record<string, unknown> | undefined, token: string | undefi
 const rows = () => container.cradle.widgetSheet.read().rows.map(({ record }) => record)
 
 /** 칸을 하나 만들고 응답을 돌려준다. */
-const add = (title = '월별 인원') => post({ title }).data as WidgetResponse
-const change = ({ widget_id, updated_at }: WidgetResponse, title: unknown, token?: string) =>
-    put({ widget_id, updated_at, title }, token)
+const add = (title = '월별 인원', metric_id: string | null = null) => post({ title, metric_id }).data as WidgetResponse
+const change = ({ widget_id, updated_at }: WidgetResponse, title: unknown, metric_id: unknown = null) =>
+    put({ widget_id, updated_at, title, metric_id })
 const remove = ({ widget_id, updated_at }: WidgetResponse, token?: string) =>
     del({ widget_id: String(widget_id), updated_at }, token)
 
 describe('POST /admin/dashboard/widgets', () => {
     it('200과 번호가 붙은 칸을 돌려주고 한 행을 저장한다', () => {
-        const response = post({ title: ' 월별 인원 ' })
+        const response = post({ title: ' 월별 인원 ', metric_id: null })
 
         const [row] = rows()
-        expect(response).toEqual({ status: 200, data: { widget_id: 1, title: '월별 인원', updated_at: row.등록시각 } })
+        expect(response).toEqual({
+            status: 200,
+            data: { widget_id: 1, title: '월별 인원', updated_at: row.등록시각, metric_id: null, metric: null },
+        })
         expect(rows()).toEqual([
-            { 칸_id: '1', 제목: '월별 인원', 등록시각: row.등록시각, 수정시각: row.등록시각, 삭제시각: '' },
+            { 칸_id: '1', 제목: '월별 인원', 등록시각: row.등록시각, 수정시각: row.등록시각, 삭제시각: '', 지표: '' },
         ])
     })
 
     it('번호가 잘못된 행이 있으면 고칠 행을 알려주며 400이다. 조회, 수정, 삭제는 된다', () => {
         const widget = add()
-        container.cradle.widgetSheet.append({ 칸_id: '가', 제목: '잘못된 행', 등록시각: 'at', 수정시각: 'at', 삭제시각: '' })
+        container.cradle.widgetSheet.append({ 칸_id: '가', 제목: '잘못된 행', 등록시각: 'at', 수정시각: 'at', 삭제시각: '', 지표: '' })
 
-        expect(post({ title: '새 칸' })).toEqual(badRequest(
+        expect(post({ title: '새 칸', metric_id: null })).toEqual(badRequest(
             "'대시보드_칸' 탭에 잘못된 값이 있어 저장할 수 없습니다. 시트에서 고친 뒤 다시 시도해 주세요: 3행의 칸_id"))
         expect(rows()).toHaveLength(2)
         expect(serverApi({ method: 'GET', url: '/dashboard/widgets', token: admin }).data).toEqual({ widgets: [widget] })
@@ -73,7 +76,10 @@ describe('PUT /admin/dashboard/widgets', () => {
         const response = change(first, '바꿈')
 
         const [after] = rows()
-        expect(response).toEqual({ status: 200, data: { widget_id: 1, title: '바꿈', updated_at: after.수정시각 } })
+        expect(response).toEqual({
+            status: 200,
+            data: { widget_id: 1, title: '바꿈', updated_at: after.수정시각, metric_id: null, metric: null },
+        })
         expect(after.수정시각).not.toBe(before.수정시각)
         expect(rows()).toEqual([{ ...before, 제목: '바꿈', 수정시각: after.수정시각 }, other])
     })
@@ -103,6 +109,117 @@ describe('DELETE /admin/dashboard/widgets', () => {
     })
 })
 
+describe('지표', () => {
+    const NO_METRIC = badRequest('없는 지표입니다. 다시 골라 주세요')
+    const list = () => (serverApi({ method: 'GET', url: '/dashboard/widgets', token: admin }).data as WidgetListResponse).widgets
+
+    it('고른 지표를 저장하고, 추가 응답과 다시 조회한 응답에 같은 숫자가 있다', () => {
+        const widget = add('이달의 입사', 'hires')
+
+        expect(rows()[0].지표).toBe('hires')
+        expect(widget.metric_id).toBe('hires')
+        expect(widget.metric).toEqual({
+            name: '입사', unit: '명', display: 'BY_CATEGORY', base_month: '2026-11', is_sample: true, total: 5,
+            rows: expect.arrayContaining([{ category: '에이비티아시아', value: 3 }]),
+        })
+        expect(widget.metric!.rows).toHaveLength(7)
+        expect(list()).toEqual([widget])
+    })
+
+    it.each([
+        ['headcount_total', 'TOTAL', 100, 0],
+        ['headcount_by_company', 'BY_CATEGORY', 100, 7],
+        ['hires', 'BY_CATEGORY', 5, 7],
+        ['leavers', 'BY_CATEGORY', 3, 7],
+    ])('%s의 숫자를 준다', (metric_id, display, total, count) => {
+        add('칸', metric_id)
+
+        const [{ metric }] = list()
+        expect(metric).toMatchObject({ display, total, unit: '명', base_month: '2026-11', is_sample: true })
+        expect(metric!.rows).toHaveLength(count)
+    })
+
+    it('지표 칸이 빈 기존 행도 조회, 제목 수정, 삭제가 된다', () => {
+        container.cradle.widgetSheet.append(
+            { 칸_id: '1', 제목: '기존 칸', 등록시각: 'at', 수정시각: 'at', 삭제시각: '', 지표: '' })
+
+        const [widget] = list()
+
+        expect(widget).toEqual({ widget_id: 1, title: '기존 칸', updated_at: 'at', metric_id: null, metric: null })
+        const renamed = change(widget, '바꿈')
+        expect(renamed.status).toBe(200)
+        expect(rows()[0].지표).toBe('')
+        expect(remove(renamed.data as WidgetResponse)).toEqual({ status: 200, data: null })
+    })
+
+    it('지표만 바꾸면 지표와 수정시각이 바뀌고, 고르지 않음으로 되돌릴 수 있다', () => {
+        const widget = add()
+        const [before] = rows()
+
+        const chosen = change(widget, widget.title, 'leavers').data as WidgetResponse
+
+        expect(chosen).toMatchObject({ metric_id: 'leavers', metric: { name: '퇴사', total: 3 } })
+        expect(chosen.updated_at).not.toBe(widget.updated_at)
+        expect(rows()).toEqual([{ ...before, 지표: 'leavers', 수정시각: chosen.updated_at }])
+        const cleared = change(chosen, chosen.title, null).data as WidgetResponse
+        expect(cleared).toMatchObject({ metric_id: null, metric: null })
+        expect(rows()).toEqual([{ ...before, 수정시각: cleared.updated_at }])
+    })
+
+    it('제목과 지표가 모두 같으면 200이고 시트와 로그가 그대로다', () => {
+        const widget = add('입사', 'hires')
+        const before = rows()
+
+        expect(change(widget, '입사', 'hires')).toEqual({ status: 200, data: widget })
+        expect(rows()).toEqual(before)
+        expect(savedLogs(container.cradle).filter(([, message]) => message.startsWith('대시보드 칸 수정'))).toEqual([])
+    })
+
+    it.each([undefined, 1, true, ['hires'], {}])('metric_id가 %j이면 추가와 수정이 400이고 시트가 그대로다', (metric_id) => {
+        const widget = add()
+        const before = rows()
+        const { widget_id, updated_at } = widget
+
+        // undefined는 빠뜨린 것이다. change의 기본값을 거치지 않게 put을 직접 부른다
+        expect(post({ title: '새 칸', metric_id })).toEqual(invalid('metric_id'))
+        expect(put({ widget_id, updated_at, title: '바꿈', metric_id })).toEqual(invalid('metric_id'))
+        expect(rows()).toEqual(before)
+    })
+
+    it.each(['', 'labor_cost', '입사'])('metric_id %j는 추가와 수정이 400이고 시트가 그대로다', (metric_id) => {
+        const widget = add()
+        const before = rows()
+
+        expect(post({ title: '새 칸', metric_id })).toEqual(NO_METRIC)
+        expect(change(widget, '바꿈', metric_id)).toEqual(NO_METRIC)
+        expect(rows()).toEqual(before)
+    })
+
+    it('목록에서 뺀 지표의 칸은 제목만 고칠 수 있고, 다른 칸에는 고를 수 없다', () => {
+        add('옛 지표')
+        const other = add('다른 칸', 'hires')
+        container.cradle.widgetSheet.update('칸_id', { 칸_id: '1', 지표: 'removed' })
+
+        const response = serverApi({ method: 'GET', url: '/dashboard/widgets', token: admin })
+        const [old, second] = (response.data as WidgetListResponse).widgets
+        expect(response.status).toBe(200)
+        expect(old).toMatchObject({ metric_id: 'removed', metric: null })
+        expect(second).toEqual(other)
+
+        expect(change(other, '바꿈', 'removed')).toEqual(NO_METRIC)
+        const renamed = change(old, '바꿈', 'removed')
+        expect(renamed).toMatchObject({ status: 200, data: { title: '바꿈', metric_id: 'removed', metric: null } })
+        expect(rows().map((row) => row.지표)).toEqual(['removed', 'hires'])
+    })
+
+    it('두 칸에 같은 지표를 저장할 수 있다', () => {
+        add('첫째', 'hires')
+        add('둘째', 'hires')
+
+        expect(list().map((widget) => widget.metric_id)).toEqual(['hires', 'hires'])
+    })
+})
+
 describe('400', () => {
     it.each([
         ['', '제목은 필수입니다'],
@@ -118,7 +235,7 @@ describe('400', () => {
         const widget = add()
         const before = rows()
 
-        expect(post({ title })).toEqual(badRequest(message))
+        expect(post({ title, metric_id: null })).toEqual(badRequest(message))
         expect(change(widget, title)).toEqual(badRequest(message))
         expect(rows()).toEqual(before)
     })
@@ -141,7 +258,7 @@ describe('400', () => {
         const { updated_at } = add()
         const before = rows()
 
-        expect(put({ widget_id, updated_at, title: '바꿈' })).toEqual(invalid('widget_id'))
+        expect(put({ widget_id, updated_at, title: '바꿈', metric_id: null })).toEqual(invalid('widget_id'))
         expect(rows()).toEqual(before)
     })
 
@@ -157,7 +274,7 @@ describe('400', () => {
         add()
         const before = rows()
 
-        expect(put({ widget_id: 1, updated_at, title: '바꿈' })).toEqual(invalid('updated_at'))
+        expect(put({ widget_id: 1, updated_at, title: '바꿈', metric_id: null })).toEqual(invalid('updated_at'))
         expect(del({ widget_id: '1', updated_at })).toEqual(invalid('updated_at'))
         expect(rows()).toEqual(before)
     })
@@ -189,8 +306,8 @@ describe('400', () => {
 describe('401, 403', () => {
     /** 추가, 수정, 삭제를 차례로 요청한다. */
     const changes = (widget: WidgetResponse, extra: object = {}): ApiRequest[] => [
-        { method: 'POST', url: URL, data: { title: '새 칸', ...extra } },
-        { method: 'PUT', url: URL, data: { widget_id: widget.widget_id, updated_at: widget.updated_at, title: '바꿈', ...extra } },
+        { method: 'POST', url: URL, data: { title: '새 칸', metric_id: 'hires', ...extra } },
+        { method: 'PUT', url: URL, data: { widget_id: widget.widget_id, updated_at: widget.updated_at, title: '바꿈', metric_id: 'hires', ...extra } },
         { method: 'DELETE', url: URL, params: { widget_id: String(widget.widget_id), updated_at: widget.updated_at, ...extra } },
     ]
 

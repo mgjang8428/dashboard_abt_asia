@@ -23,8 +23,8 @@ describe('GET /dashboard/widgets', () => {
 
     const get = (token?: string) => serverApi({ method: 'GET', url: URL, token })
 
-    const create = (title: string) =>
-        serverApi({ method: 'POST', url: '/admin/dashboard/widgets', token: admin, data: { title } }).data
+    const create = (title: string, metric_id: string | null = null) =>
+        serverApi({ method: 'POST', url: '/admin/dashboard/widgets', token: admin, data: { title, metric_id } }).data
 
     const setMenu = (role_id: number, enabled: boolean) => expect(serverApi({
         method: 'PUT', url: '/admin/menu-access', token: admin, data: { role_id, menu: 'dashboard', enabled },
@@ -34,12 +34,12 @@ describe('GET /dashboard/widgets', () => {
         expect(get(admin)).toEqual({ status: 200, data: { widgets: [] } })
     })
 
-    it('추가한 순서대로 번호, 제목, 수정시각만 돌려준다', () => {
+    it('추가한 순서대로 번호, 제목, 수정시각, 지표만 돌려준다', () => {
         const first = create('첫째')
         const second = create('둘째')
 
         expect(get(admin)).toEqual({ status: 200, data: { widgets: [first, second] } })
-        expect(Object.keys(first as object)).toEqual(['widget_id', 'title', 'updated_at'])
+        expect(Object.keys(first as object)).toEqual(['widget_id', 'title', 'updated_at', 'metric_id', 'metric'])
     })
 
     it('로그인하지 않으면 401이다', () => {
@@ -54,7 +54,8 @@ describe('GET /dashboard/widgets', () => {
 
     it.each([2, 3])('권한 %i은 대시보드 메뉴가 꺼져 있으면 403이고 제목이 없다. 켜면 200이다', (roleId) => {
         const token = login(roleId)
-        const widget = create('비밀제목')
+        const widget = create('비밀제목', 'headcount_by_company')
+        expect(widget).toMatchObject({ metric: { total: 100 } })
 
         // 처음에는 꺼져 있다
         expect(get(token)).toEqual(NO_MENU)

@@ -15,7 +15,7 @@ export const create: Handler = (request, context) => {
     return { status: 200, data: toWidgetResponse(container.cradle.widgetService.create(command)) }
 }
 
-/** 칸의 제목을 고친다. */
+/** 칸의 제목과 지표를 고친다. */
 export const update: Handler = (request, context) => {
     const command = { ...parseUpdateWidgetRequest(request), requester_id: context.account!.account_id }
     return { status: 200, data: toWidgetResponse(container.cradle.widgetService.update(command)) }
