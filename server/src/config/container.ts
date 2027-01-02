@@ -57,6 +57,8 @@ import { StageHistoryRepository } from '../domain/applicant/repository/stageHist
 import { WIDGET_HEADERS, WidgetMapper } from '../domain/dashboard/repository/mapper/widgetMapper.ts'
 import { WidgetRepository } from '../domain/dashboard/repository/widgetRepository.ts'
 import { WidgetService } from '../domain/dashboard/service/widgetService.ts'
+import { MetricValueRepository } from '../domain/dashboard/repository/metricValueRepository.ts'
+import { MetricService } from '../domain/dashboard/service/metricService.ts'
 
 /** 컨테이너에 등록된 것. 이름은 각 클래스의 생성자가 받는 의존성 이름과 같아야 한다. */
 export interface Cradle {
@@ -126,6 +128,8 @@ export interface Cradle {
     widgetMapper: WidgetMapper
     widgetRepository: WidgetRepository
     widgetService: WidgetService
+    metricValueRepository: MetricValueRepository
+    metricService: MetricService
     geminiResumeExtractRepository: ResumeExtractRepository
     claudeResumeExtractRepository: ResumeExtractRepository
     resumeExtractService: ResumeExtractService
@@ -200,6 +204,8 @@ export function createAppContainer(): AwilixContainer<Cradle> {
         widgetMapper: asClass(WidgetMapper).singleton(),
         widgetRepository: asClass(WidgetRepository).singleton(),
         widgetService: asClass(WidgetService).singleton(),
+        metricValueRepository: asClass(MetricValueRepository).singleton(),
+        metricService: asClass(MetricService).singleton(),
         geminiResumeExtractRepository: asClass(GeminiResumeExtractRepository).singleton(),
         claudeResumeExtractRepository: asClass(ClaudeResumeExtractRepository).singleton(),
         resumeExtractService: asClass(ResumeExtractService).singleton(),
