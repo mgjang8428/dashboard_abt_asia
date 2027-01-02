@@ -6,8 +6,8 @@ import { useDashboard } from '../../../src/pages/dashboard/hooks/useDashboard.ts
 vi.mock('../../../src/pages/dashboard/hooks/useDashboard.ts', () => ({ useDashboard: vi.fn() }))
 
 const widgets = [
-  { widget_id: 1, title: '월별 인원', updated_at: '2026-12-30T10:00:00+09:00' },
-  { widget_id: 2, title: '퇴사율', updated_at: '2026-12-30T10:00:00+09:00' },
+  { widget_id: 1, title: '월별 인원', updated_at: '2026-12-30T10:00:00+09:00', metric_id: null, metric: null },
+  { widget_id: 2, title: '퇴사율', updated_at: '2026-12-30T10:00:00+09:00', metric_id: null, metric: null },
 ]
 
 const render = (state: Partial<ReturnType<typeof useDashboard>> = {}) => {
@@ -35,11 +35,11 @@ const buttons = (html: string) => [...html.matchAll(/<button([^>]*)>([^<]*)<\/bu
 const labels = (html: string) => buttons(html).map(([, , label]) => label)
 
 describe('DashboardPage', () => {
-  it('받은 순서대로 칸의 제목과 빈 내용 안내를 보여준다', () => {
+  it('받은 순서대로 칸의 제목과 지표를 고르라는 안내를 보여준다', () => {
     const html = render()
 
     expect([...html.matchAll(/<h4[^>]*>([^<]*)<\/h4>/g)].map(([, title]) => title)).toEqual(['월별 인원', '퇴사율'])
-    expect(html.match(/아직 내용이 없습니다/g)).toHaveLength(2)
+    expect(html.match(/지표를 골라 주세요/g)).toHaveLength(2)
     expect(html).not.toContain('아직 칸이 없습니다')
   })
 

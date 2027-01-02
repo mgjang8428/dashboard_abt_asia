@@ -5,7 +5,8 @@ import { createWidgetStore } from '../../../src/store/dashboard/widgetStore.ts'
 
 vi.mock('../../../src/model/dashboard/widgetApi.ts')
 
-const widgets: Widget[] = [{ widget_id: 1, title: '월별 인원', updated_at: '2026-12-30T10:00:00+09:00' }]
+const noMetric = { metric_id: null, metric: null }
+const widgets: Widget[] = [{ widget_id: 1, title: '월별 인원', updated_at: '2026-12-30T10:00:00+09:00', ...noMetric }]
 
 /** 원하는 때에 응답하는 요청. */
 function deferred<T>() {
@@ -72,7 +73,7 @@ async function opened() {
 }
 
 describe('widgetStore 추가, 수정, 삭제', () => {
-  const second: Widget = { widget_id: 2, title: '퇴사율', updated_at: '2026-12-30T11:00:00+09:00' }
+  const second: Widget = { widget_id: 2, title: '퇴사율', updated_at: '2026-12-30T11:00:00+09:00', ...noMetric }
 
   beforeEach(() => {
     vi.resetAllMocks()
@@ -85,7 +86,7 @@ describe('widgetStore 추가, 수정, 삭제', () => {
   })
 
   it('추가에 성공하면 맨 뒤에 바로 보인다', async () => {
-    const added: Widget = { widget_id: 3, title: '새 칸', updated_at: second.updated_at }
+    const added: Widget = { widget_id: 3, title: '새 칸', updated_at: second.updated_at, ...noMetric }
     vi.mocked(createWidget).mockResolvedValue(added)
     const store = await opened()
 

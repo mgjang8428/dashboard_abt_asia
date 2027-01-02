@@ -18,7 +18,9 @@ vi.mock('../../../../src/store/dashboard/widgetStore.ts', async (original) => {
       const store = actual.createWidgetStore()
       store.setState({
         loadState: 'ready',
-        widgets: [{ widget_id: 1, title: '월별 인원', updated_at: '2026-12-30T10:00:00+09:00' }],
+        widgets: [
+          { widget_id: 1, title: '월별 인원', updated_at: '2026-12-30T10:00:00+09:00', metric_id: null, metric: null },
+        ],
       })
       return store
     },

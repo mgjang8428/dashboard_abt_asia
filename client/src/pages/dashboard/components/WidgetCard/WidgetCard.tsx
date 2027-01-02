@@ -1,4 +1,5 @@
-import type { Widget } from '../../../model/dashboard/widgetApi.ts'
+import type { Widget } from '../../../../model/dashboard/widgetApi.ts'
+import WidgetMetric from './components/WidgetMetric.tsx'
 
 interface Props {
   widget: Widget
@@ -37,7 +38,7 @@ function WidgetCard({ widget, canManage, busy, onEdit, onDelete }: Props) {
           </div>
         )}
       </div>
-      <p className="py-6 text-center text-sm text-gray-500">아직 내용이 없습니다</p>
+      <WidgetMetric widget={widget} />
     </article>
   )
 }

@@ -1,5 +1,5 @@
 import ConfirmDialog from '../../components/ConfirmDialog.tsx'
-import WidgetCard from './components/WidgetCard.tsx'
+import WidgetCard from './components/WidgetCard/WidgetCard.tsx'
 import WidgetFormDialog from './components/WidgetFormDialog/WidgetFormDialog.tsx'
 import { useDashboard } from './hooks/useDashboard.ts'
 

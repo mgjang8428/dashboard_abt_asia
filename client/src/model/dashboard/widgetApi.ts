@@ -1,10 +1,29 @@
 import { api } from '../../api/api.ts'
 
+/** 칸에 보여줄 지표의 숫자. */
+export interface MetricData {
+  name: string
+  unit: string
+  /** TOTAL은 큰 숫자 하나, BY_CATEGORY는 구분별 숫자와 합계. */
+  display: 'TOTAL' | 'BY_CATEGORY'
+  /** 예: '2026-11' */
+  base_month: string
+  /** 실제 계산이 아닌 예시 데이터. */
+  is_sample: boolean
+  total: number
+  /** TOTAL이면 빈 배열. */
+  rows: { category: string; value: number }[]
+}
+
 /** 대시보드의 칸 하나. */
 export interface Widget {
   widget_id: number
   title: string
   updated_at: string
+  /** 고르지 않았으면 null. */
+  metric_id: string | null
+  /** 지표를 고르지 않았거나 목록에서 뺀 지표면 null. */
+  metric: MetricData | null
 }
 
 /** 추가한 순서대로 받는다. */

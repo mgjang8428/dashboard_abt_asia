@@ -4,7 +4,7 @@ import { callServer } from '../../../src/api/callServer.ts'
 
 vi.mock('../../../src/api/callServer.ts')
 
-const widgets = [{ widget_id: 1, title: '월별 인원', updated_at: '2026-12-30T10:00:00+09:00' }]
+const widgets = [{ widget_id: 1, title: '월별 인원', updated_at: '2026-12-30T10:00:00+09:00', metric_id: null, metric: null }]
 
 describe('widgetApi', () => {
   beforeEach(() => {
